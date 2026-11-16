@@ -1,3 +1,5 @@
+// Sample data: the people, papers, notes and conversations here are made up, apart from published
+// works used with their public details only (see tests/README.md). Tests are not shipped to users.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectFormat, latexToText, parseReferenceFile, recordsToReferences } from "../src/literature/importFormats.js";
