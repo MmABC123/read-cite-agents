@@ -1,0 +1,80 @@
+
+export const DEFAULT_SETTINGS = {
+  // Feature modules switched off (modules.js): id → false. Missing: on.
+  modules: {},
+  // Which viewer opens reference PDFs: "reader" (Read Cite + Agents) or "obsidian".
+  pdfViewer: "reader",
+  // The AI command-line tool for chat, paper Q&A and structured tasks (see src/ai/providers.js).
+  aiProvider: "claude",
+  claudeCliPath: "claude",
+  claudeModel: "sonnet",
+  // Agent mode's model (providers.js providerConfig); empty: the model above.
+  claudeAgentModel: "",
+  // AI search profiles' model; empty: the model above.
+  claudeProfileModel: "haiku",
+  // Web-search switches of the three chats (the reference editor's AI looks things up by default).
+  webSearchReference: true,
+  webSearchKnowledge: false,
+  webSearchPaperChat: false,
+  doclingPythonPath: "",
+  pdfExtractImages: false,
+  // Formulas become LaTeX in converted full texts. Papers
+  // without formulas convert as fast as before; without it Docling drops formulas entirely.
+  recognizeFormulas: true,
+  pdfAutoRenameEnabled: true,
+  showSubcollectionItems: true,
+  // The PDF reader's pen: what a colour in the selection bar makes, remembered between sessions.
+  readerPenStyle: "highlight",
+  readerPenColor: "yellow",
+  // Custom colours for the four highlight slots: { yellow: "#rrggbb", … }; missing = default.
+  annotationColors: {},
+  libraryHiddenColumns: [],
+  libraryCollectionsCollapsed: false,
+  contactEmail: "",
+  // Words title conversions keep capitalized, on top of titleCase.js DEFAULT_KEEP_CAPITALIZED.
+  keepCapitalizedWords: [],
+  // Agent mode: how many tokens of documents the agent may read for one question in all. Each step
+  // is sent only its working memory and its last two steps' results, so this can exceed the
+  // model's context; it caps the time and cost of one question.
+  agentReadBudget: 300000,
+  // The AI's context window in tokens, for the usage shown under answers when the AI doesn't
+  // report it (Claude Code does).
+  aiContextWindow: 200000,
+  // SHA-256 fingerprint of the Word certificate the user last trusted, so startup can tell them when
+  // it needs trusting again. Empty until they trust one.
+  wordCertificateFingerprint: ""
+};
+
+export const VIEW_TYPE_AGENT = "rca-assistant-view";
+
+export const VIEW_TYPE_LITERATURE = "rca-literature-library";
+export const VIEW_TYPE_PDF_READER = "rca-pdf-reader";
+// The Ask panel before it became a tab of the reference panel; its leaves are closed on load.
+export const VIEW_TYPE_REFERENCE_PANEL = "rca-reference-panel";
+
+// Word add-in backend, next to Zotero's 23119. Word only loads add-ins over HTTPS, so the server
+// uses the localhost certificate from word/certificate.js.
+export const CITATION_SERVER_PORT = 23121;
+
+// Read Cite + Agents keeps everything it manages under one vault folder:
+//   References/ the reference library: Items/ (one note per reference, the hub for its PDF,
+//               full text and annotations), PDFs/ (<citekey>.pdf), Fulltext/ (converted PDFs),
+//               collections.json (collection tree)
+export const RCA_ROOT_FOLDER = "ReadCiteAgents";
+export const REFERENCES_FOLDER = `${RCA_ROOT_FOLDER}/References`;
+export const REFERENCE_ITEMS_FOLDER = `${REFERENCES_FOLDER}/Items`;
+export const REFERENCE_FULLTEXT_FOLDER = `${REFERENCES_FOLDER}/Fulltext`;
+export const REFERENCE_PDFS_FOLDER = `${REFERENCES_FOLDER}/PDFs`;
+export const REFERENCE_ATTACHMENTS_FOLDER = `${REFERENCES_FOLDER}/Attachments`;
+export const COLLECTIONS_PATH = `${REFERENCES_FOLDER}/collections.json`;
+// The Docling converter (converter.py, carried in main.js) as written to the plugin folder.
+export const CONVERTER_SCRIPT_FILENAME = "converter.bundled.py";
+
+// Settings of removed features, dropped from the saved settings on load (main.js loadSettings):
+// Semantic search's embeddings, index and knowledge libraries.
+export const OBSOLETE_SETTINGS = [
+  "embeddingProvider", "embeddingModel", "embeddingEndpoint", "embeddingApiKey", "ollamaEmbeddingModel",
+  "ollamaEmbeddingEndpoint", "embeddingDimensions", "chunkSize", "chunkOverlap", "contextExpansion", "topK",
+  "hybridSearchEnabled", "rerankEnabled", "rerankPoolSize", "registeredLibraries", "collectionLibraries",
+  "temporaryLibraries"
+];

@@ -1,0 +1,140 @@
+// A reference note's frontmatter as the library works with it. `pdf` and `attachmentFiles` are
+// resolved later by ReferenceLibrary, which has access to the vault.
+export function readLiteratureEntry(file, frontmatter) {
+  if (!frontmatter || !frontmatter.citekey) return null;
+  const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(String);
+  const text = (value) => (value === undefined || value === null ? "" : String(value));
+  return {
+    file,
+    citekey: String(frontmatter.citekey),
+    title: text(frontmatter.title) || file.basename,
+    type: text(frontmatter.type),
+    authors: list(frontmatter.authors),
+    editors: list(frontmatter.editors),
+    year: Number(frontmatter.year) || null,
+    container: text(frontmatter["container-title"]),
+    volume: text(frontmatter.volume),
+    issue: text(frontmatter.issue),
+    pages: text(frontmatter.pages),
+    publisher: text(frontmatter.publisher),
+    doi: text(frontmatter.doi),
+    isbn: text(frontmatter.isbn),
+    url: text(frontmatter.url),
+    collections: list(frontmatter.collections),
+    keywords: list(frontmatter.keywords),
+    storedEvidence: text(frontmatter.evidence),
+    evidence: text(frontmatter.evidence) || "metadata",
+    annotationCount: 0,
+    pdfLink: text(frontmatter.pdf),
+    attachmentLinks: list(frontmatter.attachments),
+    pdf: null,
+    attachmentFiles: [],
+    dateAdded: text(frontmatter["date-added"])
+  };
+}
+
+// Every whitespace-separated term must appear somewhere in the entry.
+export function filterLiteratureEntries(entries, query) {
+  const terms = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return entries;
+  return entries.filter((entry) => {
+    const haystack = [entry.citekey, entry.title, entry.authors.join(" "), entry.editors.join(" "), entry.year, entry.container, entry.doi, entry.keywords.join(" ")]
+      .join(" ").toLowerCase();
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+export function splitAuthorName(name) {
+  const [family, given = ""] = String(name).split(/,\s*/);
+  return { family, given };
+}
+
+// "Schwartz, Shalom H." → "Schwartz"; Chinese names keep their full form ("林, 晓雨" → "林晓雨").
+export function authorDisplayName(name, full = false) {
+  const { family, given } = splitAuthorName(name);
+  if (/[㐀-鿿]/.test(family)) return `${family}${given}`;
+  return full && given ? `${given} ${family}` : family;
+}
+
+export function formatAuthorsShort(authors) {
+  if (authors.length === 0) return "";
+  const names = authors.map((name) => authorDisplayName(name));
+  const chinese = /[㐀-鿿]/.test(names[0]);
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return names.join(chinese ? "、" : " & ");
+  return chinese ? `${names[0]} 等` : `${names[0]} et al.`;
+}
+
+// Who a reference is by, for display: its authors or, when it has none (an edited book, a dataset
+// cited by its editors), its editors, as citation styles do. Works on entries and on flat data.
+export function creatorsOf(data) {
+  const list = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(String);
+  const authors = list(data?.authors);
+  return authors.length > 0 ? { names: authors, editors: false } : { names: list(data?.editors), editors: true };
+}
+
+// "Sagiv & Schwartz", or "Inglehart et al. (Eds.)" when only editors are known.
+export function formatCreatorsShort(data) {
+  const { names, editors } = creatorsOf(data);
+  const short = formatAuthorsShort(names);
+  if (!short || !editors) return short;
+  return /[㐀-鿿]/.test(short) ? `${short}（编）` : `${short} (${names.length === 1 ? "Ed." : "Eds."})`;
+}
+
+export function formatAuthorsFull(authors) {
+  const names = authors.map((name) => authorDisplayName(name, true));
+  return names.length > 6 ? `${names.slice(0, 6).join(", ")} … +${names.length - 6}` : names.join(", ");
+}
+
+export function renderEvidenceBadge(container, entry) {
+  const labels = { fulltext: "Full text", pdf: "PDF", abstract: "Abstract", metadata: "Metadata" };
+  container.createSpan({ cls: `rca-lib-badge is-${entry.evidence}`, text: labels[entry.evidence] || entry.evidence });
+  if (entry.annotationCount > 0) {
+    container.createSpan({ cls: "rca-lib-badge is-annotations", text: `${entry.annotationCount} annotations` });
+  }
+}
+
+
+export function findNotesLinkingTo(app, target) {
+  const sources = [];
+  for (const [sourcePath, links] of Object.entries(app.metadataCache.resolvedLinks)) {
+    if (sourcePath === target.path || !links[target.path]) continue;
+    const file = app.vault.getAbstractFileByPath(sourcePath);
+    if (file) sources.push(file);
+  }
+  return sources.sort((a, b) => a.basename.localeCompare(b.basename));
+}
+
+
+// Paths of items that share a DOI, or a normalized title and year, with another item.
+export function findDuplicatePaths(entries) {
+  const groups = new Map();
+  const add = (key, entry) => {
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry.file.path);
+  };
+  for (const entry of entries) {
+    const doi = entry.doi.trim().toLowerCase();
+    if (doi) add(`doi:${doi}`, entry);
+    const title = normalizeTitle(entry.title);
+    if (title.length >= 8) add(`title:${title}:${entry.year || ""}`, entry);
+  }
+  const duplicates = new Set();
+  for (const paths of groups.values()) {
+    if (new Set(paths).size > 1) paths.forEach((entryPath) => duplicates.add(entryPath));
+  }
+  return duplicates;
+}
+
+export function normalizeTitle(title) {
+  return String(title || "")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9㐀-鿿]+/g, "");
+}
+
+export function isRecentlyAdded(dateAdded, days = 30, now = Date.now()) {
+  const time = Date.parse(dateAdded);
+  return Number.isFinite(time) && now - time <= days * 24 * 60 * 60 * 1000;
+}

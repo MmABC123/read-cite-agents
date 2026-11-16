@@ -1,0 +1,24 @@
+{
+  "name": "rca",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "eslint src tests integrations/word/citations.js integrations/word/taskpane.js --quiet && node esbuild.config.mjs && node integrations/claude/build.mjs",
+    "dev": "node esbuild.config.mjs --watch",
+    "test": "node tests/run.mjs",
+    "lint": "eslint src tests integrations/word/citations.js integrations/word/taskpane.js",
+    "build:mcp": "node integrations/claude/build.mjs"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "citeproc": "^2.4.63",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.11.0",
+    "fflate": "^0.8.3",
+    "globals": "^17.12.0",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "pinyin-pro": "^3.29.4"
+  }
+}

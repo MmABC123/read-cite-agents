@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sideload by copying into ~/Library/Containers/com.microsoft.Word/Data/Documents/wef/ -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="TaskPaneApp">
+  <Id>61f24547-25ba-44fe-ab11-513aca5ceef2</Id>
+  <Version>0.1.0.0</Version>
+  <ProviderName>Mm</ProviderName>
+  <DefaultLocale>zh-CN</DefaultLocale>
+  <DisplayName DefaultValue="Read Cite + Agents"/>
+  <Description DefaultValue="Insert citations from the Read Cite + Agents literature library in Obsidian."/>
+  <IconUrl DefaultValue="https://localhost:23121/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:23121/icon-80.png"/>
+  <SupportUrl DefaultValue="https://localhost:23121/taskpane.html"/>
+  <AppDomains>
+    <AppDomain>https://localhost:23121</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.3">
+      <Set Name="WordApi" MinVersion="1.3"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:23121/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

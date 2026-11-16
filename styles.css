@@ -1,0 +1,3759 @@
+/* --- Design tokens ---------------------------------------------------------------------------
+   Every Read Cite + Agents view and modal takes its spacing, radii, control sizes and motion from here, and
+   colours from Obsidian's theme variables, so the views read as one product in any theme.
+
+   The reading-card design, followed by every view (the Word task pane copies it):
+   1. Type: the works themselves (titles, abstracts, highlighted passages, quotes in answers) in the
+      reading font (--rca-reading-font); everything about them and every control in the UI font.
+   2. Surfaces, three levels: the pane's background; cards (background-primary, 1px border,
+      --mms-radius-l) for abstracts, file lists, annotations, results and inputs; pills
+      (--mms-radius-pill) for chips, filters, page numbers, search boxes and small buttons.
+   3. Colour: neutral greys. The accent marks the AI only (Ask, the chat input, citations in
+      answers). Highlight colours appear only as an annotation's bar or swatch. Main buttons are
+      dark and neutral (text-normal on background-primary); destructive ones are red.
+   4. Section titles: faint, small, sentence case. No uppercase, no bold.
+   5. Few visible buttons: a row that can be clicked is the button; secondary tools show on hover;
+      the rest goes in the ⋯ menu. */
+body {
+  --rca-reading-font: "Charter", "Iowan Old Style", "Source Serif 4", Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+  --mms-space-2xs: 2px;
+  --mms-space-xs: 4px;
+  --mms-space-s: 6px;
+  --mms-space-m: 8px;
+  --mms-space-l: 12px;
+  --mms-space-xl: 16px;
+  --mms-space-2xl: 24px;
+
+  --mms-radius-xs: 2px;
+  --mms-radius-s: var(--radius-s, 4px);
+  --mms-radius-m: var(--radius-m, 8px);
+  --mms-radius-l: var(--radius-l, 12px);
+  --mms-radius-pill: 999px;
+
+  --mms-control-h: 30px;     /* tabs, selects, the send button */
+  --mms-icon-button: 28px;   /* icon-only buttons */
+  --mms-icon-button-s: 24px; /* icon buttons inside a message or row */
+  --mms-icon: 16px;
+  --mms-icon-s: 14px;
+  --mms-icon-xs: 12px;
+
+  --mms-duration: 120ms;
+  --mms-ease: ease;
+  --mms-focus-ring: 2px solid var(--interactive-accent);
+
+  --mms-search-hit: rgba(var(--color-yellow-rgb), 0.45);
+  --mms-search-hit-current: rgba(var(--color-orange-rgb), 0.6);
+}
+
+/* Keyboard focus: Obsidian's own ring is a box-shadow, which the plugin turns off on many controls. */
+/* The library list keeps focus itself and shows it through the selected row. */
+:is(button, summary, select, a, [tabindex]):is([class*="rca-"], [class*="rca-"] *):not(.rca-lib-table):focus-visible {
+  outline: var(--mms-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="rca-"],
+  [class*="rca-"] *,
+  [class*="rca-"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .rca-paper-chat-dots::after {
+    width: auto;
+  }
+}
+
+/* Buttons: icon-only (transparent until hovered) and primary (accent), shared by every view. */
+.rca-icon-button,
+.rca-message-copy,
+.rca-send-button {
+  align-items: center;
+  border: 0;
+  border-radius: var(--mms-radius-s);
+  box-shadow: none;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0;
+  transition: background-color var(--mms-duration) var(--mms-ease), color var(--mms-duration) var(--mms-ease), opacity var(--mms-duration) var(--mms-ease);
+}
+
+.rca-icon-button,
+.rca-message-copy {
+  background: transparent;
+  color: var(--text-muted);
+  height: var(--mms-icon-button);
+  width: var(--mms-icon-button);
+}
+
+.rca-icon-button:hover:not(:disabled),
+.rca-message-copy:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.rca-send-button {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  height: var(--mms-control-h);
+  width: var(--mms-control-h);
+}
+
+.rca-send-button:hover:not(:disabled) {
+  background: var(--interactive-accent-hover);
+}
+
+:is(.rca-icon-button, .rca-send-button):disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+:is(.rca-icon-button, .rca-send-button) svg {
+  height: var(--mms-icon);
+  width: var(--mms-icon);
+}
+
+/* --- Side panels: minimum width ------------------------------------------------------------- */
+
+/* While the reference panel or the Knowledge chat is the visible tab of a sidebar, the sidebar can't
+   be dragged narrower than this. A collapsed sidebar and the mobile app are left alone. */
+body:not(.is-mobile) .workspace-split:is(.mod-left-split, .mod-right-split):not(.is-sidedock-collapsed):has(.workspace-tab-container > .workspace-leaf:not([style*="none"]) > .workspace-leaf-content:is([data-type="rca-reference-panel"], [data-type="rca-assistant-view"])) {
+  min-width: 340px;
+}
+
+/* --- Knowledge chat (assistantView.js) ------------------------------------------------------ */
+
+.rca-view {
+  background: var(--background-primary);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--mms-space-l) var(--mms-space-l);
+}
+
+.rca-view button {
+  box-shadow: none;
+}
+
+.rca-header {
+  align-items: center;
+  display: flex;
+  flex: 0 0 56px;
+  gap: var(--mms-space-m);
+  justify-content: space-between;
+}
+
+.rca-brand {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-m);
+  min-width: 0;
+}
+
+.rca-brand-icon {
+  align-items: center;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-accent);
+  display: inline-flex;
+  flex: 0 0 var(--mms-icon-button);
+  height: var(--mms-icon-button);
+  justify-content: center;
+  width: var(--mms-icon-button);
+}
+
+.rca-brand-icon svg {
+  height: var(--mms-icon);
+  width: var(--mms-icon);
+}
+
+.rca-header h3 {
+  font-size: var(--font-ui-medium);
+  letter-spacing: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-header-actions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--mms-space-2xs);
+}
+
+.rca-agent-meta {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.35;
+  padding: var(--mms-space-m) var(--mms-space-2xs) var(--mms-space-s);
+}
+
+.rca-output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--mms-space-xl) var(--mms-space-2xs) var(--mms-space-2xl);
+  scrollbar-gutter: stable;
+}
+
+.rca-empty {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-m);
+  height: 100%;
+  justify-content: center;
+  min-height: 180px;
+  text-align: center;
+}
+
+.rca-empty-icon {
+  align-items: center;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-faint);
+  display: flex;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+}
+
+.rca-empty-icon svg {
+  height: 18px;
+  width: 18px;
+}
+
+.rca-message {
+  margin: 0 0 var(--mms-space-2xl);
+  max-width: 100%;
+}
+
+.rca-message.user {
+  background: var(--background-secondary);
+  border-radius: var(--mms-radius-l);
+  margin-left: auto;
+  max-width: 88%;
+  padding: var(--mms-space-m) 36px var(--mms-space-m) var(--mms-space-l);
+  position: relative;
+}
+
+.rca-message.assistant {
+  padding: 0 var(--mms-space-xs);
+}
+
+.rca-message-header {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  justify-content: space-between;
+  margin-bottom: var(--mms-space-s);
+  min-height: 22px;
+}
+
+.rca-message.user .rca-message-header {
+  margin: 0;
+  min-height: 24px;
+  position: absolute;
+  right: 5px;
+  top: 5px;
+}
+
+.rca-message.user .rca-message-header > span {
+  display: none;
+}
+
+.rca-message-copy {
+  height: var(--mms-icon-button-s);
+  opacity: 0;
+  width: var(--mms-icon-button-s);
+}
+
+.rca-message:hover .rca-message-copy,
+.rca-message-copy:focus-visible {
+  opacity: 1;
+}
+
+.rca-message-copy svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+
+.rca-message-content {
+  cursor: text;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rca-message-content.is-plain {
+  white-space: pre-wrap;
+}
+
+.rca-message-content > :first-child {
+  margin-top: 0;
+}
+
+.rca-message-content > :last-child {
+  margin-bottom: 0;
+}
+
+.rca-message-content p,
+.rca-message-content ul,
+.rca-message-content ol,
+.rca-message-content blockquote,
+.rca-message-content pre {
+  margin-block: 0.45em;
+}
+
+.rca-message-sources {
+  border-left: 1px solid var(--background-modifier-border);
+  display: grid;
+  gap: var(--mms-space-s);
+  margin-top: var(--mms-space-l);
+  padding-left: var(--mms-space-m);
+}
+
+.rca-message-sources-title {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.rca-source-link {
+  display: block;
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.rca-source-link:hover {
+  text-decoration: underline;
+}
+
+.rca-usage {
+  align-items: center;
+  color: var(--text-faint);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  gap: var(--mms-space-s);
+  margin-top: var(--mms-space-s);
+}
+
+.rca-usage-bar {
+  background: var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  flex: 0 0 48px;
+  height: 4px;
+  overflow: hidden;
+}
+
+.rca-usage-fill {
+  background: var(--text-faint);
+  display: block;
+  height: 100%;
+}
+
+.rca-usage-bar.is-high .rca-usage-fill {
+  background: var(--text-warning);
+}
+
+/* --- Conversations (the history manager) ------------------------------------------------------- */
+.modal.rca-history-modal {
+  max-width: calc(100vw - 32px);
+  padding: var(--mms-space-xl) 0 0;
+  width: 640px;
+}
+.rca-history-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: min(72vh, 680px);
+}
+.rca-history-head {
+  align-items: baseline;
+  display: flex;
+  gap: var(--mms-space-m);
+  padding: 0 var(--mms-space-xl) var(--mms-space-m);
+}
+.rca-history-heading {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.rca-history-count {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.rca-history-toolbar {
+  display: grid;
+  gap: var(--mms-space-m);
+  padding: 0 var(--mms-space-xl) var(--mms-space-m);
+}
+.rca-history-search {
+  align-items: center;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  display: flex;
+  gap: var(--mms-space-s);
+  padding: 0 var(--mms-space-l);
+  transition: border-color var(--mms-duration) var(--mms-ease);
+}
+.rca-history-search:focus-within {
+  border-color: var(--text-faint);
+}
+.rca-history-search-icon {
+  color: var(--text-faint);
+  display: inline-flex;
+}
+.rca-history-search-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-history-search input,
+.rca-history-search input:focus,
+.rca-history-search input:hover {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  flex: 1;
+  height: var(--mms-control-h);
+  padding: 0;
+}
+.rca-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-xs);
+}
+button.rca-history-filter {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-muted);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  height: 24px;
+  padding: 0 var(--mms-space-m);
+}
+button.rca-history-filter:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+button.rca-history-filter.is-active {
+  background: var(--text-normal);
+  border-color: var(--text-normal);
+  color: var(--background-primary);
+}
+.rca-history-filter-count {
+  opacity: 0.6;
+}
+.rca-history-filter-clear {
+  display: inline-flex;
+}
+.rca-history-filter-clear svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+.rca-history-paper-filter span:first-child {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-history-list {
+  border-top: 1px solid var(--background-modifier-border);
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  padding: var(--mms-space-xs) var(--mms-space-m) var(--mms-space-m);
+}
+.rca-history-group {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  padding: var(--mms-space-l) var(--mms-space-m) var(--mms-space-xs);
+}
+.rca-history-row {
+  align-items: flex-start;
+  border-radius: var(--mms-radius-m);
+  cursor: pointer;
+  display: flex;
+  gap: var(--mms-space-l);
+  padding: var(--mms-space-m);
+  position: relative;
+  transition: background-color var(--mms-duration) var(--mms-ease);
+}
+.rca-history-row:hover,
+.rca-history-row.is-active {
+  background: var(--background-modifier-hover);
+}
+.rca-history-row.is-selected {
+  background: var(--background-modifier-active-hover, var(--background-modifier-hover));
+}
+
+/* The kind's icon, which turns into a checkbox on hover or while selecting. */
+.rca-history-mark {
+  align-items: center;
+  background: var(--background-secondary);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-muted);
+  display: flex;
+  flex-shrink: 0;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+.rca-history-mark svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-history-check {
+  display: none;
+}
+.rca-history-row:hover .rca-history-kind,
+.rca-history-row.is-selected .rca-history-kind,
+.rca-history-list.is-selecting .rca-history-kind {
+  display: none;
+}
+.rca-history-row:hover .rca-history-check,
+.rca-history-row.is-selected .rca-history-check,
+.rca-history-list.is-selecting .rca-history-check {
+  display: inline-flex;
+}
+.rca-history-row.is-selected .rca-history-mark {
+  background: var(--text-normal);
+  color: var(--background-primary);
+}
+.rca-history-kind,
+.rca-history-check {
+  align-items: center;
+  display: inline-flex;
+}
+
+.rca-history-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.rca-history-title-line {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-s);
+  min-width: 0;
+}
+.rca-history-title {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-history-badge {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  padding: 0 var(--mms-space-s);
+}
+.rca-history-preview {
+  color: var(--text-muted);
+  font-family: var(--rca-reading-font);
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-history-meta {
+  color: var(--text-faint);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  min-width: 0;
+  white-space: nowrap;
+}
+.rca-history-where {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rename and Delete, on hover; the row's own Delete confirmation stays visible. */
+.rca-history-tools {
+  align-items: center;
+  align-self: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--mms-duration) var(--mms-ease);
+}
+.rca-history-row:hover .rca-history-tools,
+.rca-history-row.is-active .rca-history-tools,
+.rca-history-tools.is-confirming {
+  opacity: 1;
+}
+.rca-history-tool {
+  height: var(--mms-icon-button-s);
+  width: var(--mms-icon-button-s);
+}
+.rca-history-tool svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-history-tool.is-danger:hover {
+  color: var(--text-error);
+}
+.rca-history-tools.is-confirming button {
+  border-radius: var(--mms-radius-pill);
+  font-size: var(--font-ui-smaller);
+  height: 24px;
+  padding: 0 var(--mms-space-m);
+}
+.rca-history-confirm-cancel {
+  background: transparent;
+  box-shadow: none;
+}
+
+.rca-history-empty {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-s);
+  padding: var(--mms-space-2xl) var(--mms-space-xl);
+  text-align: center;
+}
+.rca-history-empty-icon {
+  color: var(--text-faint);
+}
+.rca-history-empty-icon svg {
+  height: 24px;
+  width: 24px;
+}
+.rca-history-empty-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+/* The foot: a hint, or the selection's count and actions. */
+.rca-history-foot {
+  align-items: center;
+  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  gap: var(--mms-space-m);
+  min-height: 44px;
+  padding: var(--mms-space-s) var(--mms-space-xl);
+}
+.rca-history-foot-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.rca-history-foot-count {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+button.rca-history-foot-link {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: 2px var(--mms-space-xs);
+}
+button.rca-history-foot-link:hover {
+  color: var(--text-normal);
+}
+button.rca-history-foot-delete {
+  align-items: center;
+  border-radius: var(--mms-radius-pill);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  height: 28px;
+  margin-left: auto;
+  padding: 0 var(--mms-space-l);
+}
+button.rca-history-foot-delete svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+@media (hover: none) {
+  .rca-history-tools {
+    opacity: 1;
+  }
+}
+
+.rca-agent-memory {
+  border-left: 1px solid var(--background-modifier-border);
+  display: grid;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-m);
+  margin-top: var(--mms-space-m);
+  max-height: 320px;
+  overflow: auto;
+  padding-left: var(--mms-space-m);
+}
+
+.rca-agent-task.is-done {
+  color: var(--text-faint);
+}
+
+.rca-agent-task.is-doing {
+  color: var(--text-accent);
+}
+
+.rca-agent-task.is-blocked {
+  color: var(--text-error);
+}
+
+.rca-agent-findings {
+  color: var(--text-normal);
+}
+
+.rca-agent-findings ul {
+  margin: 0;
+  padding-left: var(--mms-space-xl);
+}
+
+.rca-agent-questions {
+  color: var(--text-warning);
+}
+
+.rca-agent-steps {
+  border-left: 1px solid var(--background-modifier-border);
+  display: grid;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  margin-top: var(--mms-space-m);
+  max-height: 260px;
+  overflow: auto;
+  padding-left: var(--mms-space-m);
+}
+
+.rca-agent-step.is-plan {
+  color: var(--text-normal);
+  font-style: italic;
+}
+
+.rca-agent-step-detail {
+  color: var(--text-faint);
+}
+
+.rca-retrieved-context {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-l);
+}
+
+.rca-retrieved-context summary {
+  cursor: pointer;
+  list-style: none;
+  width: fit-content;
+}
+
+.rca-retrieved-context summary::-webkit-details-marker {
+  display: none;
+}
+
+.rca-retrieved-context-list {
+  border-left: 1px solid var(--background-modifier-border);
+  display: grid;
+  gap: var(--mms-space-s);
+  margin-top: var(--mms-space-m);
+  max-height: 220px;
+  overflow: auto;
+  padding-left: var(--mms-space-m);
+}
+
+/* Citations in answers: small accent chips, as the page references in the reference panel's Ask. */
+.rca-inline-citation {
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-accent);
+  cursor: pointer;
+  font-size: 0.82em;
+  margin: 0 1px;
+  padding: 0 var(--mms-space-s);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rca-inline-citation:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
+}
+
+/* Passages quoted from papers in answers: the reading font, a neutral rule. */
+.rca-view .rca-message-content blockquote {
+  border-left: 2px solid var(--background-modifier-border-hover);
+  color: var(--text-muted);
+  font-family: var(--rca-reading-font);
+  margin-left: 0;
+  padding-left: var(--mms-space-m);
+}
+
+/* The input card, as in the reference panel's Ask: a faint accent border, a ring when focused. */
+.rca-composer {
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, var(--background-modifier-border));
+  border-radius: var(--mms-radius-l);
+  flex: 0 0 auto;
+  min-height: 104px;
+  position: relative;
+  transition: border-color var(--mms-duration) var(--mms-ease);
+}
+
+.rca-composer:focus-within {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+
+.rca-composer .rca-send-button {
+  border-radius: 50%;
+  height: 28px;
+  width: 28px;
+}
+
+.rca-composer textarea {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  line-height: 1.45;
+  min-height: 102px;
+  padding: var(--mms-space-l) 48px 38px var(--mms-space-l);
+  resize: vertical;
+  width: 100%;
+}
+
+.rca-composer textarea:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.rca-send-button.is-stop {
+  background: var(--text-normal);
+  color: var(--background-primary);
+}
+
+.rca-send-button.is-stop svg {
+  fill: currentColor;
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+
+.rca-composer .rca-send-button {
+  bottom: var(--mms-space-m);
+  position: absolute;
+  right: var(--mms-space-m);
+}
+
+.rca-approval-actions {
+  display: flex;
+  gap: var(--mms-space-m);
+  justify-content: flex-end;
+  margin-top: var(--mms-space-l);
+}
+
+.rca-rebuild-ack {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--mms-space-m);
+  line-height: 1.4;
+  margin-top: var(--mms-space-l);
+}
+
+.rca-rebuild-ack input {
+  flex: 0 0 auto;
+  margin-top: var(--mms-space-xs);
+}
+
+.rca-report-modal {
+  max-width: 760px;
+}
+
+.rca-report-updated {
+  color: var(--text-muted);
+  margin-bottom: var(--mms-space-xs);
+}
+
+.rca-storage-rows {
+  padding: var(--mms-space-m) 0 var(--mms-space-2xs) var(--mms-space-xl);
+}
+
+.rca-storage-row {
+  display: grid;
+  gap: var(--mms-space-m);
+  grid-template-columns: 120px minmax(90px, 1fr) auto;
+  padding: var(--mms-space-xs) 0;
+}
+
+.rca-storage-delete {
+  background: transparent;
+  border: 0;
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+  justify-self: end;
+  padding: var(--mms-space-2xs) var(--mms-space-s);
+}
+
+.rca-storage-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.rca-storage-value {
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rca-report-section {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: var(--mms-space-m) 0;
+}
+
+.rca-report-section summary {
+  cursor: pointer;
+  font-weight: var(--font-semibold);
+}
+
+.rca-report-list {
+  max-height: 260px;
+  overflow: auto;
+  padding: var(--mms-space-m) 0 0 var(--mms-space-xl);
+}
+
+.rca-model-list {
+  padding: var(--mms-space-m) 0 var(--mms-space-2xs) var(--mms-space-xl);
+}
+
+.rca-model-row {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: var(--mms-space-m) 0;
+}
+
+.rca-model-row:last-child {
+  border-bottom: 0;
+}
+
+.rca-model-heading {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-m);
+  min-width: 0;
+}
+
+.rca-model-name {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.rca-model-selected {
+  background: var(--background-modifier-hover);
+  border-radius: var(--mms-radius-s);
+  color: var(--text-accent);
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  padding: 1px var(--mms-space-s);
+}
+
+.rca-model-endpoint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-s);
+  overflow-wrap: anywhere;
+}
+
+.rca-report-row {
+  padding: var(--mms-space-s) 0;
+}
+
+.rca-report-path {
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rca-report-detail,
+.rca-report-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Literature library: collections | reference list (details are in the reference panel) */
+
+/* The tab already names the library, and back/forward mean nothing here: drop Obsidian's view
+   header so the toolbar sits right under the tab. */
+.workspace-leaf-content[data-type="rca-literature-library"] > .view-header {
+  display: none;
+}
+
+.rca-lib {
+  background: var(--background-primary);
+  box-sizing: border-box;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+}
+
+.rca-lib-toolbar {
+  align-items: center;
+  border-bottom: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--mms-space-m);
+  padding: var(--mms-space-m) var(--mms-space-l);
+}
+
+.rca-lib-toolbar input.rca-lib-search {
+  background: var(--background-secondary);
+  border: 1px solid transparent;
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: var(--mms-space-l);
+}
+.rca-lib-toolbar input.rca-lib-search:focus {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border-hover);
+}
+.rca-lib-toolbar select.rca-lib-evidence {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.rca-lib-toolbar button.rca-lib-action {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.rca-lib-toolbar button.rca-lib-action:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.rca-lib-toolbar button.rca-lib-action.rca-lib-add {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-normal);
+  padding: 0 var(--mms-space-l) 0 var(--mms-space-m);
+}
+
+.rca-lib-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.rca-lib-panes {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 168px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.rca-lib-panes:has(> .rca-lib-collections.is-collapsed) {
+  grid-template-columns: 38px minmax(0, 1fr);
+}
+
+.rca-lib-collections,
+.rca-lib-table {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Collapsed collections: a rail of icon buttons. */
+.rca-lib-collections.is-collapsed {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mms-space-2xs);
+  padding: var(--mms-space-s) var(--mms-space-2xs);
+}
+
+.rca-lib-collections.is-collapsed .clickable-icon.is-active {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-normal);
+}
+
+/* The list adapts to its own width: less important columns go first, and below 600px the author,
+   year and journal move under the title (two-line rows). */
+.rca-lib-table {
+  container: rca-list / inline-size;
+}
+
+.rca-lib-collections {
+  background: var(--background-secondary);
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--background-modifier-border);
+  padding: var(--mms-space-xs) var(--mms-space-2xs) var(--mms-space-s);
+}
+
+.rca-lib-collection {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--mms-radius-pill);
+  margin: 1px 0;
+  cursor: pointer;
+  display: flex;
+  font-size: var(--font-ui-small);
+  gap: 6px;
+  line-height: 1.3;
+  padding: 3px var(--mms-space-s) 3px 8px;
+}
+
+.rca-lib-collection:hover {
+  background: var(--background-modifier-hover);
+}
+
+.rca-lib-collection.is-active {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border);
+  color: var(--text-normal);
+}
+.rca-lib-collection.is-active .rca-lib-collection-icon {
+  color: var(--text-normal);
+}
+
+.rca-lib-collection-icon {
+  color: var(--text-muted);
+  display: inline-flex;
+}
+
+.rca-lib-collection-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+
+.rca-lib-collection-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-lib-collection-count {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.rca-lib-table table {
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+  table-layout: fixed;
+  width: 100%;
+}
+
+.rca-lib-table th {
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  padding: var(--mms-space-s) var(--mms-space-m);
+  position: sticky;
+  text-align: left;
+  top: 0;
+  user-select: none;
+  z-index: 1;
+}
+
+.rca-lib-table td {
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow: hidden;
+  padding: var(--mms-space-s) var(--mms-space-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-lib-table tbody tr {
+  cursor: default;
+}
+
+.rca-lib-table tbody tr:hover {
+  background: var(--background-modifier-hover);
+}
+
+.rca-lib-table tbody tr.is-selected {
+  background: var(--background-modifier-active-hover);
+}
+
+.rca-lib-col-authors { color: var(--text-muted); width: 18%; }
+.rca-lib-col-year { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 56px; }
+.rca-lib-col-title { width: auto; }
+.rca-lib-col-dateAdded { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; width: 72px; }
+.rca-lib-col-evidence { width: 96px; }
+
+/* Titles in the reading font, as in the reference panel. */
+.rca-lib-row-title {
+  font-family: var(--rca-reading-font);
+  font-size: var(--font-ui-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-lib-row-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-lib-row-meta {
+  min-height: 1.45em;
+}
+.rca-lib-row-meta .is-type {
+  color: var(--text-faint);
+}
+/* Two-line cells (Added, Text): the main value, and a quieter line under it. */
+.rca-lib-cell-main,
+.rca-lib-cell-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-lib-cell-sub {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-top: 1px;
+  min-height: 1.45em;
+}
+.rca-lib-cell-main.is-fulltext {
+  color: var(--text-normal);
+}
+.rca-lib-cell-main:is(.is-pdf, .is-abstract, .is-metadata) {
+  color: var(--text-muted);
+}
+.rca-lib-cell-files {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-2xs);
+}
+.rca-lib-row-who {
+  display: none;
+}
+
+.rca-lib-table table.hide-authors .rca-lib-col-authors,
+.rca-lib-table table.hide-year .rca-lib-col-year,
+.rca-lib-table table.hide-dateAdded .rca-lib-col-dateAdded,
+.rca-lib-table table.hide-evidence .rca-lib-col-evidence {
+  display: none;
+}
+
+.rca-lib-table table:is(.hide-authors, .hide-year) .rca-lib-row-who {
+  display: inline;
+}
+
+@container rca-list (max-width: 760px) {
+  .rca-lib-col-dateAdded { display: none; }
+}
+
+@container rca-list (max-width: 600px) {
+  .rca-lib-col-authors,
+  .rca-lib-col-year { display: none; }
+  .rca-lib-row-who { display: inline; }
+  .rca-lib-row-title {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .rca-lib-col-evidence { width: 78px; }
+}
+
+.rca-lib-sort {
+  color: var(--text-muted);
+}
+
+.rca-lib-badge,
+.rca-lib-file {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-s);
+  color: var(--text-muted);
+  display: inline-block;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  margin-right: var(--mms-space-xs);
+  padding: 0 var(--mms-space-s);
+}
+
+.rca-lib-badge.is-pdf,
+.rca-lib-file.is-pdf {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+}
+
+.rca-lib-badge.is-metadata {
+  color: var(--text-faint);
+}
+
+.rca-lib-details-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: 1.35;
+}
+
+.rca-lib-details-byline {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-top: var(--mms-space-xs);
+}
+
+.rca-lib-action {
+  align-items: center;
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-s);
+}
+
+.rca-lib-action svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+
+.rca-lib-fields {
+  display: grid;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-xs) var(--mms-space-m);
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+}
+
+.rca-lib-fields dt {
+  color: var(--text-muted);
+}
+
+.rca-lib-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+
+.rca-lib-abstract {
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.rca-lib-backlink {
+  display: block;
+  font-size: var(--font-ui-small);
+  padding: var(--mms-space-2xs) 0;
+}
+
+.rca-lib-muted,
+.rca-lib-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.rca-lib-empty {
+  padding: var(--mms-space-2xl) var(--mms-space-xl);
+}
+
+.rca-lib-collections-header {
+  align-items: center;
+  color: var(--text-faint);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-2xs);
+  min-height: 24px;
+  padding: var(--mms-space-2xs) 0 var(--mms-space-2xs) 9px;
+}
+.rca-lib-collections-header.is-collections {
+  margin-top: var(--mms-space-m);
+}
+.rca-lib-collections-header .clickable-icon {
+  padding: var(--mms-space-2xs);
+}
+.rca-lib-collections-header .clickable-icon {
+  color: var(--text-faint);
+}
+
+.rca-lib-collections-header > span {
+  flex: 1 1 auto;
+}
+
+.rca-lib-collections-header .clickable-icon.is-active {
+  color: var(--interactive-accent);
+}
+
+
+.rca-lib-collections-empty {
+  padding: var(--mms-space-s) var(--mms-space-m);
+}
+
+.rca-lib-collection-chevron {
+  color: var(--text-faint);
+  display: none;
+  flex: 0 0 12px;
+  justify-content: center;
+  margin-right: -2px;
+}
+.rca-lib-collections.has-tree .rca-lib-collection-chevron {
+  display: inline-flex;
+}
+
+.rca-lib-collection-chevron svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+
+/* Dropping onto a collection: a darker outline, in neutral colours (the accent is for the AI). */
+.rca-lib-collection.is-drop-target {
+  background: var(--background-primary);
+  border-color: var(--text-muted);
+  color: var(--text-normal);
+}
+
+.rca-lib-collection.is-drop-target .rca-lib-collection-icon,
+.rca-lib-collection.is-drop-target .rca-lib-collection-count {
+  color: var(--text-normal);
+}
+
+.rca-lib-table:focus {
+  outline: none;
+}
+
+.rca-lib-table tbody tr {
+  user-select: none;
+}
+
+.rca-lib-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-xs);
+}
+
+.rca-lib-chip {
+  align-items: center;
+  background: var(--background-modifier-hover);
+  border-radius: var(--mms-radius-s);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-2xs);
+  padding: 1px var(--mms-space-xs) 1px var(--mms-space-s);
+}
+
+.rca-lib-chip-remove {
+  color: var(--text-faint);
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.rca-lib-chip-remove:hover {
+  color: var(--text-error);
+}
+
+.rca-lib-chip-remove svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+
+.rca-lib-chip-add {
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: 1px var(--mms-space-s);
+}
+
+.rca-prompt-input {
+  margin-bottom: var(--mms-space-l);
+  width: 100%;
+}
+
+.rca-lib-toolbar .rca-lib-action {
+  flex: 0 0 auto;
+}
+
+.rca-lib-warning {
+  color: var(--text-error);
+}
+
+.rca-lib-table tbody tr.is-file-drop-target,
+.rca-panel.is-file-drop-target {
+  box-shadow: inset 0 0 0 2px var(--text-muted);
+}
+
+.rca-confirm-checkbox {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-s);
+  margin-bottom: var(--mms-space-l);
+}
+
+/* The plugin's dialogs: the main button is dark and neutral, not the accent (which is for the AI);
+   destructive buttons keep Obsidian's red (mod-warning). The AI chat's Send keeps the accent. */
+:is(.rca-editor-modal, .rca-identifier-modal, .rca-annotation-modal, .rca-prompt-modal) button.mod-cta:not(.rca-ai-chat-send) {
+  background: var(--text-normal);
+  color: var(--background-primary);
+}
+
+:is(.rca-editor-modal, .rca-identifier-modal, .rca-annotation-modal, .rca-prompt-modal) button.mod-cta:not(.rca-ai-chat-send):hover {
+  background: var(--text-normal);
+  color: var(--background-primary);
+  opacity: 0.88;
+}
+
+:is(.rca-editor-modal, .rca-identifier-modal, .rca-annotation-modal, .rca-prompt-modal) button.mod-cta:disabled {
+  opacity: 0.45;
+}
+
+/* Reference editor: the form, and the AI chat beside it (itemEditor.js, aiChatPanel.js) */
+.rca-editor-modal {
+  width: min(720px, 94vw);
+}
+
+.rca-editor-modal.has-ai.is-ai-open {
+  width: min(1180px, 96vw);
+}
+
+.rca-editor-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: 86vh;
+}
+
+.rca-editor-header {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-l);
+  margin-bottom: var(--mms-space-m);
+}
+
+.rca-editor-header h2 {
+  margin: 0;
+}
+
+.rca-editor-ai-toggle {
+  align-items: center;
+  display: inline-flex;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-s);
+  margin-left: auto;
+  margin-right: 28px;
+}
+
+.rca-editor-ai-toggle svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+
+.rca-editor-modal button.rca-editor-ai-toggle {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-accent);
+  height: auto;
+  padding: var(--mms-space-xs) var(--mms-space-l) var(--mms-space-xs) var(--mms-space-m);
+}
+
+.rca-editor-modal.is-ai-open button.rca-editor-ai-toggle {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  border-color: var(--interactive-accent);
+}
+
+.rca-editor-body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--mms-space-xl);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.rca-editor-modal.is-ai-open .rca-editor-body {
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+}
+
+.rca-editor-form {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--mms-space-xs);
+}
+
+.rca-editor-chat {
+  display: none;
+}
+
+.rca-editor-modal.is-ai-open .rca-editor-chat {
+  border-left: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding-left: var(--mms-space-xl);
+}
+
+/* Compact form: labels beside the fields; short fields two to a line. */
+.rca-editor-fields {
+  display: grid;
+  gap: var(--mms-space-s) var(--mms-space-l);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: var(--mms-space-s) 0;
+}
+
+.rca-editor-row {
+  align-items: start;
+  display: grid;
+  gap: var(--mms-space-m);
+  grid-template-columns: 84px minmax(0, 1fr);
+  margin-bottom: var(--mms-space-s);
+}
+
+.rca-editor-fields .rca-editor-row {
+  margin-bottom: 0;
+}
+
+.rca-editor-row.is-wide {
+  grid-column: 1 / -1;
+}
+
+.rca-editor-row label {
+  align-items: center;
+  color: var(--text-faint);
+  display: flex;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-xs);
+  line-height: 1.2;
+  min-height: var(--input-height, 30px);
+}
+
+.rca-editor-cell {
+  min-width: 0;
+}
+
+.rca-editor-row input,
+.rca-editor-row textarea,
+.rca-editor-row select {
+  width: 100%;
+}
+
+.rca-editor-title,
+.rca-editor-list {
+  resize: vertical;
+}
+
+/* The title in the reading font, as everywhere else it is shown. */
+.rca-editor-title,
+.rca-title-review-text {
+  font-family: var(--rca-reading-font);
+}
+
+.rca-editor-abstract-details {
+  margin: var(--mms-space-xs) 0 var(--mms-space-m);
+}
+
+.rca-editor-abstract-details summary {
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-editor-abstract {
+  margin-top: var(--mms-space-s);
+  min-height: 7em;
+  resize: vertical;
+  width: 100%;
+}
+
+.rca-editor-fixed {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.rca-editor-citekey {
+  font-size: var(--font-ui-small);
+}
+
+.rca-editor-citekey .rca-editor-link {
+  grid-column: 2;
+}
+
+.rca-editor-footer {
+  align-items: center;
+  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  gap: var(--mms-space-m);
+  margin-top: var(--mms-space-m);
+  padding-top: var(--mms-space-m);
+}
+
+.rca-editor-error {
+  color: var(--text-error);
+  flex: 1 1 auto;
+  font-size: var(--font-ui-small);
+}
+
+.rca-editor-fill {
+  display: flex;
+  gap: var(--mms-space-m);
+}
+
+.rca-editor-fill input {
+  background: var(--background-secondary);
+  border-color: transparent;
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  flex: 1 1 auto;
+  padding-left: var(--mms-space-l);
+}
+
+.rca-editor-fill input:focus {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border-hover);
+}
+
+.rca-editor-fill button {
+  border-radius: var(--mms-radius-pill);
+}
+
+.rca-editor-fill-status {
+  font-size: var(--font-ui-smaller);
+  margin: var(--mms-space-xs) 0 var(--mms-space-s);
+  min-height: 1.2em;
+}
+
+.rca-editor-link {
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+}
+
+.rca-editor-title-review {
+  font-size: var(--font-ui-small);
+  margin-top: var(--mms-space-xs);
+}
+
+/* Where a filled value came from */
+.rca-editor-source {
+  display: inline-flex;
+}
+
+.rca-editor-source svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+
+.rca-editor-source.is-record {
+  color: var(--color-green);
+}
+
+.rca-editor-source.is-page {
+  color: var(--color-blue);
+}
+
+.rca-editor-source.is-user {
+  color: var(--text-muted);
+}
+
+.rca-editor-source.is-inferred {
+  color: var(--color-orange);
+}
+
+.rca-editor-row.is-ai input,
+.rca-editor-row.is-ai textarea {
+  border-color: var(--color-orange);
+}
+
+.rca-editor-ai-heading {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-s);
+}
+
+/* The AI chat */
+.rca-ai-chat-log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--mms-space-m);
+  min-height: 200px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--mms-space-2xs);
+  user-select: text;
+}
+
+.rca-ai-chat-intro {
+  font-size: var(--font-ui-small);
+}
+
+.rca-ai-chat-bubble {
+  border-radius: var(--mms-radius-l);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  max-width: 92%;
+  padding: var(--mms-space-s) var(--mms-space-l);
+  white-space: pre-wrap;
+}
+
+.rca-ai-chat-bubble.is-user {
+  align-self: flex-end;
+  background: var(--background-modifier-hover);
+}
+
+.rca-ai-chat-bubble.is-assistant {
+  align-self: flex-start;
+  background: var(--background-secondary);
+}
+
+.rca-ai-chat-steps:empty {
+  display: none;
+}
+
+.rca-ai-chat-step {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  min-width: 0;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-s);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-ai-chat-step.is-failed {
+  color: var(--text-error);
+}
+
+.rca-ai-chat-step > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rca-ai-chat-step-icon svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+
+.rca-ai-chat-thinking {
+  font-size: var(--font-ui-smaller);
+}
+
+.rca-ai-chat-summary {
+  overflow-wrap: anywhere;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-m);
+  font-size: var(--font-ui-small);
+  padding: var(--mms-space-m) var(--mms-space-m);
+}
+
+.rca-ai-chat-summary-head {
+  font-weight: var(--font-semibold);
+}
+
+.rca-ai-chat-list ul {
+  margin: var(--mms-space-2xs) 0 0;
+  padding-left: var(--mms-space-xl);
+}
+
+.rca-ai-chat-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mms-space-xs);
+}
+
+.rca-ai-chat-choices button.rca-ai-chat-choice {
+  align-items: flex-start;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-m);
+  box-shadow: none;
+  display: flex;
+  font-size: var(--font-ui-small);
+  font-weight: normal;
+  gap: var(--mms-space-m);
+  height: auto;
+  justify-content: flex-start;
+  padding: var(--mms-space-s) var(--mms-space-m);
+  text-align: left;
+  white-space: normal;
+}
+
+.rca-ai-chat-choices button.rca-ai-chat-choice:hover {
+  border-color: var(--interactive-accent);
+}
+
+.rca-ai-chat-choice.is-chosen {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.rca-ai-chat-choices.is-done button:not(.is-chosen) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rca-ai-chat-choice-number {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.2em;
+}
+
+.rca-ai-chat-choice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rca-ai-chat-choice-title {
+  font-weight: var(--font-semibold);
+}
+
+.rca-ai-chat-choice-meta {
+  font-size: var(--font-ui-smaller);
+}
+
+.rca-ai-chat-choice-note {
+  font-style: italic;
+}
+
+.rca-ai-chat-choices button.rca-ai-chat-choice-none {
+  align-self: flex-start;
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+}
+
+.rca-ai-chat-composer {
+  display: grid;
+  gap: var(--mms-space-xs) var(--mms-space-m);
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: var(--mms-space-m);
+}
+
+.rca-ai-chat-composer textarea {
+  resize: vertical;
+  width: 100%;
+}
+
+.rca-ai-chat-composer button {
+  align-self: end;
+}
+
+.rca-ai-chat-hint {
+  align-items: center;
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-m);
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .rca-editor-modal.is-ai-open .rca-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rca-editor-modal.is-ai-open .rca-editor-chat {
+    border-left: none;
+    border-top: 1px solid var(--background-modifier-border);
+    padding: var(--mms-space-l) 0 0;
+  }
+}
+
+.rca-identifier-modal {
+  width: min(680px, 92vw);
+}
+
+.rca-identifier-input {
+  border-radius: var(--mms-radius-l);
+  font-family: var(--font-monospace);
+  min-height: 6em;
+  resize: vertical;
+  width: 100%;
+}
+
+.rca-identifier-actions {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-m);
+  margin: var(--mms-space-m) 0 var(--mms-space-l);
+}
+
+.rca-identifier-results {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.rca-identifier-results:not(:empty) {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+}
+
+.rca-identifier-row {
+  font-size: var(--font-ui-small);
+  padding: var(--mms-space-m) var(--mms-space-l);
+}
+
+.rca-identifier-row + .rca-identifier-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.rca-identifier-row .rca-lib-muted {
+  font-size: var(--font-ui-smaller);
+  margin-top: 2px;
+}
+
+.rca-identifier-row.is-duplicate,
+.rca-identifier-row.is-failed {
+  opacity: 0.75;
+}
+
+.rca-identifier-head {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--mms-space-m);
+}
+
+.rca-identifier-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rca-identifier-head > input[type="checkbox"] {
+  margin-top: var(--mms-space-xs);
+}
+
+/* Reviewing a title conversion (titleReview.js) */
+.rca-title-case-choice {
+  display: flex;
+  gap: var(--mms-space-xl);
+  margin-bottom: var(--mms-space-xs);
+}
+
+.rca-title-review-text {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-normal);
+  line-height: 1.6;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rca-title-word {
+  border-radius: var(--mms-radius-s);
+  cursor: pointer;
+  padding: 0 1px;
+}
+
+.rca-title-word.is-changed {
+  background: rgba(var(--color-yellow-rgb), 0.25);
+}
+
+.rca-title-word.is-restored {
+  background: rgba(var(--color-green-rgb), 0.25);
+}
+
+.rca-title-word:hover {
+  outline: 1px solid var(--interactive-accent);
+}
+
+.rca-title-review-input {
+  font-weight: normal;
+  width: 100%;
+}
+
+.rca-title-review-tools {
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-2xs);
+}
+
+.rca-title-learned {
+  color: var(--text-success);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-s);
+  min-height: 1em;
+}
+
+.rca-identifier-target {
+  margin-right: auto;
+}
+
+@media (max-width: 600px) {
+  .rca-editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rca-editor-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Very narrow library (e.g. in a sidebar): the list only. */
+@container (max-width: 480px) {
+  .rca-lib-panes,
+  .rca-lib-panes:has(> .rca-lib-collections.is-collapsed) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rca-lib-collections {
+    display: none;
+  }
+}
+
+/* --- Annotations ------------------------------------------------------------------------- */
+
+/* "> [!highlight|yellow]" blocks in reference notes take the colour of their highlight. */
+.callout[data-callout="highlight"] {
+  --callout-color: 158, 158, 158;
+  --callout-icon: lucide-highlighter;
+}
+.callout[data-callout="highlight"][data-callout-metadata="yellow"] { --callout-color: var(--rca-hl-yellow, 255, 208, 0); }
+.callout[data-callout="highlight"][data-callout-metadata="red"] { --callout-color: var(--rca-hl-red, 234, 82, 82); }
+.callout[data-callout="highlight"][data-callout-metadata="green"] { --callout-color: var(--rca-hl-green, 46, 160, 67); }
+.callout[data-callout="highlight"][data-callout-metadata="blue"] { --callout-color: var(--rca-hl-blue, 8, 109, 221); }
+
+.rca-annotations-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-xs);
+  margin: var(--mms-space-xs) 0 var(--mms-space-m);
+}
+.rca-annotations-filter {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: 1px var(--mms-space-m);
+}
+.rca-annotations-filter:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.rca-annotations-filter.has-swatch::before {
+  background: var(--swatch, transparent);
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  height: 8px;
+  margin-right: var(--mms-space-xs);
+  width: 8px;
+}
+.rca-annotations-filter.is-active {
+  border-color: var(--text-muted);
+  color: var(--text-normal);
+}
+.rca-annotations-sort {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-left: auto;
+}
+/* Each annotation: a card with its colour as a bar on the left, the passage in the reading font. */
+.rca-annotation-card {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  box-shadow: inset 3px 0 0 var(--swatch, var(--background-modifier-border));
+  margin-bottom: var(--mms-space-s);
+  padding: var(--mms-space-s) var(--mms-space-l) var(--mms-space-m) calc(var(--mms-space-l) + 2px);
+}
+.rca-annotation-card:hover {
+  border-color: var(--background-modifier-border-hover);
+}
+.rca-annotation-meta {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  min-height: 24px;
+}
+.rca-annotation-style-tag {
+  color: var(--text-faint);
+}
+.rca-annotation-actions {
+  display: flex;
+  margin-left: auto;
+  opacity: 0;
+}
+.rca-annotation-card:hover .rca-annotation-actions,
+.rca-annotation-actions:focus-within {
+  opacity: 1;
+}
+.rca-annotation-text {
+  display: -webkit-box;
+  font-family: var(--rca-reading-font, inherit);
+  font-size: var(--font-ui-medium);
+  line-height: 1.45;
+  margin-top: var(--mms-space-2xs);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.rca-annotation-card:hover .rca-annotation-text {
+  -webkit-line-clamp: unset;
+}
+.rca-annotation-card.is-highlight .rca-annotation-text {
+  -webkit-line-clamp: 3;
+}
+.rca-annotation-comment {
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-s);
+  margin-top: var(--mms-space-s);
+  white-space: pre-wrap;
+}
+.rca-annotation-comment-icon {
+  color: var(--text-faint);
+  display: inline-flex;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+.rca-annotation-comment-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+
+.rca-annotation-quote {
+  border-left: 3px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  max-height: 10em;
+  overflow-y: auto;
+  padding: var(--mms-space-2xs) var(--mms-space-m);
+}
+.rca-annotation-colors {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-s);
+  margin: var(--mms-space-m) 0;
+}
+/* Colour swatches (annotation modal, PDF colour menu, PDF popover). Obsidian styles every button
+   (background, shadow); the swatch keeps its own colour. */
+button:is(.rca-annotation-swatch, .rca-pdf-swatch) {
+  background: var(--swatch) !important;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  box-shadow: none;
+  height: 22px;
+  padding: 0;
+  width: 22px;
+}
+button.rca-pdf-swatch {
+  margin: 0 var(--mms-space-2xs);
+}
+button:is(.rca-annotation-swatch, .rca-pdf-swatch):is(:hover, .is-active) {
+  border-color: var(--text-normal);
+  box-shadow: 0 0 0 1px var(--background-primary) inset;
+}
+.rca-annotation-styles {
+  display: flex;
+  gap: var(--mms-space-xs);
+  margin-left: auto;
+}
+.rca-annotation-style {
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: var(--mms-space-2xs) var(--mms-space-m);
+}
+.rca-annotation-style.is-underline {
+  text-decoration: underline;
+}
+.rca-annotation-style.is-active {
+  background: var(--background-primary);
+  box-shadow: inset 0 0 0 1px var(--text-muted);
+  color: var(--text-normal);
+}
+.rca-annotation-input {
+  min-height: 6em;
+  width: 100%;
+}
+.rca-annotation-hint {
+  margin-right: auto;
+}
+
+/* --- PDF reader -------------------------------------------------------------------------- */
+
+.rca-pdf.view-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+}
+.rca-pdf-toolbar {
+  align-items: center;
+  border-bottom: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex: none;
+  gap: var(--mms-space-2xs);
+  padding: var(--mms-space-xs) var(--mms-space-m);
+}
+.rca-pdf-searchbar {
+  align-items: center;
+  border-bottom: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex: none;
+  gap: var(--mms-space-2xs);
+  padding: var(--mms-space-xs) var(--mms-space-m);
+}
+.rca-pdf-searchbar input {
+  background: var(--background-secondary);
+  border-color: transparent;
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--mms-space-l);
+}
+.rca-pdf-searchbar input:focus {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border-hover);
+}
+.rca-pdf-searchbar .rca-pdf-muted {
+  min-width: 5.5em;
+  text-align: center;
+}
+.rca-pdf-searchbar.is-empty input {
+  border-color: var(--text-error);
+}
+.rca-pdf-spacer {
+  flex: 1;
+}
+.rca-pdf-toolbar input.rca-pdf-page-input {
+  background: var(--background-secondary);
+  border-color: transparent;
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  width: 3.5em;
+}
+.rca-pdf-toolbar input.rca-pdf-page-input:focus {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border-hover);
+}
+/* A pill holding related tools: the marking tools and colour, and zoom. */
+.rca-pdf-group {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  padding: 1px var(--mms-space-2xs);
+}
+.rca-pdf-group-sep {
+  align-self: stretch;
+  background: var(--background-modifier-border);
+  margin: var(--mms-space-xs) var(--mms-space-xs);
+  width: 1px;
+}
+.rca-pdf-group {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-2xs);
+}
+.rca-pdf-group .clickable-icon,
+.rca-pdf-marktools .clickable-icon {
+  border-radius: var(--mms-radius-pill);
+}
+.rca-pdf-toolbar .clickable-icon.rca-pdf-ask {
+  color: var(--text-accent);
+}
+.rca-pdf-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-left: var(--mms-space-xs);
+}
+.rca-pdf-toolbar button.rca-pdf-zoom {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  height: auto;
+  min-width: 4.5em;
+  padding: var(--mms-space-2xs) var(--mms-space-xs);
+}
+.rca-pdf-toolbar button.rca-pdf-zoom:hover {
+  color: var(--text-normal);
+}
+.rca-pdf-scroller {
+  background: var(--background-secondary);
+  flex: 1;
+  overflow: auto;
+  padding: var(--mms-space-xl) 0;
+  position: relative;
+}
+.rca-pdf-message,
+.rca-pdf-banner {
+  color: var(--text-muted);
+  margin: 0 auto var(--mms-space-l);
+  max-width: 40em;
+  padding: var(--mms-space-m) var(--mms-space-xl);
+  text-align: center;
+}
+.rca-pdf-banner {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+}
+.rca-pdf-page {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  background: white; /* paper, in every theme */
+  box-shadow: var(--shadow-s);
+  margin: 0 auto var(--mms-space-l);
+  position: relative;
+}
+.rca-pdf-page canvas {
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+.rca-pdf-highlights {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+.rca-pdf-hl {
+  background: var(--hl);
+  border-radius: var(--mms-radius-xs);
+  mix-blend-mode: multiply;
+  opacity: 0.4;
+  position: absolute;
+}
+.rca-pdf-found {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+.rca-pdf-found-hit {
+  background: var(--mms-search-hit);
+  border-radius: var(--mms-radius-xs);
+  mix-blend-mode: multiply;
+  position: absolute;
+}
+.rca-pdf-found-hit.is-current {
+  background: var(--mms-search-hit-current);
+  box-shadow: 0 0 0 2px var(--mms-search-hit-current);
+}
+.rca-pdf-found-hit.is-cited {
+  animation: rca-cite-flash 4s ease-out forwards;
+  background: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  mix-blend-mode: multiply;
+}
+/* A cited passage: two pulses, held for a moment, then gone. */
+@keyframes rca-cite-flash {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  18% { opacity: 0.35; }
+  28% { opacity: 1; }
+  75% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.rca-pdf-hl.is-underline {
+  background: transparent;
+  border-bottom: 2px solid var(--hl);
+  border-radius: 0;
+  mix-blend-mode: normal;
+  opacity: 0.9;
+}
+/* Marking tools in the toolbar: Select / Highlight / Underline, then the colour. */
+.rca-pdf-marktools {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-2xs);
+  position: relative;
+}
+.rca-pdf-toolbar .rca-pdf-tool.is-active {
+  background: color-mix(in srgb, var(--text-normal) 9%, transparent);
+  color: var(--text-normal);
+}
+.rca-pdf-color-button {
+  gap: var(--mms-space-2xs);
+}
+.rca-pdf-color-dot {
+  background: var(--pen);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 50%;
+  display: inline-block;
+  height: 14px;
+  width: 14px;
+}
+.rca-pdf-color-chevron svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+.rca-pdf-color-menu {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  box-shadow: var(--shadow-s);
+  left: 0;
+  padding: var(--mms-space-s);
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 30;
+}
+.rca-pdf-color-customize {
+  background: none !important;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-s);
+  padding: var(--mms-space-2xs) var(--mms-space-xs);
+  width: 100%;
+}
+.rca-pdf-color-customize:hover {
+  color: var(--text-normal);
+}
+/* Selection bar: highlight and underline buttons take the toolbar colour. */
+.rca-pdf-popover .rca-pdf-pen {
+  color: var(--pen);
+}
+/* While a marking tool is on, the selection already shows the colour it will be marked in. */
+.rca-pdf.is-marking .rca-pdf-page .textLayer ::selection {
+  background: color-mix(in srgb, var(--pen) 45%, transparent);
+}
+.rca-pdf-popover-sep {
+  align-self: stretch;
+  background: var(--background-modifier-border);
+  margin: var(--mms-space-2xs) var(--mms-space-xs);
+  width: 1px;
+}
+.rca-pdf-hl.has-comment::after {
+  background: var(--hl);
+  border: 1px solid white;
+  border-radius: 50%;
+  content: "";
+  height: 8px;
+  left: -5px;
+  position: absolute;
+  top: -5px;
+  width: 8px;
+}
+.rca-pdf-hl.is-flash {
+  animation: rca-pdf-flash 0.5s ease-in-out 3;
+}
+@keyframes rca-pdf-flash {
+  50% { opacity: 0.9; }
+}
+
+/* pdf.js text layer (from pdf.js 5 pdf_viewer.css), scoped to the reader. Obsidian turns text
+   selection off app-wide (body { user-select: none }), so the text layer turns it back on. */
+.rca-pdf-page .textLayer {
+  -webkit-user-select: text;
+  user-select: text;
+  forced-color-adjust: none;
+  inset: 0;
+  line-height: 1;
+  opacity: 1;
+  overflow: clip;
+  position: absolute;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  z-index: 0;
+}
+.rca-pdf-page .textLayer :is(span, br) {
+  color: transparent;
+  cursor: text;
+  position: absolute;
+  transform-origin: 0% 0%;
+  white-space: pre;
+}
+.rca-pdf-page .textLayer > :not(.markedContent),
+.rca-pdf-page .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+.rca-pdf-page .textLayer span.markedContent {
+  height: 0;
+  top: 0;
+}
+.rca-pdf-page .textLayer ::selection {
+  background: var(--text-selection);
+}
+.rca-pdf-page .textLayer br::selection {
+  background: transparent;
+}
+.rca-pdf-page .textLayer .endOfContent {
+  cursor: default;
+  display: block;
+  inset: 100% 0 0;
+  position: absolute;
+  user-select: none;
+  z-index: 0;
+}
+.rca-pdf-page .textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+.rca-pdf-popover {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  box-shadow: var(--shadow-s);
+  max-width: 320px;
+  padding: var(--mms-space-xs);
+  position: absolute;
+  z-index: 10;
+}
+.rca-pdf-popover.is-selection,
+.rca-pdf-popover-row {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-2xs);
+}
+.rca-pdf-popover-comment {
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-s);
+  margin-top: var(--mms-space-xs);
+  max-height: 12em;
+  overflow-y: auto;
+  padding: var(--mms-space-s) var(--mms-space-xs) var(--mms-space-2xs);
+  white-space: pre-wrap;
+}
+
+/* Files column: PDF / DOCX / MD chips and conversion status (base style: .rca-lib-badge). */
+.rca-lib-file.is-docx {
+  border-color: var(--color-blue);
+  color: var(--color-blue);
+}
+.rca-lib-file.is-md {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.rca-lib-file.is-md.is-outdated {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-warning);
+}
+.rca-lib-file.is-busy {
+  border-style: dashed;
+  color: var(--text-faint);
+}
+.rca-lib-file.is-failed {
+  border-color: var(--text-error);
+  color: var(--text-error);
+}
+
+/* In the library list, the file tags match the reference panel's: no border, a quiet fill. */
+.rca-lib-table .rca-lib-file {
+  background: var(--background-secondary);
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  font-weight: var(--font-semibold);
+  line-height: 1.3;
+  margin: 0;
+  padding: 0 var(--mms-space-xs);
+}
+.rca-lib-table .rca-lib-file.is-pdf {
+  color: var(--text-accent);
+}
+.rca-lib-table .rca-lib-file.is-docx {
+  color: var(--color-blue);
+}
+.rca-lib-table .rca-lib-file.is-md {
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+.rca-lib-table .rca-lib-file.is-md.is-outdated {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--text-warning);
+  color: var(--text-warning);
+}
+.rca-lib-table .rca-lib-file.is-busy {
+  background: transparent;
+  color: var(--text-faint);
+  font-weight: var(--font-normal);
+}
+.rca-lib-table .rca-lib-file.is-failed {
+  background: transparent;
+  color: var(--text-error);
+}
+
+.rca-lib-table a.rca-lib-file.is-openable {
+  cursor: pointer;
+  text-decoration: none;
+}
+.rca-lib-table a.rca-lib-file.is-openable:hover {
+  background: var(--background-modifier-hover);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover);
+}
+
+/* --- Ask this paper ------------------------------------------------------------------------ */
+
+.rca-paper-chat {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.rca-paper-chat-basis {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-xs);
+}
+.rca-paper-chat-basis.is-limited {
+  color: var(--text-warning);
+}
+.rca-paper-chat-tools {
+  display: flex;
+  gap: var(--mms-space-2xs);
+  justify-content: flex-end;
+}
+.rca-paper-chat-list {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--mms-space-m) var(--mms-space-l);
+}
+.rca-paper-chat-hint {
+  padding: var(--mms-space-l) 0;
+}
+.rca-message.is-error .rca-message-content {
+  color: var(--text-error);
+}
+/* The panel sits on the sidebar's background, so the question bubble needs its own surface. */
+.rca-paper-chat .rca-message.user {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l) var(--mms-radius-l) var(--mms-radius-xs) var(--mms-radius-l);
+  max-width: 92%;
+  padding: var(--mms-space-m) var(--mms-space-l);
+  width: fit-content;
+}
+.rca-paper-chat .rca-message.user .rca-paper-chat-quote + .rca-message-content {
+  margin-top: var(--mms-space-s);
+}
+/* A passage from the PDF, in a question or above the input. */
+.rca-paper-chat-quote {
+  border-left: 3px solid var(--interactive-accent);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  padding: var(--mms-space-2xs) 0 var(--mms-space-2xs) var(--mms-space-m);
+}
+.rca-paper-chat-quote-text {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  cursor: pointer;
+  display: -webkit-box;
+  font-style: italic;
+  overflow: hidden;
+}
+.rca-paper-chat-quote-text.is-expanded {
+  -webkit-line-clamp: unset;
+}
+.rca-paper-chat-quote .rca-page-link {
+  display: inline-block;
+  margin-top: var(--mms-space-2xs);
+}
+.rca-paper-chat-quote-chip {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--mms-space-xs);
+}
+.rca-paper-chat-quote-chip .rca-paper-chat-quote {
+  flex: 1;
+}
+/* Waiting for the answer. */
+.rca-message.is-pending .rca-message-content {
+  color: var(--text-muted);
+}
+.rca-paper-chat-dots::after {
+  animation: rca-dots 1.2s steps(4, end) infinite;
+  content: "...";
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
+  width: 0;
+}
+/* While the answer streams in, a caret follows the last line. */
+.rca-message-content.is-streaming > :last-child::after {
+  animation: rca-caret 1s steps(2, start) infinite;
+  color: var(--text-muted);
+  content: "▍";
+  margin-left: 1px;
+}
+@keyframes rca-caret {
+  to { visibility: hidden; }
+}
+@keyframes rca-dots {
+  to { width: 1.25em; }
+}
+/* Answers: tables readable in a narrow panel, a copy button under each. */
+.rca-paper-chat .rca-message-content table {
+  border-collapse: collapse;
+  display: block;
+  font-size: var(--font-ui-small);
+  margin: var(--mms-space-m) 0;
+  overflow-x: auto;
+}
+.rca-paper-chat .rca-message-content :is(th, td) {
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--mms-space-xs) var(--mms-space-m);
+  vertical-align: top;
+}
+.rca-paper-chat .rca-message-content th {
+  background: var(--background-primary);
+  font-weight: var(--font-semibold);
+}
+.rca-paper-chat-actions {
+  display: flex;
+  opacity: 0;
+  transition: opacity var(--mms-duration) var(--mms-ease);
+}
+.rca-message:hover .rca-paper-chat-actions,
+.rca-paper-chat-actions:focus-within {
+  opacity: 1;
+}
+.rca-paper-chat-actions svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-page-link {
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.rca-paper-chat-composer {
+  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--mms-space-s);
+  padding: var(--mms-space-m) var(--mms-space-l);
+}
+.rca-paper-chat-composer-row {
+  display: flex;
+  gap: var(--mms-space-s);
+}
+.rca-paper-chat-composer textarea {
+  flex: 1;
+  min-height: 3.5em;
+  resize: vertical;
+}
+.rca-paper-chat-composer button {
+  align-self: flex-end;
+}
+/* In the right sidebar, Obsidian's status bar floats over the bottom-right corner: keep the
+   composer's Send button above it. */
+.mod-right-split .rca-paper-chat-composer {
+  padding-bottom: 36px;
+}
+
+/* --- Reference panel (right sidebar) ----------------------------------------------------------- */
+
+.rca-panel.view-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.rca-panel-head {
+  padding: var(--mms-space-l) var(--mms-space-l) var(--mms-space-m);
+}
+.rca-panel-head .rca-lib-details-byline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-panel-tabs {
+  border-bottom: 1px solid var(--background-modifier-border);
+  display: flex;
+  gap: var(--mms-space-2xs);
+  padding: 0 var(--mms-space-m);
+}
+.rca-panel-tabs button.rca-panel-tab {
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  height: auto;
+  padding: var(--mms-space-s) var(--mms-space-m);
+}
+.rca-panel-tabs button.rca-panel-tab.is-active {
+  border-bottom-color: var(--interactive-accent);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+.rca-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: var(--mms-space-m) var(--mms-space-l);
+}
+.rca-panel-body.is-ask {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+/* Obsidian turns text selection off app-wide; the panel's title, fields, abstract and annotations
+   can be selected and copied. Controls stay unselectable so clicking them doesn't select text. */
+.rca-panel-head,
+.rca-panel-body {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.rca-panel-body button,
+.rca-panel-body summary,
+.rca-panel-actions,
+.rca-lib-chip-remove {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rca-panel-file {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-s);
+  min-width: 0;
+}
+.rca-panel-file a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-lib-abstract.is-clamped {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.rca-panel-empty {
+  padding: var(--mms-space-l) 0;
+}
+.rca-panel-body.is-ask .rca-paper-chat-basis {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-s);
+  margin: 0;
+  padding: var(--mms-space-m) var(--mms-space-l) var(--mms-space-xs);
+}
+.rca-panel-body.is-ask .rca-paper-chat-basis.is-limited {
+  color: var(--text-muted);
+}
+.rca-panel-body.is-ask .rca-paper-chat-basis > a {
+  font-size: var(--font-ui-smaller);
+}
+.rca-panel-body.is-ask .rca-paper-chat-tools {
+  margin-left: auto;
+}
+
+/* --- Info tab: reading card ---------------------------------------------------------------------
+   Serif title and abstract, one primary action, quiet chips and sections. */
+.rca-panel-head {
+  padding-top: var(--mms-space-xl);
+}
+.rca-panel-head-top {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-s);
+  margin-bottom: var(--mms-space-2xs);
+  margin-top: calc(-1 * var(--mms-space-xs));
+}
+.rca-panel-head-tools {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--mms-space-2xs);
+  margin-right: calc(-1 * var(--mms-space-xs));
+}
+.rca-panel-head-tools .clickable-icon {
+  color: var(--text-faint);
+}
+.rca-panel-head-tools .clickable-icon:hover {
+  color: var(--text-normal);
+}
+.rca-panel-kicker {
+  color: var(--text-muted);
+  flex: 1 1 auto;
+  font-size: var(--font-ui-smaller);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-panel-title {
+  font-family: var(--rca-reading-font);
+  font-weight: var(--font-normal);
+}
+.rca-panel-head .rca-panel-title {
+  font-size: 1.2em;
+  line-height: 1.3;
+}
+.rca-panel-head .rca-lib-details-byline.rca-panel-authors {
+  line-height: 1.45;
+  margin-top: var(--mms-space-s);
+  white-space: normal;
+}
+
+.rca-panel-abstract {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  padding: var(--mms-space-m) var(--mms-space-l);
+}
+.rca-panel-abstract .rca-lib-abstract {
+  font-family: var(--rca-reading-font);
+  font-size: var(--font-ui-medium);
+  line-height: 1.45;
+}
+.rca-panel-abstract.is-empty .rca-lib-abstract {
+  color: var(--text-faint);
+  font-family: inherit;
+  font-size: var(--font-ui-small);
+}
+.rca-panel-abstract-foot {
+  align-items: center;
+  display: flex;
+  gap: var(--mms-space-m);
+  margin-top: var(--mms-space-s);
+}
+.rca-panel-abstract-foot:empty {
+  display: none;
+}
+.rca-panel-toggle {
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  text-decoration: none;
+}
+.rca-panel-toggle:hover {
+  color: var(--text-normal);
+}
+.rca-panel-abstract-count {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-left: auto;
+}
+
+.rca-panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-xs);
+  margin-top: var(--mms-space-m);
+}
+.rca-panel-chips:empty {
+  display: none;
+}
+.rca-panel-chip {
+  align-items: center;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-muted);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  line-height: 1.5;
+  padding: 1px var(--mms-space-m);
+  text-decoration: none;
+}
+.rca-panel-chip svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+.rca-panel-chip > span:first-child:has(svg) {
+  display: inline-flex;
+}
+.rca-panel-chip.is-link {
+  color: var(--text-accent);
+  cursor: pointer;
+}
+.rca-panel-chip.is-link:hover {
+  background: var(--background-modifier-hover);
+}
+.rca-panel-chip.is-good svg {
+  color: var(--color-green);
+}
+
+.rca-panel-section {
+  margin-top: var(--mms-space-xl);
+}
+.rca-panel-section-title {
+  color: var(--text-faint);
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  margin-bottom: var(--mms-space-s);
+}
+.rca-panel-section-count {
+  margin-left: auto;
+}
+.rca-panel-files {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  font-size: var(--font-ui-small);
+}
+.rca-panel-files > * {
+  padding: var(--mms-space-s) var(--mms-space-m);
+}
+.rca-panel-files > * + * {
+  border-top: 1px solid var(--background-modifier-border);
+}
+/* A file row's icon: PDF in the accent, Word in blue, Markdown grey (amber when out of date), the AI search profile purple. */
+.rca-panel-file-icon {
+  color: var(--text-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.rca-panel-file-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-panel-file.is-pdf .rca-panel-file-icon {
+  color: var(--text-accent);
+}
+.rca-panel-file.is-docx .rca-panel-file-icon {
+  color: var(--color-blue);
+}
+.rca-panel-file.is-md.is-outdated .rca-panel-file-icon {
+  color: var(--text-warning);
+}
+/* The AI search profile row: purple, apart from the files. */
+.rca-panel-file.is-profile .rca-panel-file-icon {
+  color: var(--color-purple);
+}
+.rca-panel-tabs button.rca-panel-tab {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--mms-space-xs);
+}
+.rca-panel-tabs button.rca-panel-tab.is-ai {
+  color: var(--text-accent);
+}
+.rca-panel-tab-icon {
+  display: inline-flex;
+}
+.rca-panel-tab-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-panel-file.is-openable {
+  cursor: pointer;
+}
+.rca-panel-file.is-openable:hover {
+  background: var(--background-modifier-hover);
+}
+.rca-panel-files > .rca-panel-file.is-openable:first-child {
+  border-radius: var(--mms-radius-l) var(--mms-radius-l) 0 0;
+}
+.rca-panel-files > .rca-panel-file.is-openable:last-child {
+  border-radius: 0 0 var(--mms-radius-l) var(--mms-radius-l);
+}
+.rca-panel-files > .rca-panel-file.is-openable:only-child {
+  border-radius: var(--mms-radius-l);
+}
+.rca-panel-file.is-openable:hover .rca-panel-file-name {
+  color: var(--text-accent);
+}
+.rca-panel-file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-panel-files .rca-panel-file a.internal-link {
+  color: var(--text-normal);
+  flex: 1 1 auto;
+  min-width: 0;
+  text-decoration: none;
+}
+.rca-panel-files .rca-panel-file a.internal-link:hover {
+  color: var(--text-accent);
+}
+.rca-panel-files + .rca-panel-drop {
+  margin-top: var(--mms-space-s);
+}
+.rca-panel-drop {
+  border: 1px dashed var(--background-modifier-border-hover);
+  border-radius: var(--mms-radius-l);
+  color: var(--text-normal);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+  padding: var(--mms-space-l);
+  text-align: center;
+}
+.rca-panel-drop:hover,
+.rca-panel.is-file-drop-target .rca-panel-drop {
+  background: var(--background-modifier-hover);
+  border-color: var(--text-muted);
+}
+.rca-panel-drop-icon {
+  color: var(--text-muted);
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--mms-space-2xs);
+}
+.rca-panel-drop-icon svg {
+  height: 20px;
+  width: 20px;
+}
+.rca-panel-drop-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.rca-panel-section .rca-lib-chip {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  padding: 1px var(--mms-space-s) 1px var(--mms-space-m);
+}
+.rca-panel-section .rca-lib-chip-add {
+  background: transparent;
+  border: 1px dashed var(--background-modifier-border-hover);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.rca-panel-section .rca-lib-muted code {
+  font-size: 0.95em;
+}
+
+.rca-panel-more {
+  font-size: var(--font-ui-small);
+  margin-top: var(--mms-space-xl);
+}
+.rca-panel-more summary {
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  margin-bottom: var(--mms-space-s);
+}
+.rca-panel-more summary:hover {
+  color: var(--text-muted);
+}
+.rca-panel-fields {
+  grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+  row-gap: var(--mms-space-xs);
+}
+.rca-panel-fields dt {
+  color: var(--text-faint);
+}
+.rca-panel-fields dd {
+  white-space: pre-line;
+}
+.rca-panel-fields dd.is-empty {
+  color: var(--text-faint);
+}
+/* Edit, on the right of the Details header (floated, so the summary keeps its disclosure arrow). */
+.rca-panel-edit {
+  align-items: center;
+  display: inline-flex;
+  float: right;
+  gap: 4px;
+}
+.rca-panel-edit-icon {
+  display: inline-flex;
+}
+.rca-panel-edit-icon svg {
+  height: 12px;
+  width: 12px;
+}
+
+/* --- Several references selected ---------------------------------------------------------------- */
+.rca-panel-selection-chips {
+  margin-top: 0;
+}
+button.rca-panel-pill-button {
+  align-items: center;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-normal);
+  display: inline-flex;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-xs);
+  height: auto;
+  margin-top: var(--mms-space-m);
+  padding: var(--mms-space-xs) var(--mms-space-l) var(--mms-space-xs) var(--mms-space-m);
+}
+button.rca-panel-pill-button:hover {
+  background: var(--background-modifier-hover);
+}
+.rca-panel-pill-button svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-panel-selection-row {
+  padding: var(--mms-space-s) var(--mms-space-m);
+}
+.rca-panel-selection-title {
+  font-family: var(--rca-reading-font);
+  line-height: 1.35;
+}
+.rca-panel-selection-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Ask tab: same reading-card language ------------------------------------------------------- */
+.rca-panel-chip.is-limited svg {
+  color: var(--text-warning);
+}
+.rca-panel .rca-paper-chat-list {
+  padding: var(--mms-space-l);
+}
+.rca-panel .rca-message {
+  margin-bottom: var(--mms-space-xl);
+}
+.rca-panel .rca-paper-chat .rca-message.user {
+  border-radius: var(--mms-radius-l);
+  margin-left: auto;
+  max-width: 85%;
+  padding: var(--mms-space-s) var(--mms-space-l);
+}
+.rca-panel .rca-message.assistant {
+  padding: 0;
+}
+.rca-panel .rca-message.assistant .rca-message-content {
+  line-height: 1.55;
+}
+.rca-panel .rca-message.assistant .rca-message-content > :first-child {
+  margin-top: 0;
+}
+/* Page references: small accent chips that open the PDF at the page. */
+.rca-panel .rca-page-link {
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-accent);
+  font-size: 0.78em;
+  margin: 0 1px;
+  padding: 0 var(--mms-space-s);
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.rca-panel .rca-page-link:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
+}
+/* A passage from the PDF: in the reading font, with a neutral rule. */
+.rca-panel .rca-paper-chat-quote {
+  border-left: 2px solid var(--background-modifier-border-hover);
+  color: var(--text-muted);
+  font-family: var(--rca-reading-font, inherit);
+  font-size: var(--font-ui-small);
+}
+.rca-panel .rca-paper-chat-quote-text {
+  font-style: normal;
+}
+.rca-panel .rca-message-content blockquote {
+  border-left: 2px solid var(--background-modifier-border-hover);
+  color: var(--text-muted);
+  font-family: var(--rca-reading-font, inherit);
+  margin-left: 0;
+  padding-left: var(--mms-space-m);
+}
+.rca-panel .rca-paper-chat-hint {
+  font-size: var(--font-ui-smaller);
+  padding: var(--mms-space-s) 0;
+}
+
+.rca-panel .rca-paper-chat-composer {
+  border-top: none;
+  gap: var(--mms-space-s);
+  padding: var(--mms-space-xs) var(--mms-space-l) var(--mms-space-l);
+}
+.mod-right-split .rca-panel .rca-paper-chat-composer {
+  padding-bottom: 36px;
+}
+/* The input card: the text on top, the web switch and the round send button below it. */
+.rca-panel .rca-paper-chat-composer-row {
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, var(--background-modifier-border));
+  border-radius: var(--mms-radius-l);
+  flex-direction: column;
+  gap: var(--mms-space-xs);
+  padding: var(--mms-space-s) var(--mms-space-s) var(--mms-space-s) var(--mms-space-m);
+}
+.rca-panel .rca-paper-chat-composer-row:focus-within {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+.rca-panel .rca-paper-chat-composer textarea {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  min-height: 2.6em;
+  padding: var(--mms-space-2xs) 0;
+  resize: none;
+}
+.rca-panel .rca-paper-chat-composer textarea:focus {
+  box-shadow: none;
+}
+.rca-panel .rca-paper-chat-composer-side {
+  align-items: center;
+  flex-direction: row;
+  gap: var(--mms-space-s);
+}
+.rca-paper-chat-keys {
+  color: var(--text-faint);
+  flex: 1 1 auto;
+  font-size: var(--font-ui-smaller);
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-panel .rca-paper-chat-composer button.rca-paper-chat-send {
+  align-items: center;
+  align-self: center;
+  background: var(--interactive-accent);
+  border-radius: 50%;
+  box-shadow: none;
+  color: var(--text-on-accent);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+.rca-panel .rca-paper-chat-composer button.rca-paper-chat-send:hover {
+  background: var(--interactive-accent-hover);
+}
+.rca-paper-chat-send svg {
+  height: var(--mms-icon);
+  width: var(--mms-icon);
+}
+.rca-paper-chat-send.is-running svg {
+  fill: currentColor;
+  height: 10px;
+  width: 10px;
+}
+
+/* Import references from a file */
+/* Same dashed drop zone as the reference panel's. */
+.rca-import-drop {
+  align-items: center;
+  border: 1px dashed var(--background-modifier-border-hover);
+  border-radius: var(--mms-radius-l);
+  display: flex;
+  gap: var(--mms-space-s);
+  justify-content: center;
+  margin: var(--mms-space-m) 0;
+  padding: var(--mms-space-xl);
+}
+
+.rca-import-drop button {
+  border-radius: var(--mms-radius-pill);
+}
+
+.rca-import-drop.is-over {
+  background: var(--background-modifier-hover);
+  border-color: var(--text-muted);
+}
+
+.rca-import-summary {
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--mms-space-xs);
+}
+
+.rca-import-options {
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--mms-space-s);
+}
+
+/* Actions and notes after a file in the reference panel (Index for search, Remove…) */
+.rca-panel-file > .rca-lib-muted {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.rca-panel-file-action {
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: var(--font-ui-smaller);
+  margin-left: var(--mms-space-2xs);
+  white-space: nowrap;
+}
+
+.rca-panel-file-reveal {
+  display: inline-flex;
+}
+
+.rca-panel-file-reveal svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+
+.rca-panel-file-action:hover {
+  color: var(--text-accent);
+}
+
+.rca-panel-file-action.is-warning {
+  color: var(--text-warning);
+}
+
+.rca-panel-file-action.is-remove {
+  opacity: 0;
+}
+
+.rca-panel-file:hover .rca-panel-file-action.is-remove {
+  opacity: 1;
+}
+
+.rca-panel-file-action.is-remove:hover {
+  color: var(--text-error);
+}
+
+/* Web-search switch next to a chat's input (see ui/webToggle.js). */
+.rca-web-toggle {
+  align-items: center;
+  background: transparent !important;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-muted);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  height: 24px;
+  padding: 0 var(--mms-space-m) 0 var(--mms-space-s);
+}
+.rca-web-toggle:hover {
+  color: var(--text-normal);
+}
+.rca-web-toggle.is-active {
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent) !important;
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+}
+.rca-web-toggle-icon {
+  display: inline-flex;
+}
+.rca-web-toggle-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+/* Knowledge chat: bottom-left of the input box, opposite the send button. */
+.rca-composer-tools {
+  bottom: 12px;
+  display: flex;
+  gap: var(--mms-space-xs);
+  left: 10px;
+  position: absolute;
+}
+/* Paper Q&A: above the Send button. */
+.rca-paper-chat-composer-side {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mms-space-s);
+  justify-content: flex-end;
+}
+
+/* A field the reference AI's sources disagree on: its name, then one button per value found. */
+.rca-ai-chat-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mms-space-xs);
+  margin-top: var(--mms-space-s);
+}
+
+.rca-ai-chat-conflict-field {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Settings: Obsidian's own controls and headings. The reload notice is a neutral card. */
+.rca-modules-reload {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  margin-bottom: var(--size-4-3, 12px);
+  padding: var(--size-4-3, 12px);
+}
+
+/* Folding groups: the library and each module. The title row is a Setting (name, description, and
+   the module's switch) after a chevron that turns when the group opens. A switched-off module's
+   row is dimmed and doesn't open. */
+.rca-settings-group {
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.rca-settings-head {
+  align-items: center;
+  display: flex;
+  gap: var(--size-4-2, 8px);
+}
+.rca-settings-head[role="button"] {
+  cursor: pointer;
+}
+.rca-settings-head .setting-item {
+  border: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--size-4-3, 12px) 0;
+}
+.rca-settings-head .setting-item-name {
+  font-weight: var(--font-medium, 500);
+}
+.rca-settings-chevron {
+  color: var(--text-faint);
+  display: inline-flex;
+  flex: 0 0 var(--mms-icon-s);
+  transition: transform 120ms ease;
+}
+.rca-settings-chevron svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-settings-group.is-open .rca-settings-chevron {
+  transform: rotate(90deg);
+}
+.rca-settings-head[role="button"]:hover .rca-settings-chevron {
+  color: var(--text-muted);
+}
+.rca-settings-group.is-off .setting-item-info {
+  opacity: 0.55;
+}
+.rca-settings-core {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.rca-settings-body {
+  display: none;
+  padding: 0 0 var(--size-4-4, 16px) calc(var(--mms-icon-s) + var(--size-4-2, 8px));
+}
+.rca-settings-group.is-open .rca-settings-body {
+  display: block;
+}
+.rca-settings-body > .setting-item:first-child,
+.rca-settings-body > .rca-settings-section:first-child > .setting-item:first-child {
+  border-top: none;
+}
+/* Subheadings inside a group (PDF reader, Word citations…): small and faint. */
+.rca-settings-body .setting-item-heading .setting-item-name {
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+}
+
+/* A citation whose quote isn't in the text it cites (quoteCheck.js): a dashed, muted chip with a
+   question mark. One whose quote is on another page links there and is marked with a dot. */
+.rca-inline-citation.is-unverified,
+.rca-panel .rca-page-link.is-unverified,
+.rca-page-link.is-unverified {
+  background: transparent;
+  border: 1px dashed var(--background-modifier-border-hover);
+  color: var(--text-faint);
+}
+.rca-inline-citation.is-unverified::after,
+.rca-page-link.is-unverified::after {
+  content: " ?";
+  font-weight: var(--font-semibold);
+}
+.rca-inline-citation.is-unverified:hover,
+.rca-panel .rca-page-link.is-unverified:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.rca-inline-citation.is-moved::after,
+.rca-page-link.is-moved::after {
+  content: " •";
+  color: var(--text-warning);
+}
+
+/* --- Dragging references ------------------------------------------------------------------------ */
+/* The drag image: a small chip by the pointer. Drawn off-screen for the moment the browser copies it. */
+.rca-drag-chip {
+  align-items: center;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-pill);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: 6px;
+  left: -1000px;
+  max-width: 240px;
+  padding: 3px 10px 3px 8px;
+  position: fixed;
+  top: -1000px;
+}
+.rca-drag-chip-icon {
+  color: var(--text-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.rca-drag-chip-icon svg {
+  height: 13px;
+  width: 13px;
+}
+.rca-drag-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The rows being dragged fade while the chip is carried. */
+.rca-lib-table tr.is-dragging {
+  opacity: 0.45;
+}
+.rca-lib-collection {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+/* --- Collection picker ("Add to collection", with Create) --------------------------------------- */
+.rca-collection-choice {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+.rca-collection-choice-icon {
+  color: var(--text-faint);
+  display: inline-flex;
+}
+.rca-collection-choice-icon svg {
+  height: 14px;
+  width: 14px;
+}
+.rca-collection-choice.is-create,
+.rca-collection-choice.is-create .rca-collection-choice-icon {
+  color: var(--text-accent);
+}
+.rca-collection-choice-name {
+  font-weight: var(--font-semibold);
+  margin-left: -4px;
+}

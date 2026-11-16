@@ -1,0 +1,71 @@
+# Read Cite + Agents
+
+A reference library inside Obsidian: collect papers, read and annotate their PDFs, cite them in Word, and ask an AI agent questions that it answers from the papers themselves, with page citations.
+
+Desktop only (macOS, Windows, Linux).
+
+## Features
+
+- **Reference library**: references as notes in your vault (`ReadCiteAgents/References`), with collections, a library table, and import from DOI, ISBN, arXiv, BibTeX, RIS and other formats. Metadata is looked up online.
+- **PDF reader**: highlights, notes and pen annotations, kept with the reference.
+- **Full text and search** (optional): converts PDFs and Word files to Markdown with [Docling](https://github.com/docling-project/docling), so you and the AI can search and read them page by page.
+- **AI** (optional): an Agent for research questions over your whole library, "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`.
+- **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714), and read-only access to the library from Claude Desktop and Codex over MCP.
+
+Every optional module can be switched off in Settings → Read Cite + Agents.
+
+## Requirements
+
+The core library and reader need nothing else. The optional modules need software you install yourself:
+
+| Module | Needs |
+|---|---|
+| Full text and search | Python 3 with `docling` installed (`pip install docling`); set its Python path in the settings |
+| AI | The [Claude Code](https://docs.anthropic.com/en/docs/claude-code) command-line tool, signed in with your own Anthropic account or subscription |
+| Claude Desktop (MCP) | Claude Desktop, and Node.js 18 or later |
+| Codex (MCP) | Codex, and Node.js 18 or later |
+| Word citations | Microsoft Word (desktop) on macOS or Windows |
+
+## Disclosures
+
+Read Cite + Agents does more than a typical plugin, so here is everything it does outside your vault or over the network:
+
+- **Network.** Looking up a reference's metadata contacts `api.crossref.org`, `api.openalex.org`, `doi.org`, `openlibrary.org`, `www.googleapis.com` (Google Books) and `arxiv.org`. If you enter a contact email in the settings, it is sent to Crossref and OpenAlex, as they ask. The reference AI help can open a web page you give it. Nothing is sent anywhere else, and there is no telemetry.
+- **AI and accounts.** The AI features run the Claude Code command-line tool on your computer. Your questions and the passages they need go to Anthropic through that tool, under your own account; the plugin has no account or payment of its own.
+- **External programs.** The plugin runs programs you installed: `claude` (AI), your Python with Docling (conversion; the plugin writes its converter script, `converter.bundled.py`, to its own folder), and `node` (the Codex MCP server).
+- **Local server.** While the Word citations option is on, the plugin serves the Word add-in and a read-only API for your library on `https://localhost:23121`, reachable from this computer only.
+- **Certificate.** Word loads add-ins only over HTTPS, so the plugin makes a certificate valid for `localhost` only, stored in `~/Library/Application Support/ReadCiteAgents` (macOS), `%APPDATA%\ReadCiteAgents` (Windows) or `~/.config/rca` (Linux). You can trust it from the settings; your system asks you to confirm, and you can remove the trust there again.
+- **Files outside the vault.** Only when you click Connect for Codex, the plugin adds an `rca` entry to `~/.codex/config.toml` (keeping a copy as `config.toml.rca-backup`) and writes `mcp-server.cjs` to its own folder.
+- **Your data.** References, PDFs, full texts and notes stay in your vault. AI conversations are kept in the plugin's folder (`history/`).
+
+## Setting up the integrations
+
+**Word.** Turn on Word citations, trust the certificate in the settings, then sideload the add-in's manifest, which the plugin serves at `https://localhost:23121/manifest.xml`:
+
+- macOS: save it to `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` and restart Word.
+- Windows: put it in a shared folder and add that folder as a trusted add-in catalog (File → Options → Trust Center → Trusted Add-in Catalogs).
+
+The add-in appears under Home → Add-ins. Obsidian must be running while you cite.
+
+**Claude Desktop.** Download `rca.mcpb` from the [latest release](../../releases/latest), open it, and choose your vault folder when Claude Desktop asks.
+
+**Codex.** Turn on the Codex option and click Connect in the settings.
+
+## Development
+
+```bash
+npm install
+npm run dev     # rebuild main.js on every change
+npm test
+npm run build   # lint, main.js and integrations/claude/rca.mcpb
+```
+
+Edit `src/` and `integrations/`, never `main.js`. The Word add-in's files and the MCP server are bundled into `main.js`, so a release needs only `main.js`, `manifest.json` and `styles.css`.
+
+## Licenses
+
+Read Cite + Agents is under the MIT License (see `LICENSE`). `main.js` also bundles:
+
+- [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, under the CPAL 1.0 or the AGPL 3.0, used by the Word add-in.
+- [CSL](https://citationstyles.org/) styles (APA, GB/T 7714-2015 author-date) and locales, under CC BY-SA 3.0.
+- [fflate](https://github.com/101arrowz/fflate) (MIT, in the Word add-in), [pinyin-pro](https://github.com/zh-lx/pinyin-pro) (MIT) and [yaml](https://github.com/eemeli/yaml) (ISC).

@@ -1,0 +1,133 @@
+import { Notice } from "obsidian";
+import * as https from "https";
+import addinFiles from "rca:word-addin";
+import { CITATION_SERVER_PORT, REFERENCE_ITEMS_FOLDER } from "../constants.js";
+import { literatureToCsl } from "../literature/csl.js";
+import { filterLiteratureEntries, formatCreatorsShort } from "../literature/entries.js";
+import { isInsideFolder } from "../paths.js";
+import { RENEW_WITHIN_DAYS, ensureCertificate, isCertificateTrusted, trustCertificate, untrustCertificate } from "./certificate.js";
+import { contentTypeFor, sendJson } from "./http.js";
+
+// The https://localhost server the Word add-in talks to, and the certificate it needs trusted.
+export class WordServer {
+  constructor(plugin) {
+    this.plugin = plugin;
+    this.server = null;
+    this.certificate = null;
+  }
+
+  stop() {
+    this.server?.close();
+  }
+
+  // Serves the Word task pane and the literature library on https://localhost, the way Zotero's
+  // Word plugin talks to a running Zotero.
+  async start() {
+    let certificate;
+    try {
+      certificate = await ensureCertificate();
+    } catch (error) {
+      console.warn("[Read Cite + Agents] Word citation server not started: no certificate", error);
+      return;
+    }
+    this.certificate = certificate;
+    this.server = https.createServer({ key: certificate.key, cert: certificate.cert }, (request, response) => {
+      this.handleRequest(request, response)
+        .catch((error) => sendJson(response, 500, { error: error.message || String(error) }));
+    });
+    this.server.on("error", (error) => {
+      console.warn("[Read Cite + Agents] Word citation server failed", error);
+      new Notice(`Read Cite + Agents Word citation server could not start: ${error.message}`, 8000);
+    });
+    this.server.listen(CITATION_SERVER_PORT, "127.0.0.1");
+    void this.warnAboutCertificate(certificate);
+  }
+
+  // Only for users who trusted a certificate before: everyone else may never use Word.
+  async warnAboutCertificate(certificate) {
+    const trusted = this.plugin.settings.wordCertificateFingerprint;
+    if (!trusted) return;
+    const where = "Settings → Read Cite + Agents → Word citations";
+    if (trusted !== certificate.fingerprint) {
+      new Notice(`Read Cite + Agents: the Word certificate expired and was replaced. Trust the new one in ${where}.`, 15000);
+    } else if (certificate.daysLeft < RENEW_WITHIN_DAYS) {
+      new Notice(`Read Cite + Agents: the Word certificate expires in ${certificate.daysLeft} days. Renew it in ${where}.`, 15000);
+    } else if (await isCertificateTrusted(certificate) === false) {
+      new Notice(`Read Cite + Agents: the Word certificate is no longer trusted, so Word can't load the add-in. Trust it again in ${where}.`, 15000);
+    }
+  }
+
+  async trustCertificate() {
+    await trustCertificate(this.certificate);
+    this.plugin.settings.wordCertificateFingerprint = this.certificate.fingerprint;
+    await this.plugin.saveSettings();
+  }
+
+  // Removes the old certificate's trust, then serves and trusts a new one.
+  async renewCertificate() {
+    if (this.certificate) await untrustCertificate(this.certificate);
+    this.certificate = await ensureCertificate({ renew: true });
+    this.server?.setSecureContext({ key: this.certificate.key, cert: this.certificate.cert });
+    await this.trustCertificate();
+  }
+
+  async untrustCertificate() {
+    await untrustCertificate(this.certificate);
+    this.plugin.settings.wordCertificateFingerprint = "";
+    await this.plugin.saveSettings();
+  }
+
+  // The Word task pane's API: GET only. No response has CORS headers, so other web pages can't read
+  // anything from it. The task pane's own files come from main.js (esbuild.word.mjs), not the plugin
+  // folder: a plugin installed from the community list has only main.js, manifest.json and styles.css.
+  async handleRequest(request, response, files = addinFiles) {
+    // A page whose domain resolves to 127.0.0.1 (DNS rebinding) would send its own name here.
+    const host = String(request.headers.host || "").toLowerCase();
+    if (host !== `localhost:${CITATION_SERVER_PORT}` && host !== `127.0.0.1:${CITATION_SERVER_PORT}`) {
+      return sendJson(response, 421, { error: "Unknown host" });
+    }
+    const url = new URL(request.url, `https://localhost:${CITATION_SERVER_PORT}`);
+    if (request.method !== "GET") return sendJson(response, 405, { error: "Method not allowed" });
+    if (url.pathname === "/api/ping") {
+      return sendJson(response, 200, { ok: true, references: this.plugin.getLiteratureEntries().length });
+    }
+    const summary = (entry) => ({
+      citekey: entry.citekey,
+      title: entry.title,
+      authors: formatCreatorsShort(entry),
+      year: entry.year,
+      container: entry.container,
+      evidence: entry.evidence
+    });
+    if (url.pathname === "/api/search") {
+      const matches = filterLiteratureEntries(this.plugin.getLiteratureEntries(), url.searchParams.get("q") || "")
+        .sort((a, b) => (b.year || 0) - (a.year || 0) || a.citekey.localeCompare(b.citekey))
+        .slice(0, 40);
+      return sendJson(response, 200, matches.map(summary));
+    }
+    // The references added to the library most recently ("date-added", then the note's creation
+    // time for references added the same day), for the task pane's empty search box.
+    if (url.pathname === "/api/recent") {
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 5, 1), 20);
+      const created = (entry) => entry.file?.stat?.ctime || 0;
+      const recent = this.plugin.getLiteratureEntries()
+        .sort((a, b) => String(b.dateAdded || "").localeCompare(String(a.dateAdded || "")) || created(b) - created(a))
+        .slice(0, limit);
+      return sendJson(response, 200, recent.map(summary));
+    }
+    if (url.pathname === "/api/items") {
+      const keys = new Set((url.searchParams.get("keys") || "").split(",").map((key) => key.trim()).filter(Boolean));
+      const items = this.plugin.app.vault.getMarkdownFiles()
+        .filter((file) => isInsideFolder(file.path, REFERENCE_ITEMS_FOLDER))
+        .map((file) => this.plugin.app.metadataCache.getFileCache(file)?.frontmatter)
+        .filter((frontmatter) => frontmatter && keys.has(String(frontmatter.citekey)))
+        .map(literatureToCsl);
+      return sendJson(response, 200, items);
+    }
+    const relative = url.pathname === "/" ? "taskpane.html" : decodeURIComponent(url.pathname.slice(1));
+    if (!Object.hasOwn(files, relative)) return sendJson(response, 404, { error: "Not found" });
+    const [encoding, data] = files[relative];
+    response.writeHead(200, { "Content-Type": contentTypeFor(relative), "Cache-Control": "no-cache" });
+    response.end(Buffer.from(data, encoding));
+  }
+}

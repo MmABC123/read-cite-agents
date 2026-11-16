@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Read Cite + Agents</title>
+  <link rel="stylesheet" href="taskpane.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <!-- Loaded before the `module` shim below, so they register as globals (fflate, RcaCite). -->
+  <script src="vendor/fflate.js"></script>
+  <script src="citations.js"></script>
+  <!-- citeproc ships as CommonJS; give it a module object and read CSL back out. -->
+  <script>var module = { exports: {} };</script>
+  <script src="vendor/citeproc.js"></script>
+  <script>var CSL = module.exports;</script>
+  <script src="taskpane.js" defer></script>
+</head>
+<body>
+  <section class="composer">
+    <div class="composer-head">
+      <span class="composer-title">Citation</span>
+      <span id="edited" class="badge" hidden title="Refreshes leave this citation's text as you wrote it">Edited by hand</span>
+      <span id="mode" class="mode">New citation</span>
+    </div>
+    <div id="chips" class="chips"></div>
+    <div id="cite-details" class="cite-details" hidden></div>
+    <label class="form-row">
+      <span>Form</span>
+      <select id="form">
+        <option value="normal">(Author, year)</option>
+        <option value="narrative">Author (year)</option>
+        <option value="year">(Year)</option>
+      </select>
+    </label>
+    <input id="search" type="search" placeholder="Search author, title, year, citekey" autocomplete="off">
+  </section>
+  <ul id="results" class="results"></ul>
+  <section class="commit-bar">
+    <button id="commit" class="primary" type="button">Insert citation</button>
+    <p class="hint">↑↓ and Enter pick a reference; Enter in an empty search box inserts the citation. The style decides the order of references in a citation.</p>
+    <div id="status" class="status">Connecting to Obsidian…</div>
+  </section>
+  <footer class="footer">
+    <div class="tools">
+      <button id="refresh" type="button">Refresh</button>
+      <button id="insert-bibliography" type="button">Bibliography</button>
+      <details id="more" class="more">
+        <summary>More</summary>
+        <div class="menu">
+          <button id="convert-markers" type="button" title="Turn [@citekey] markers in the text (for example pasted from Obsidian) into citations">Convert [@citekey] markers</button>
+          <button id="plain-copy" type="button" title="Open a copy with every citation turned into plain text; this document is not changed">Plain-text copy</button>
+        </div>
+      </details>
+    </div>
+    <div class="style-line">
+      <span>Style: <span id="style-name"></span></span>
+      <button id="change-style" class="link-button" type="button">Change…</button>
+    </div>
+  </footer>
+  <div id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" hidden>
+    <div class="dialog-box">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <span id="dialog-counter" class="dialog-counter"></span>
+        <button id="dialog-dismiss" class="link-button" type="button" hidden></button>
+      </div>
+      <p id="dialog-text"></p>
+      <ul id="dialog-rows" class="dialog-rows"></ul>
+      <div id="dialog-actions" class="dialog-actions"></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,570 @@
+/* Spacing, radii and type follow the Obsidian plugin's tokens (styles.css, --mms-*), so the task
+   pane and the vault views look like one product. Colours are the pane's own: Word has no theme
+   variables to borrow. */
+:root {
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-s: 6px;
+  --space-m: 8px;
+  --space-l: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+
+  --radius-xs: 2px;
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --radius-pill: 999px;
+
+  --font-xs: 11px;
+  --font-s: 12px;
+  --font-m: 13px;
+  --font-l: 14px;
+  /* Titles of works, as in the vault's views (styles.css --rca-reading-font). */
+  --font-reading: "Charter", "Iowan Old Style", "Source Serif 4", Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+
+  --duration: 120ms;
+  --shadow-menu: 0 4px 16px rgba(0, 0, 0, 0.15);
+  --shadow-dialog: 0 6px 24px rgba(0, 0, 0, 0.25);
+  --scrim: rgba(0, 0, 0, 0.35);
+
+  --bg: #ffffff;
+  --bg-muted: #f5f5f4;
+  --text: #1f1f1e;
+  --text-muted: #6b6b68;
+  --border: #e3e2df;
+  --accent: #2f5fb3;
+  --accent-bg: #eaf0fa;
+  --error: #b3261e;
+  --warning: #8a5a00;
+  --warning-bg: #fbf0d9;
+  --insert: #1d6b36;
+  --insert-bg: #e3f3e7;
+  --delete: #a3261e;
+  --delete-bg: #fbe6e4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f1f1f;
+    --bg-muted: #2a2a29;
+    --text: #ececea;
+    --text-muted: #a3a3a0;
+    --border: #3a3a38;
+    --accent: #8fb0ea;
+    --accent-bg: #26334a;
+    --error: #f2968f;
+    --warning: #f0c36a;
+    --warning-bg: #3d3018;
+    --insert: #8fd6a3;
+    --insert-bg: #1f3a28;
+    --delete: #f2968f;
+    --delete-bg: #45221f;
+    --shadow-menu: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --shadow-dialog: 0 6px 24px rgba(0, 0, 0, 0.55);
+    --scrim: rgba(0, 0, 0, 0.55);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  font: var(--font-m)/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--space-s) var(--space-m);
+}
+
+button:hover {
+  background: var(--bg-muted);
+}
+
+button,
+.more > summary {
+  transition: border-color var(--duration) ease, background-color var(--duration) ease;
+}
+
+:is(button, summary, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* The main button is dark and neutral, as in the vault's dialogs. */
+button.primary {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+button.primary:hover {
+  background: var(--text);
+  opacity: 0.88;
+}
+
+input[type="text"],
+input[type="search"],
+select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  color: var(--text);
+  font: inherit;
+  min-width: 0;
+  padding: var(--space-s) var(--space-m);
+}
+
+input:focus,
+select:focus {
+  border-color: var(--text-muted);
+  outline: none;
+}
+
+#search {
+  background: var(--bg-muted);
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  padding-left: var(--space-l);
+}
+
+#search:focus {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: var(--font-s);
+  padding: 0;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.badge {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  padding: 1px var(--space-m);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  margin: var(--space-s) 0 0;
+}
+
+.status {
+  color: var(--text-muted);
+  font-size: var(--font-s);
+  margin-top: var(--space-xs);
+}
+
+.status.is-error {
+  color: var(--error);
+}
+
+/* composer */
+
+.composer {
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-m);
+}
+
+.composer-head {
+  align-items: center;
+  display: flex;
+  gap: var(--space-s);
+  margin-bottom: var(--space-m);
+}
+
+.composer-title {
+  color: var(--text-muted);
+  flex: 1 1 auto;
+  font-size: var(--font-s);
+}
+
+.mode {
+  background: var(--bg-muted);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  padding: 1px var(--space-m);
+}
+
+.mode.is-editing {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--text-muted);
+  color: var(--text);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  min-height: 24px;
+}
+
+.chips-empty {
+  color: var(--text-muted);
+  font-size: var(--font-s);
+  line-height: 24px;
+}
+
+/* Cited references: neutral chips, as in the vault's views. */
+.chip {
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.chip.is-open {
+  border-color: var(--text-muted);
+}
+
+.chip button {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: var(--font-s);
+}
+
+.chip-label {
+  overflow: hidden;
+  padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-remove {
+  color: var(--text-muted) !important;
+  padding: var(--space-2xs) var(--space-m) var(--space-2xs) var(--space-xs);
+}
+
+.chip.is-orphan {
+  background: var(--warning-bg);
+  border-style: dashed;
+  border-color: var(--warning);
+}
+
+.chip.is-orphan button {
+  color: var(--warning);
+}
+
+.orphan {
+  color: var(--warning);
+  font-size: var(--font-s);
+  margin-bottom: var(--space-s);
+}
+
+.orphan .cite-row {
+  margin-top: var(--space-s);
+}
+
+.orphan button {
+  flex: 1 1 0;
+}
+
+.cite-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  margin-top: var(--space-s);
+  padding: var(--space-s);
+}
+
+.cite-row {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.cite-row + .cite-row {
+  margin-top: var(--space-s);
+}
+
+.cite-row input {
+  flex: 1 1 0;
+}
+
+.form-row {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-s);
+  gap: var(--space-m);
+  margin: var(--space-m) 0;
+}
+
+.form-row select {
+  flex: 1 1 auto;
+}
+
+#search {
+  width: 100%;
+}
+
+/* results */
+
+.results {
+  flex: 1 1 auto;
+  list-style: none;
+  margin: 0;
+  overflow-y: auto;
+  padding: var(--space-xs);
+}
+
+.results-caption {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  padding: var(--space-xs) var(--space-s);
+}
+
+.result {
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  padding: var(--space-s) var(--space-m);
+}
+
+.result:hover,
+.result.is-highlighted {
+  background: var(--bg-muted);
+}
+
+.result.is-added {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.result.is-added:hover {
+  background: none;
+}
+
+.result-title {
+  display: -webkit-box;
+  font-family: var(--font-reading);
+  font-size: var(--font-l);
+  line-height: 1.35;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.result-meta {
+  color: var(--text-muted);
+  font-size: var(--font-s);
+  margin-top: var(--space-2xs);
+}
+
+/* commit bar and footer */
+
+.commit-bar {
+  border-top: 1px solid var(--border);
+  padding: var(--space-m);
+}
+
+.commit-bar .primary {
+  width: 100%;
+}
+
+.footer {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: var(--space-m) var(--space-m);
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.tools > button,
+.more > summary {
+  flex: 1 1 0;
+}
+
+.more {
+  flex: 1 1 0;
+  position: relative;
+}
+
+.more > summary {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  list-style: none;
+  padding: var(--space-s) var(--space-m);
+  text-align: center;
+}
+
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more[open] > summary {
+  background: var(--bg-muted);
+}
+
+.menu {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  bottom: calc(100% + 4px);
+  box-shadow: var(--shadow-menu);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  position: absolute;
+  right: 0;
+  width: 220px;
+  z-index: 2;
+}
+
+.menu button {
+  border: none;
+  border-radius: var(--radius-m);
+  text-align: left;
+}
+
+.menu button:hover {
+  background: var(--bg-muted);
+}
+
+.style-line {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-s);
+  justify-content: space-between;
+  margin-top: var(--space-m);
+}
+
+.dialog {
+  align-items: center;
+  background: var(--scrim);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: var(--space-l);
+  position: fixed;
+}
+
+.dialog-box {
+  background: var(--bg);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-dialog);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--space-l);
+  width: 100%;
+}
+
+.dialog-box p {
+  color: var(--text-muted);
+  margin: 0 0 var(--space-m);
+}
+
+.dialog-rows {
+  list-style: none;
+  margin: 0 0 var(--space-m);
+  padding: 0;
+}
+
+.dialog-head {
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-m);
+  margin-bottom: var(--space-m);
+}
+
+.dialog-head h2 {
+  font-size: var(--font-l);
+  margin: 0;
+}
+
+.dialog-counter {
+  color: var(--text-muted);
+  flex: 1 1 auto;
+  font-size: var(--font-s);
+}
+
+.dialog-caption {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  margin: var(--space-m) 0 var(--space-xs);
+}
+
+.dialog-box-text {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  padding: var(--space-s) var(--space-m);
+}
+
+.dialog-box-text.is-muted {
+  color: var(--text-muted);
+}
+
+.dialog-box-text ins {
+  background: var(--insert-bg);
+  border-radius: var(--radius-xs);
+  color: var(--insert);
+  text-decoration: none;
+}
+
+.dialog-box-text del {
+  background: var(--delete-bg);
+  border-radius: var(--radius-xs);
+  color: var(--delete);
+}
+
+.dialog-check {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--font-s);
+  gap: var(--space-s);
+  margin-top: var(--space-m);
+}
+
+.dialog-actions {
+  display: flex;
+  gap: var(--space-m);
+}
+
+.dialog-actions button {
+  flex: 1 1 0;
+}

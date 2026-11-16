@@ -1,0 +1,379 @@
+import { Modal, setIcon } from "obsidian";
+import { AiChatPanel } from "./aiChatPanel.js";
+import { conflictValue } from "./aiReference.js";
+import { citekeyBase, generateCitekey, isValidCitekey } from "./citekeys.js";
+import { ITEM_FIELDS, ITEM_TYPES, fieldHint, fieldLabel, fieldsLostBy, itemTypeById, parseDate, withDateYear } from "./itemTypes.js";
+import { lookupIdentifier, parseIdentifiers } from "./lookup.js";
+import { formatCreatorsShort } from "./entries.js";
+import { findDuplicates } from "./importFormats.js";
+import { keepSet, toSentenceCase } from "./titleCase.js";
+import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
+
+// Create or edit a reference: the form on the left and, when `ai` is given, a chat with Claude on
+// the right (see aiChatPanel.js) that fills the form. `onSubmit({ data, fields, abstract })`
+// receives the flat fields the form showed (lists as arrays, year as a number) and may throw to
+// keep the form open.
+//
+// "Fill" looks a DOI or ISBN up and copies every field it finds into the form; the user reviews
+// before saving. When creating, the citekey is generated from the first author and year; it can
+// be customized, but normally never needs to be.
+//
+// Each field filled by a lookup or by Claude shows where its value came from (the registry
+// record, a page Claude read, what the user wrote, or Claude's inference, which is highlighted),
+// until the user edits it.
+//
+// Changing an existing reference's type removes the fields the new type doesn't have, as Zotero
+// does: the first Save lists them, the second one saves.
+
+const SOURCES = {
+  record: { icon: "badge-check", label: "From the registry record" },
+  page: { icon: "globe", label: "Found on a page the AI read" },
+  user: { icon: "message-square", label: "From what you wrote" },
+  inferred: { icon: "pencil", label: "AI inference: check it" }
+};
+
+export class ItemEditorModal extends Modal {
+  // ai: { ask, env, library } enables the chat; aiOpen: whether it starts open (default: when
+  // creating); focusAi: start typing in the chat.
+  constructor(app, { mode = "create", data = {}, abstract = "", takenCitekeys = new Set(), email = "", ai = null, aiOpen = null, focusAi = false, keep = keepSet(), onLearn = async () => {}, onSubmit }) {
+    super(app);
+    this.ai = ai;
+    this.aiOpen = ai ? (aiOpen ?? storedAiOpen(app, mode)) : false;
+    this.focusAi = focusAi;
+    this.keep = keep;
+    this.onLearn = onLearn;
+    this.sources = {};
+    this.inputs = {};
+    this.titleReview = null;
+    this.mode = mode;
+    this.data = { type: "article-journal", ...data };
+    this.abstract = abstract;
+    this.takenCitekeys = takenCitekeys;
+    this.email = email;
+    this.onSubmit = onSubmit;
+    this.customCitekey = null;
+  }
+
+  onOpen() {
+    this.modalEl.addClass("rca-editor-modal");
+    this.modalEl.toggleClass("has-ai", Boolean(this.ai));
+    this.modalEl.toggleClass("is-ai-open", this.aiOpen);
+    const { contentEl } = this;
+    const header = contentEl.createDiv({ cls: "rca-editor-header" });
+    header.createEl("h2", { text: this.mode === "create" ? "New reference" : "Edit reference" });
+    if (this.ai) {
+      const toggle = header.createEl("button", { cls: "rca-editor-ai-toggle" });
+      setIcon(toggle.createSpan(), "sparkles");
+      toggle.createSpan({ text: "AI help" });
+      toggle.onclick = () => this.setAiOpen(!this.aiOpen);
+    }
+
+    const body = contentEl.createDiv({ cls: "rca-editor-body" });
+    const form = body.createDiv({ cls: "rca-editor-form" });
+    const fill = form.createDiv({ cls: "rca-editor-fill" });
+    const fillInput = fill.createEl("input", { type: "text", placeholder: "DOI or ISBN, e.g. 10.1037/0022-3514.84.1.97" });
+    const fillButton = fill.createEl("button", { text: "Fill" });
+    this.fillStatus = form.createDiv({ cls: "rca-editor-fill-status rca-lib-muted" });
+    const runFill = () => void this.fillFrom(fillInput.value, fillButton);
+    fillButton.onclick = runFill;
+    fillInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        runFill();
+      }
+    });
+
+    const typeRow = form.createDiv({ cls: "rca-editor-row is-wide" });
+    typeRow.createEl("label", { text: "Type" });
+    this.typeSelect = typeRow.createEl("select", { cls: "dropdown" });
+    for (const type of ITEM_TYPES) this.typeSelect.createEl("option", { value: type.id, text: type.label });
+    this.typeSelect.onchange = () => {
+      this.data.type = this.typeSelect.value;
+      this.confirmedLoss = null;
+      this.errorEl.setText("");
+      this.renderFields();
+    };
+
+    this.fieldsEl = form.createDiv({ cls: "rca-editor-fields" });
+
+    this.abstractDetails = form.createEl("details", { cls: "rca-editor-abstract-details" });
+    this.abstractSummary = this.abstractDetails.createEl("summary");
+    this.abstractInput = this.abstractDetails.createEl("textarea", { cls: "rca-editor-abstract" });
+    this.abstractInput.oninput = () => {
+      this.abstract = this.abstractInput.value;
+      this.renderAbstractSummary();
+    };
+
+    this.citekeyRow = form.createDiv({ cls: "rca-editor-row is-wide rca-editor-citekey" });
+
+    if (this.ai) {
+      const chat = body.createDiv({ cls: "rca-editor-chat" });
+      this.chat = new AiChatPanel(chat, {
+        ask: this.ai.ask,
+        env: this.ai.env,
+        plugin: this.ai.plugin,
+        editing: this.mode === "create" ? null : this.data.citekey,
+        getForm: () => this.formData(),
+        onProposal: (proposal) => this.applyProposal(proposal),
+        onChoose: (field, value) => this.chooseValue(field, value)
+      });
+    }
+
+    const footer = contentEl.createDiv({ cls: "rca-editor-footer" });
+    this.errorEl = footer.createDiv({ cls: "rca-editor-error" });
+    footer.createEl("button", { text: "Cancel" }).onclick = () => this.close();
+    this.submitButton = footer.createEl("button", { text: this.mode === "create" ? "Create" : "Save", cls: "mod-cta" });
+    this.submitButton.onclick = () => void this.submit();
+
+    this.renderAll();
+    window.setTimeout(() => (this.focusAi && this.chat && this.aiOpen ? this.chat.focus() : fillInput.focus()), 0);
+  }
+
+  onClose() {
+    this.chat?.stop();
+  }
+
+  setAiOpen(open) {
+    this.aiOpen = open;
+    this.modalEl.toggleClass("is-ai-open", open);
+    try {
+      this.app.saveLocalStorage?.(`rca-editor-ai-${this.mode === "create" ? "create" : "edit"}`, open ? "open" : "closed");
+    } catch {
+      // Only a preference.
+    }
+    if (open) this.chat?.focus();
+  }
+
+  renderAbstractSummary() {
+    const text = this.abstract.trim();
+    this.abstractSummary.setText(text ? `Abstract · ${text.length > 70 ? `${text.slice(0, 70)}…` : text}` : "Abstract (none)");
+  }
+
+  renderAll() {
+    this.typeSelect.value = itemTypeById(this.data.type).id;
+    this.data.type = this.typeSelect.value;
+    this.abstractInput.value = this.abstract;
+    this.renderAbstractSummary();
+    this.renderFields();
+  }
+
+  renderFields() {
+    const type = itemTypeById(this.data.type);
+    this.fieldsEl.empty();
+    this.inputs = {};
+    for (const field of type.fields) {
+      const definition = ITEM_FIELDS[field];
+      const source = SOURCES[this.sources[field]];
+      const row = this.fieldsEl.createDiv({ cls: `rca-editor-row${definition.list || definition.multiline || field === "title" ? " is-wide" : ""}${this.sources[field] === "inferred" ? " is-ai" : ""}` });
+      const label = row.createEl("label", { text: fieldLabel(type, field) });
+      const cell = row.createDiv({ cls: "rca-editor-cell" });
+      const value = this.data[field];
+      const input = definition.list || definition.multiline || field === "title"
+        ? cell.createEl("textarea", { cls: definition.list || definition.multiline ? "rca-editor-list" : "rca-editor-title" })
+        : cell.createEl("input", { type: "text" });
+      input.value = Array.isArray(value) ? value.join("\n") : value === undefined || value === null ? "" : String(value);
+      if (input.tagName === "TEXTAREA") input.rows = Math.max(definition.list ? 2 : 1, Math.min(8, input.value.split("\n").length));
+      if (fieldHint(type, field)) input.setAttribute("placeholder", fieldHint(type, field));
+      if (source) {
+        const badge = label.createSpan({ cls: `rca-editor-source is-${this.sources[field]}`, attr: { "aria-label": source.label } });
+        setIcon(badge, source.icon);
+      }
+      this.inputs[field] = input;
+      input.oninput = () => {
+        this.data[field] = definition.list ? input.value.split("\n").map((line) => line.trim()).filter(Boolean) : input.value;
+        if (input.tagName === "TEXTAREA") input.rows = Math.max(definition.list ? 2 : 1, Math.min(8, input.value.split("\n").length));
+        // Checked by the user now: no longer the lookup's or Claude's.
+        if (this.sources[field]) {
+          delete this.sources[field];
+          row.removeClass("is-ai");
+          label.querySelector(".rca-editor-source")?.remove();
+        }
+        if (field === "title" && this.titleReview) {
+          this.titleReview = null;
+          this.titleReviewEl?.remove();
+        }
+        if (["authors", "editors", "year", "date", "title"].includes(field)) this.renderCitekey();
+      };
+      if (field === "title" && this.titleReview) {
+        this.titleReviewEl = cell.createDiv({ cls: "rca-editor-title-review" });
+        this.titleReviewEl.createDiv({ cls: "rca-editor-ai-heading", text: "Sentence case: click a highlighted word to keep it capitalized" });
+        renderTitleReview(this.titleReviewEl.createDiv(), this.titleReview, {
+          onChange: () => {
+            if (!this.titleReview) return;
+            this.data.title = reviewedTitle(this.titleReview);
+            input.value = this.data.title;
+            this.renderCitekey();
+          }
+        });
+      }
+    }
+    this.renderCitekey();
+  }
+
+  renderCitekey() {
+    const row = this.citekeyRow;
+    row.empty();
+    row.createEl("label", { text: "Citekey" });
+    if (this.mode !== "create") {
+      row.createDiv({ cls: "rca-editor-fixed", text: `${this.data.citekey} — fixed; Word citations and [@links] use it` });
+      return;
+    }
+    if (this.customCitekey !== null) {
+      const input = row.createEl("input", { type: "text" });
+      input.value = this.customCitekey;
+      input.oninput = () => {
+        this.customCitekey = input.value;
+      };
+      const reset = row.createEl("a", { cls: "rca-editor-link", text: "Use the generated key" });
+      reset.onclick = () => {
+        this.customCitekey = null;
+        this.renderCitekey();
+      };
+      return;
+    }
+    const line = row.createDiv({ cls: "rca-editor-fixed" });
+    const data = this.formData();
+    const hasSource = (data.authors?.length || data.editors?.length || data.title) && data.year;
+    line.setText(hasSource
+      ? `${generateCitekey(data, this.takenCitekeys)} — generated from the first author, year and title`
+      : "Generated automatically from the first author, year and title");
+    const customize = row.createEl("a", { cls: "rca-editor-link", text: "Customize" });
+    customize.onclick = () => {
+      this.customCitekey = generateCitekey(this.formData(), this.takenCitekeys);
+      this.renderCitekey();
+    };
+  }
+
+  // A proposal from the chat (see aiReference.js) → the form. Claude's fields replace the form's;
+  // fields it left out keep what was there. Returns what changed, for the chat.
+  applyProposal(proposal) {
+    const before = this.formData();
+    const beforeType = itemTypeById(before.type);
+    const conversion = proposal.data.title ? toSentenceCase(proposal.data.title, this.keep) : null;
+    this.titleReview = conversion?.converted ? titleReviewState(proposal.data.title, conversion) : null;
+    for (const [field, value] of Object.entries(proposal.data)) this.data[field] = value;
+    if (this.titleReview) this.data.title = reviewedTitle(this.titleReview);
+    this.sources = { ...proposal.sources };
+    const changed = [];
+    const type = itemTypeById(this.data.type);
+    if (type.id !== beforeType.id) changed.push(`Type: ${beforeType.label} → ${type.label}`);
+    const shown = (value) => {
+      const text = Array.isArray(value) ? value.join("; ") : String(value ?? "");
+      return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+    };
+    const after = this.formData();
+    for (const field of type.fields) {
+      if (shown(before[field]) === shown(after[field])) continue;
+      changed.push(before[field] === "" || before[field] === undefined || (Array.isArray(before[field]) && before[field].length === 0)
+        ? `${fieldLabel(type, field)}: ${shown(after[field])}`
+        : `${fieldLabel(type, field)}: ${shown(before[field])} → ${shown(after[field])}`);
+    }
+    if (proposal.abstract && !this.abstract.trim()) {
+      this.abstract = proposal.abstract;
+      changed.push(`Abstract added (from ${proposal.abstractSource})`);
+    }
+    this.errorEl.setText("");
+    this.renderAll();
+    let duplicate = null;
+    if (this.mode === "create" && this.ai.library) {
+      const [found] = findDuplicates([{ data: after }], this.ai.library.entries());
+      if (found.existing) duplicate = `Already in the library as @${found.existing.citekey} (${formatCreatorsShort(found.existing)} ${found.existing.year || ""}).`;
+    }
+    return { changed, duplicate };
+  }
+
+  // A value the user picked where the AI's sources disagree (see AiChatPanel.conflicts).
+  chooseValue(field, value) {
+    this.data[field] = conflictValue(field, value);
+    this.sources[field] = "user";
+    if (field === "title") this.titleReview = null;
+    this.renderAll();
+  }
+
+  async fillFrom(text, button) {
+    const [identifier] = parseIdentifiers(text);
+    if (!identifier) {
+      this.fillStatus.setText("Enter a DOI (10.xxxx/…) or a valid ISBN.");
+      return;
+    }
+    button.disabled = true;
+    this.fillStatus.setText(`Looking up ${identifier.value}…`);
+    const result = await lookupIdentifier(identifier, { email: this.email });
+    button.disabled = false;
+    if (!result.ok) {
+      this.fillStatus.setText(result.error);
+      return;
+    }
+    // Found values replace the form's; fields the lookup did not return keep what was typed.
+    for (const [field, value] of Object.entries(result.data)) {
+      this.data[field] = value;
+      if (field in ITEM_FIELDS) this.sources[field] = "record";
+    }
+    if (result.abstract && !this.abstract.trim()) this.abstract = result.abstract;
+    this.renderAll();
+    this.fillStatus.setText(result.note || `Filled from ${result.source}${result.abstractSource ? `, abstract from ${result.abstractSource}` : ""}. Check the fields, then ${this.mode === "create" ? "create" : "save"}.`);
+  }
+
+  formData() {
+    const type = itemTypeById(this.data.type);
+    const data = { type: type.id };
+    for (const field of type.fields) {
+      const value = this.data[field];
+      if (Array.isArray(value)) data[field] = value;
+      else if (field === "year") data[field] = /^\d{4}$/.test(String(value ?? "").trim()) ? Number(String(value).trim()) : String(value ?? "").trim();
+      else data[field] = String(value ?? "").trim();
+    }
+    return withDateYear(data, type);
+  }
+
+  async submit() {
+    const type = itemTypeById(this.data.type);
+    const data = this.formData();
+    const problems = [];
+    if (!data.title) problems.push("Title is required.");
+    if (type.fields.includes("year") && data.year !== "" && typeof data.year !== "number") problems.push("Year must be four digits.");
+    if (type.fields.includes("date") && data.date && !parseDate(data.date)) problems.push("Date must look like 2024-05-23, 2024-05 or 2024-05-23/2024-05-26.");
+    if (this.mode === "create") {
+      const citekey = this.customCitekey !== null ? this.customCitekey.trim() : generateCitekey(data, this.takenCitekeys);
+      if (!isValidCitekey(citekey)) problems.push("Citekey may only use letters, digits, - and _.");
+      else if (this.takenCitekeys.has(citekey.toLowerCase())) problems.push(`Citekey "${citekey}" is already used.`);
+      else if (this.customCitekey === null && citekey.startsWith("anon") && citekeyBase(data).startsWith("anon")) problems.push("Add at least one author (or a title) so a citekey can be generated.");
+      data.citekey = citekey;
+    }
+    if (problems.length > 0) {
+      this.errorEl.setText(problems.join(" "));
+      return;
+    }
+    // Fields the new type doesn't have are removed (after one warning).
+    const lost = this.mode === "create" ? [] : fieldsLostBy(this.data, type.id);
+    if (lost.length > 0 && this.confirmedLoss !== lost.join()) {
+      this.confirmedLoss = lost.join();
+      this.errorEl.setText(`As a ${type.label.toLowerCase()}, this reference has no ${lost.map((field) => fieldLabel(type, field)).join(", ")}: saving removes ${lost.length === 1 ? "it" : "them"}. Click Save again to go ahead.`);
+      return;
+    }
+    for (const field of lost) data[field] = "";
+    const fields = [...type.fields, ...(type.fields.includes("date") ? ["year"] : []), ...lost];
+    this.submitButton.disabled = true;
+    try {
+      await this.onSubmit({ data, fields, abstract: this.abstract.trim() });
+      const learned = this.titleReview ? reviewedKeepWords(this.titleReview) : [];
+      if (learned.length > 0) await this.onLearn(learned);
+      this.close();
+    } catch (error) {
+      this.errorEl.setText(error.message || String(error));
+      this.submitButton.disabled = false;
+    }
+  }
+}
+
+// Whether the chat starts open: as the user left it last time, else open when creating.
+function storedAiOpen(app, mode) {
+  const key = `rca-editor-ai-${mode === "create" ? "create" : "edit"}`;
+  let stored = null;
+  try {
+    stored = app.loadLocalStorage?.(key);
+  } catch {
+    stored = null;
+  }
+  return stored ? stored === "open" : mode === "create";
+}
