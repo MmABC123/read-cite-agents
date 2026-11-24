@@ -6,7 +6,7 @@ data.json
 history/
 
 # Build output: built by `npm run build`, published as release assets instead
-main.js
+/main.js
 mcp-server.cjs
 converter.bundled.py
 integrations/claude/manifest.json
