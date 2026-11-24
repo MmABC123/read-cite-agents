@@ -195,23 +195,3 @@ export function searchDocuments(documents, query, { limit = 20, terms = null } =
     perTerm: Object.fromEntries(clauses.map((clause, index) => [clause.label, frequency[index]]))
   };
 }
-
-// Other names for what was searched, from the AI search profiles: each profile's concepts and "also called"
-// names form a group; a group with a name that matches a searched term suggests its other names
-// (those not matching any term), most often suggested first. groups: [[name]] → [name].
-export function synonymHints(groups, searched, max = 12) {
-  const patterns = searched.map((term) => termPattern(term)).filter(Boolean).map((source) => new RegExp(source, "iu"));
-  const matches = (name) => patterns.some((pattern) => pattern.test(name.normalize("NFKC").toLowerCase()));
-  const counts = new Map();
-  for (const group of groups) {
-    if (!group.some(matches)) continue;
-    for (const name of group) {
-      if (matches(name)) continue;
-      const key = name.toLowerCase();
-      const entry = counts.get(key) || { name, count: 0 };
-      entry.count += 1;
-      counts.set(key, entry);
-    }
-  }
-  return [...counts.values()].sort((x, y) => y.count - x.count).slice(0, max).map((entry) => entry.name);
-}

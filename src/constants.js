@@ -33,10 +33,6 @@ export const DEFAULT_SETTINGS = {
   contactEmail: "",
   // Words title conversions keep capitalized, on top of titleCase.js DEFAULT_KEEP_CAPITALIZED.
   keepCapitalizedWords: [],
-  // Agent mode: how many tokens of documents the agent may read for one question in all. Each step
-  // is sent only its working memory and its last two steps' results, so this can exceed the
-  // model's context; it caps the time and cost of one question.
-  agentReadBudget: 300000,
   // The AI's context window in tokens, for the usage shown under answers when the AI doesn't
   // report it (Claude Code does).
   aiContextWindow: 200000,

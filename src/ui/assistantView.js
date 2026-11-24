@@ -10,10 +10,10 @@ import { webSearchToggle } from "./webToggle.js";
 import { HistoryModal } from "./historyModal.js";
 import { renderUsageLine } from "./usageLine.js";
 import { newConversation } from "../history.js";
-import { askAgent } from "../agent/agentRunner.js";
+import { askLibrary } from "../agent/recall.js";
 
-// The assistant is the Agent: the AI searches and reads all the documents itself and narrows to a
-// collection when asked (agent/agentRunner.js askAgent). Single-paper questions are the reference
+// The assistant is the Agent: it screens the whole library for the question, reads the candidate
+// papers and answers from them (agent/recall.js askLibrary). Single-paper questions are the reference
 // panel's Ask tab. The line under the header says what the Agent can read.
 
 export class AssistantView extends ItemView {
@@ -183,7 +183,7 @@ export class AssistantView extends ItemView {
       if (message.mode === "agent" && message.role === "assistant" && message.memory && !message.working) {
         const saveButton = messageHeader.createEl("button", { cls: "rca-message-copy" });
         setIcon(saveButton, "file-down");
-        saveButton.setAttribute("aria-label", "Save as a note: the question, the answer, the working memory and the steps");
+        saveButton.setAttribute("aria-label", "Save as a note: the question, the answer, the passages read and the steps");
         saveButton.setAttribute("title", "Save research notes");
         saveButton.onclick = () => void this.plugin.agent.saveResearchNote(message).catch((error) => new Notice(`Read Cite + Agents: ${error.message}`, 10000));
       }
@@ -221,13 +221,13 @@ export class AssistantView extends ItemView {
     }
   }
 
-  // Agent: its working memory (plan, findings, open questions), open while it works.
+  // Agent: its progress (the pipeline's stages as a plan) and the passages it has read as findings, open while it works.
   renderMemory(item, message) {
     const { plan, findings, questions } = message.memory;
     const details = item.createEl("details", { cls: "rca-retrieved-context" });
     if (message.working) details.open = true;
     const done = plan.filter((task) => task.status === "done").length;
-    details.createEl("summary", { text: `Working memory${plan.length ? ` · plan ${done}/${plan.length}` : ""} · ${findings.length} findings${questions.length ? ` · ${questions.length} open` : ""}` });
+    details.createEl("summary", { text: `Progress${plan.length ? ` · ${done}/${plan.length} stages` : ""} · ${findings.length} passage${findings.length === 1 ? "" : "s"} read${questions.length ? ` · ${questions.length} open` : ""}` });
     const body = details.createDiv({ cls: "rca-agent-memory" });
     if (plan.length) {
       const list = body.createDiv({ cls: "rca-agent-plan" });
@@ -337,16 +337,13 @@ export class AssistantView extends ItemView {
 
     try {
       const web = this.web?.isOn() ?? false;
-      // The steps show as they happen; the answer comes at the end. The working memory carries
-      // over within a conversation.
-      const previous = [...conversation.messages].reverse().find((message) => message !== pending && message.memory);
+      // The steps show as they happen; the answer comes at the end.
       let timer = null;
       Object.assign(pending, { content: "Looking through the documents…", working: true, steps: [], question: input });
       this.renderMessages();
-      const response = await askAgent(this.plugin, input, history, {
+      const response = await askLibrary(this.plugin, input, history, {
         web,
         signal,
-        memory: previous?.memory || null,
         onUsage: (usage) => {
           pending.usage = usage;
         },
@@ -365,9 +362,9 @@ export class AssistantView extends ItemView {
       Object.assign(pending, { working: false, content: response.answer, steps: response.steps, cited: response.cited, memorySources: response.memorySources, memory: response.memory, usage: response.usage });
     } catch (error) {
       if (error?.name === "AbortError") {
-        // Stopped: what the Agent found so far stays in its working memory and steps.
+        // Stopped: the passages read so far stay in the progress panel, with the steps.
         const found = pending.memory?.findings?.length;
-        pending.content = found ? "Stopped. What was found so far is in the working memory below." : "Stopped.";
+        pending.content = found ? "Stopped. The passages read so far are listed below." : "Stopped.";
       } else {
         pending.content = `Error: ${error.message}`;
       }

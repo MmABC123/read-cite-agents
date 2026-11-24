@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildAgentPrompt, capTokens, citedIds, describeCall, estimateTokens, linkCitations, outline, pageAt, pageStarts,
+  capTokens, citedIds, estimateTokens, linkCitations, outline, pageAt, pageStarts,
   parseRange, readLines, readPages, readSection, searchDocuments
 } from "../src/agent/researchAgent.js";
 
@@ -69,41 +69,13 @@ test("search finds paragraphs by all words, phrases or a regex, with id, page an
   assert.throws(() => searchDocuments(documents, "  "), /empty/);
 });
 
-test("long reads are cut near the budget, ranges are parsed, steps are described", () => {
+test("long reads are cut near the budget, ranges are parsed", () => {
   const long = "line of text\n".repeat(1000);
   const cut = capTokens(long, 100);
   assert.ok(cut.cut && cut.text.length < long.length && cut.text.endsWith("text"));
   assert.deepEqual(capTokens("short", 100), { text: "short", cut: false });
   assert.deepEqual(parseRange("4–6"), { from: 4, to: 6 });
   assert.equal(parseRange("6-4"), null);
-  assert.equal(describeCall({ name: "read", arguments: { id: "a", pages: "3-4" } }), "Read a, pp. 3-4");
-  assert.equal(describeCall({ name: "read", arguments: { id: "n", lines: "10-40" } }), "Read n, lines 10-40");
-  assert.equal(describeCall({ name: "search", arguments: { query: "stability" } }), "Searched “stability”");
-});
-
-test("each step's prompt lists the documents, the tools and the work so far; the last one asks for the answer", () => {
-  const documents = [
-    { id: "sagiv2022", kind: "paper", title: "Values", byline: "Sagiv & Schwartz 2022", source: "full text", pages: 3, tokens: 9000 },
-    { id: "bardi2009", kind: "paper", title: "Value change", byline: "Bardi 2009", source: "abstract only: read_notes", pages: 0, tokens: 400 }
-  ];
-  const transcript = [
-    { role: "assistant", content: "Find stability first.", calls: [{ name: "search", arguments: { query: "stable" } }] },
-    { role: "tool", name: "search", arguments: { query: "stable" }, result: { total: 1 } }
-  ];
-  const prompt = buildAgentPrompt({ documents, question: "Are values stable?", transcript, readBudgetLeft: 50000 });
-  assert.match(prompt, /the papers in their reference library \(2 papers\)/);
-  assert.match(prompt, /When the researcher names a collection/);
-  assert.match(prompt, /- sagiv2022: Sagiv & Schwartz 2022 · Values \(full text, 3 pages, ~9000 tokens\)/);
-  assert.match(prompt, /- bardi2009: Bardi 2009 · Value change \(abstract only: read_notes, ~400 tokens\)/);
-  assert.doesNotMatch(prompt, /semantic_search|note id/);
-  assert.match(prompt, /## Tools \(request them in calls\)\n[\s\S]*"read_profiles"/);
-  assert.match(prompt, /StructuredOutput tool, the only tool you can call\)\. To use the tools listed above, put them in its calls; don't call them directly\.$/);
-  assert.match(prompt, /You: Find stability first\. \[called search\]\n\nTool search \{"query":"stable"\} →/);
-  const last = buildAgentPrompt({ documents, question: "Q", transcript, readBudgetLeft: 0, final: true });
-  assert.doesNotMatch(last, /## Tools/);
-  assert.match(last, /no more tool steps/);
-  const many = Array.from({ length: 160 }, (_, i) => ({ ...documents[1], id: `n${i}` }));
-  assert.match(buildAgentPrompt({ documents: many, question: "Q", readBudgetLeft: 1 }), /… 10 more: use list_documents\./);
 });
 
 test("citations to known sources become links; others are left alone", () => {
@@ -124,37 +96,11 @@ test("a citation's quote goes into the link, not the label", () => {
   assert.deepEqual(citedIds('[sagiv2022, p. 4, "a; b"] and [Lecture notes, "c"]', ids), ["sagiv2022", "Lecture notes"]);
 });
 
-test("working memory: a plan, findings and questions with ids, updated step by step", async () => {
-  const { emptyMemory, renderMemory, updateMemory } = await import("../src/agent/researchAgent.js");
-  let { memory, summary } = updateMemory(emptyMemory(), {
-    plan: [{ task: "Find longitudinal studies", status: "doing" }, { task: "Compare effect sizes", status: "weird" }],
-    add_findings: ["Values were stable over two years [bardi2009, p. 5]", "  "],
-    add_questions: ["Does age moderate stability?"]
-  });
-  assert.equal(summary, "plan: 0/2 done, +1 findings, +1 questions");
-  assert.equal(memory.plan[1].status, "todo", "unknown statuses become todo");
-  ({ memory } = updateMemory(memory, { add_findings: ["More [x, p. 1]"], remove_findings: ["f1"], resolve_questions: ["Q1"] }));
-  assert.deepEqual(memory.findings, [{ id: "F2", text: "More [x, p. 1]" }], "ids keep counting after removals");
-  assert.deepEqual(memory.questions, []);
-  assert.equal(renderMemory(memory), "Plan:\n- [~] Find longitudinal studies\n- [ ] Compare effect sizes\n\nFindings:\n- F2: More [x, p. 1]");
+test("working memory renders its plan, findings and questions", async () => {
+  const { emptyMemory, renderMemory } = await import("../src/agent/researchAgent.js");
+  const memory = { ...emptyMemory(), plan: [{ task: "Screen the library", status: "done" }, { task: "Answer", status: "doing" }], findings: [{ id: "F2", text: "More [x, p. 1]" }] };
+  assert.equal(renderMemory(memory), "Plan:\n- [x] Screen the library\n- [~] Answer\n\nFindings:\n- F2: More [x, p. 1]");
   assert.equal(renderMemory(emptyMemory()), "");
-});
-
-test("only the last two steps' tool results are sent again; older ones become stubs, memory updates stay", async () => {
-  const { renderTranscript } = await import("../src/agent/researchAgent.js");
-  const transcript = [
-    { role: "assistant", step: 0, content: "Plan", calls: [{ name: "read" }] },
-    { role: "tool", step: 0, name: "read", arguments: { id: "a" }, result: "A long passage." },
-    { role: "tool", step: 0, name: "update_memory", arguments: {}, result: "Memory updated (+1 findings)." },
-    { role: "tool", step: 1, name: "read", arguments: { id: "b" }, result: "Second passage." },
-    { role: "tool", step: 2, name: "read", arguments: { id: "c" }, result: "Third passage." }
-  ];
-  const text = renderTranscript(transcript);
-  assert.match(text, /Tool read \{"id":"a"\} →\n\[result no longer shown: ~4 tokens, read at step 0; see your working memory\]/);
-  assert.match(text, /Memory updated \(\+1 findings\)\./);
-  assert.match(text, /Second passage\./);
-  assert.match(text, /Third passage\./);
-  assert.match(text, /You: Plan \[called read\]/);
 });
 
 test("references are found by metadata and collection; the collection tree counts them", async () => {
@@ -180,9 +126,8 @@ test("references are found by metadata and collection; the collection tree count
   assert.equal(tree, "Values (2)\n  Change (1)\nMethods (1)");
 });
 
-test("ask_paper's page citations are tied to the paper; a saved note links to PDF pages and notes", async () => {
-  const { emptyMemory, linkCitationsForNote, qualifyPageCitations, renderResearchNote, updateMemory } = await import("../src/agent/researchAgent.js");
-  assert.equal(qualifyPageCitations("Big [p. 4]; also [pp. 3–4; p. 9]. Not [p. 2](x).", "k"), "Big [k, p. 4]; also [k, pp. 3–4; k, p. 9]. Not [p. 2](x).");
+test("a saved note links to PDF pages and notes", async () => {
+  const { emptyMemory, linkCitationsForNote, renderResearchNote } = await import("../src/agent/researchAgent.js");
   const sources = [
     { id: "bardi2009", kind: "paper", title: "Value change", byline: "Bardi 2009", path: "ReadCiteAgents/References/Items/bardi2009.md" },
     { id: "Lecture", kind: "note", title: "Lecture", byline: "", path: "ReadCiteAgents/Libraries/A/Lecture.md" }
@@ -191,7 +136,7 @@ test("ask_paper's page citations are tied to the paper; a saved note links to PD
     "Stable ([bardi2009, p. 5](obsidian://rca-pdf?key=bardi2009&page=5); [[ReadCiteAgents/Libraries/A/Lecture|Lecture]]).");
   assert.equal(linkCitationsForNote('Stable [bardi2009, p. 5, "values are stable"].', sources),
     "Stable ([bardi2009, p. 5](obsidian://rca-pdf?key=bardi2009&page=5&q=values%20are%20stable)).");
-  const { memory } = updateMemory(emptyMemory(), { plan: [{ task: "Check stability", status: "done" }], add_findings: ["Stable [bardi2009, p. 5]"], add_questions: ["Age?"] });
+  const memory = { ...emptyMemory(), plan: [{ task: "Check stability", status: "done" }], findings: [{ id: "F1", text: "Stable [bardi2009, p. 5]" }], questions: [{ id: "Q1", text: "Age?" }] };
   const note = renderResearchNote({ question: "Are values stable?", answer: "Yes [bardi2009, p. 5].", memory, steps: [{ text: "Searched “stable”", detail: "3 hits" }], sources, date: new Date("2026-10-11T09:30:00Z") });
   assert.match(note, /^---\ndate: "2026-10-11 09:30"\n---\n# Are values stable\?\n\n## Answer\n\nYes \(\[bardi2009, p\. 5\]\(obsidian:\/\/rca-pdf\?key=bardi2009&page=5\)\)\./);
   assert.match(note, /## Plan\n\n- \[x\] Check stability/);
@@ -201,17 +146,3 @@ test("ask_paper's page citations are tied to the paper; a saved note links to PD
   assert.match(note, /## Research steps\n\n- Searched “stable” · 3 hits\n$/);
 });
 
-test("the prompt carries the working memory and the library tools", async () => {
-  const { buildAgentPrompt, emptyMemory, updateMemory } = await import("../src/agent/researchAgent.js");
-  const { memory } = updateMemory(emptyMemory(), { add_findings: ["A finding [k, p. 1]"] });
-  const prompt = buildAgentPrompt({ documents: [], question: "Q", memory, readBudgetLeft: 1000 });
-  assert.match(prompt, /## Your working memory\nFindings:\n- F1: A finding \[k, p\. 1\]/);
-  for (const tool of ["update_memory", "find_references", "list_collections", "ask_paper"]) assert.match(prompt, new RegExp(`"name": "${tool}"`));
-  assert.match(buildAgentPrompt({ documents: [], question: "Q", readBudgetLeft: 1 }), /## Your working memory\n\(empty\)/);
-});
-
-test("ask_paper's quoted page citations keep their quotes when tied to the paper", async () => {
-  const { qualifyPageCitations } = await import("../src/agent/researchAgent.js");
-  assert.equal(qualifyPageCitations('Stable [p. 5, "values remained stable"]; also [p. 7, "a"; p. 9, "b"].', "bardi2009"),
-    'Stable [bardi2009, p. 5, "values remained stable"]; also [bardi2009, p. 7, "a"; bardi2009, p. 9, "b"].');
-});

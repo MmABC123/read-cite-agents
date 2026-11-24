@@ -322,6 +322,22 @@ export function profileNames(profileText) {
   return [...new Set([concepts, also].join(" · ").split(/\s*·\s*/).map((name) => name.trim()).filter(Boolean))];
 }
 
+// What screening reads of a profile (the Agent's profile text): its questions it answers and what it
+// mentions in passing, which found the most in a prototype at a third of the whole profile's length;
+// an older profile has neither, so its question, concepts and other names. "" without a profile.
+export function profileScreeningText(profileText) {
+  const text = String(profileText || "");
+  const section = (title) => (text.split(`### ${title}\n`)[1] || "").split(/\n### /)[0].trim();
+  const items = (title) => section(title).split("\n").map((line) => line.replace(/^-\s*/, "").replace(/\s*\[pp?\.[^\]]*\]$/, "").trim()).filter(Boolean);
+  const answers = items("Questions it answers");
+  const passing = items("In passing");
+  if (answers.length || passing.length) {
+    return [answers.length ? `Answers: ${answers.join(" | ")}` : "", passing.length ? `In passing: ${passing.join(" | ")}` : ""].filter(Boolean).join("\n");
+  }
+  const concepts = text.match(/^\*\*Concepts:\*\*\s*(.+)$/m)?.[1] || "";
+  return [section("Question") && `Question: ${section("Question")}`, concepts && `Concepts: ${concepts}`, section("Also called") && `Also called: ${section("Also called")}`].filter(Boolean).join("\n");
+}
+
 // Whether a note has a profile (by its properties).
 export function hasProfile(properties) {
   return Boolean(properties && properties["profile-kind"]);

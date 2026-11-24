@@ -56,11 +56,12 @@ export function aiProvider(settings) {
 // The command and model set for a provider (defaults when empty). `role: "agent"` (Agent mode)
 // takes the provider's Agent model when one is set: Agent plans and reads over many steps, so it
 // may want a stronger model than the quick answers elsewhere. `role: "profiles"` (AI search profiles) takes the
-// AI search profile model: making a profile is extraction, which a smaller, cheaper model does well.
+// AI search profile model: making a profile is extraction, which a smaller, cheaper model does well. So is
+// `role: "reader"`, the Agent reading each candidate paper for a question (agent/recall.js).
 export function providerConfig(settings, provider = aiProvider(settings), { role = null } = {}) {
   const { command, model, agentModel, profileModel } = provider.settingsKeys;
   const base = String(settings?.[model] || "").trim() || provider.defaultModel;
-  const own = role === "agent" ? agentModel : role === "profiles" ? profileModel : null;
+  const own = role === "agent" ? agentModel : role === "profiles" || role === "reader" ? profileModel : null;
   const special = own ? String(settings?.[own] || "").trim() : "";
   return {
     command: String(settings?.[command] || "").trim() || provider.defaultCommand,

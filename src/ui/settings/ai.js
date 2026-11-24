@@ -2,7 +2,7 @@ import { Notice, Setting } from "obsidian";
 import { detectCli, testAiCli } from "../../ai/cli.js";
 import { AI_PROVIDERS, AI_PROVIDER_IDS, aiProvider, providerConfig } from "../../ai/providers.js";
 
-// The AI module: the command-line tool, the Agent's and AI search profiles' models, and the Agent's reading budget.
+// The AI module: the command-line tool, and the Agent's and AI search profiles' models.
 export function renderAiSettings(containerEl, { plugin, refresh }) {
   new Setting(containerEl).setName("AI").setHeading();
   renderAiCliSettings(containerEl, plugin, refresh);
@@ -19,20 +19,6 @@ export function renderAiSettings(containerEl, { plugin, refresh }) {
           await plugin.saveSettings();
         }
       }));
-  if (plugin.isEnabled("agent")) {
-    new Setting(containerEl)
-      .setName("Agent reading budget")
-      .setDesc("How much the Agent may read for one question in all, in estimated tokens (300000 by default). It keeps a working memory and is sent only its last two steps' reading, so this can exceed the AI's context: it caps how long and how costly one question gets.")
-      .addText((text) => text
-        .setValue(String(plugin.settings.agentReadBudget))
-        .onChange(async (value) => {
-          const parsed = Number(value);
-          if (Number.isFinite(parsed) && parsed >= 5000) {
-            plugin.settings.agentReadBudget = parsed;
-            await plugin.saveSettings();
-          }
-        }));
-  }
 }
 
 // Which AI command-line tool answers (chat, paper Q&A, structured tasks), with a path and model kept
@@ -97,7 +83,7 @@ function renderAiCliSettings(containerEl, plugin, refresh) {
 
   if (plugin.isEnabled("agent")) new Setting(containerEl)
     .setName("Agent model")
-    .setDesc("For Agent mode, which plans and reads over many steps, so a stronger model helps (e.g. sonnet while the model above is haiku). Empty: the model above. Ask this paper and the other AI features use the model above.")
+    .setDesc("For the Agent's screening of the whole library and its answers, where a stronger model helps (e.g. sonnet while the model above is haiku). The Agent reads each paper with the AI search profile model. Empty: the model above. Ask this paper and the other AI features use the model above.")
     .addText((text) => text
       .setPlaceholder(settings[keys.model] || provider.defaultModel)
       .setValue(settings[keys.agentModel] || "")
@@ -108,7 +94,7 @@ function renderAiCliSettings(containerEl, plugin, refresh) {
 
   if (plugin.isEnabled("searchProfiles") && keys.profileModel) new Setting(containerEl)
     .setName("AI search profile model")
-    .setDesc("For AI search profiles. Making a profile is extraction from the full text, which a smaller model does well and cheaply (haiku by default). Empty: the model above.")
+    .setDesc("For AI search profiles, and for the Agent's reading of each candidate paper. Both are extraction from a full text, which a smaller model does well and cheaply (haiku by default). Empty: the model above.")
     .addText((text) => text
       .setPlaceholder(settings[keys.model] || provider.defaultModel)
       .setValue(settings[keys.profileModel] ?? "")

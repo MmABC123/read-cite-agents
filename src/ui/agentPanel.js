@@ -20,7 +20,7 @@ export class AgentPanel {
     return leaf.view;
   }
 
-  // An Agent answer as a note in ReadCiteAgents/Chats: the question, the answer and the working memory,
+  // An Agent answer as a note in ReadCiteAgents/Chats: the question, the answer and its progress (passages read),
   // with citations linking to the PDF pages and notes, then the sources and the steps.
   async saveResearchNote(message) {
     const now = new Date();

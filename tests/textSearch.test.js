@@ -2,9 +2,7 @@
 // works used with their public details only (see tests/README.md). Tests are not shipped to users.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchDocuments, stem, synonymHints, termPattern, textParagraphs } from "../src/agent/textSearch.js";
-import { buildAgentPrompt, searchLabel } from "../src/agent/researchAgent.js";
-import { profileNames } from "../src/literature/searchProfile.js";
+import { searchDocuments, stem, termPattern, textParagraphs } from "../src/agent/textSearch.js";
 
 const matches = (term, text) => new RegExp(termPattern(term), "iu").test(text);
 
@@ -42,23 +40,6 @@ test("a query still needs all its words, and takes phrases and regular expressio
   assert.equal(searchDocuments(documents, "/appears once/").hits[0].id, "long");
   assert.throws(() => searchDocuments(documents, "  "), /empty/);
   assert.throws(() => searchDocuments(documents, "", { terms: [" "] }), /empty/);
-});
-
-test("AI search profiles suggest other names for what was searched", () => {
-  const profile = "**Kind:** Empirical, quantitative\n**Concepts:** better-than-average effect in values · self-esteem\n\n### Also called\nabove-average effect · self-enhancement bias · 优于平均效应";
-  assert.deepEqual(profileNames(profile), ["better-than-average effect in values", "self-esteem", "above-average effect", "self-enhancement bias", "优于平均效应"]);
-  const groups = [profileNames(profile), ["value change", "value stability"]];
-  assert.deepEqual(synonymHints(groups, ["better-than-average"]), ["self-esteem", "above-average effect", "self-enhancement bias", "优于平均效应"]);
-  assert.deepEqual(synonymHints(groups, ["nothing like it"]), []);
-});
-
-test("the prompt tells the agent how to search and lists what it has searched", () => {
-  const prompt = buildAgentPrompt({ documents: [{ id: "lin2023", kind: "paper", title: "慢行", source: "full text", tokens: 1 }], question: "q", readBudgetLeft: 1000, searched: ["“a” / “b”: 3 paragraphs in 2 documents"] });
-  assert.match(prompt, /How to search: before the first search/);
-  assert.match(prompt, /plus Chinese terms \(1 documents are in Chinese\)/);
-  assert.match(prompt, /## Searched so far\n- “a” \/ “b”: 3 paragraphs/);
-  assert.equal(searchLabel({ terms: ["a", "b"] }), "“a” / “b”");
-  assert.equal(searchLabel({ query: "x y" }), "“x y”");
 });
 
 test("a sentence cut by a page break is found whole, on the page where the hit is", () => {
