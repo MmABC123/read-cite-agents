@@ -42,10 +42,65 @@ LOST_SHARE = 0.3
 LOST_MIN_CHARACTERS = 800
 DISPLAY_FORMULA = re.compile(r"\$\$(.+?)\$\$", re.S)
 UNDECODED_FORMULA = "<!-- formula-not-decoded -->"
+# Docling's formula model (CodeFormulaV2) may write up to 8192 tokens for each formula, on the CPU,
+# and it reads formulas five at a time, so a batch takes as long as its longest one. A formula it
+# can't read (a figure or table taken for one) sets it repeating itself up to that limit: tens of
+# minutes for one paper, with nothing to show for it. A real formula takes far fewer tokens.
+FORMULA_MAX_TOKENS = 512
 
 
 def emit(event_type: str, **values) -> None:
     print(json.dumps({"type": event_type, **values}, ensure_ascii=False), flush=True)
+
+
+def limit_formula_model() -> None:
+    """Caps Docling's formula model at FORMULA_MAX_TOKENS a formula: one it didn't finish within
+    that comes out empty, which Docling writes as a formula not decoded. Also reports progress
+    while formulas are read, the slowest step."""
+    try:
+        from docling.models.stages.code_formula.code_formula_model import CodeFormulaModel
+    except ImportError:
+        return
+    if getattr(CodeFormulaModel, "_rca_limited", False):
+        return
+    CodeFormulaModel._rca_limited = True
+    original_init = CodeFormulaModel.__init__
+    original_call = CodeFormulaModel.__call__
+    count = {"read": 0}
+
+    def __init__(self, *args, **kwargs):
+        original_init(self, *args, **kwargs)
+        model = getattr(self, "_model", None)
+        if model is None:
+            return
+        generate = model.generate
+        ends = model.generation_config.eos_token_id
+        ends = set(ends if isinstance(ends, (list, tuple)) else [ends]) - {None}
+        if not ends:
+            return
+        end = min(ends)
+
+        def limited_generate(*args, **kwargs):
+            prompt = kwargs["input_ids"].shape[1]
+            kwargs["max_new_tokens"] = min(kwargs.get("max_new_tokens") or FORMULA_MAX_TOKENS, FORMULA_MAX_TOKENS)
+            ids = generate(*args, **kwargs)
+            for row in range(ids.shape[0]):
+                if not any(token in ends for token in ids[row, prompt:].tolist()):
+                    ids[row, prompt:] = end
+            return ids
+
+        model.generate = limited_generate
+
+    def __call__(self, doc, element_batch):
+        batch = list(element_batch)
+        if self.enabled and batch:
+            first = count["read"] + 1
+            count["read"] += len(batch)
+            emit("progress", message=f"Reading formulas {first}-{count['read']}")
+        yield from original_call(self, doc, batch)
+
+    CodeFormulaModel.__init__ = __init__
+    CodeFormulaModel.__call__ = __call__
 
 
 def available_path(directory: Path, stem: str) -> Path:
@@ -417,6 +472,7 @@ def main() -> int:
     parser.add_argument("--fulltext", type=Path, help="Reference full text: write page-marked Markdown to this file.")
     parser.add_argument("--ocr", choices=["auto", "always", "never"], default="auto", help="With --fulltext: which pages to OCR: those that need it, every page, or none.")
     arguments = parser.parse_args()
+    limit_formula_model()
 
     try:
         if arguments.fulltext:
