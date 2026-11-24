@@ -117,7 +117,7 @@ const TOOLS = {
     const withText = unprofiled.filter((document) => document.body).length;
     const coverage = unprofiled.length ? `\n${unprofiled.length} of ${papers.length} papers have no profile (${withText} with a full text, ${unprofiled.length - withText} without): find those with find_references and search.` : "";
     return {
-      result: `${matching.length} of ${withProfiles.length} profiles${words.length ? " match" : ""}:\n${text || "(none)"}${cut ? "\n[… cut: narrow the query]" : ""}${coverage}\nCards say what papers study, not what they found: read the papers to answer. read_profiles with ids gives whole profiles.`,
+      result: `${matching.length} of ${withProfiles.length} profiles${words.length ? " match" : ""}:\n${text || "(none)"}${cut ? "\n[… cut: narrow the query]" : ""}${coverage}\nProfiles point to papers, they are not sources: read the papers to answer. read_profiles with ids gives whole profiles.`,
       detail: `${matching.length} profiles`
     };
   },

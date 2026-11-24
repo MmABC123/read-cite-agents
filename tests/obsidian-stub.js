@@ -52,6 +52,8 @@ export class Notice {
   constructor(message) {
     Notice.messages.push(message);
   }
+  setMessage() {}
+  hide() {}
 }
 Notice.messages = [];
 export const MarkdownRenderer = { renderMarkdown: async () => {} };

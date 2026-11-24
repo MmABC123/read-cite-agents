@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { providerConfig } from "../src/ai/providers.js";
 import { renderItemNote } from "../src/literature/itemNote.js";
-import { buildProfilePrompt, profileForAgent, countryName, profileLine, profileProperties, profileSourceText, hasProfile, normalizeProfile, placeProfileSection, renderProfile } from "../src/literature/searchProfile.js";
+import { buildProfilePrompt, profileForAgent, countryName, profileLine, profileProperties, profileSourceText, hasProfile, hasCurrentProfile, normalizeProfile, placeProfileSection, renderProfile, profileNames, PROFILE_VERSION } from "../src/literature/searchProfile.js";
 
 const fulltext = [
   "---", "source: x.pdf", "---",
@@ -28,7 +28,14 @@ const raw = {
   ],
   moderators: ["age"],
   mediators: [],
-  synonyms: ["value priorities", "价值观"]
+  answers: ["Do personal values relate to well-being?", " Do personal values relate to well-being? ", "Is openness to change linked to happiness?"],
+  relations: [{ relation: "personal values → well-being (moderated by age)", page: 2 }, { relation: "", page: 3 }],
+  findings: [{ claim: "Openness to change related most strongly to well-being.", page: "3" }],
+  method_issues: [{ issue: "centres value ratings on each person's mean to correct for scale use", page: 2 }],
+  sections: [{ title: "Introduction", pages: "1 - 2", topics: "Values and well-being across countries." }, { title: "", pages: "", topics: "" }],
+  in_passing: [{ topic: "notes that student samples may limit generalizability", page: 4 }, { topic: "no page here", page: null }],
+  synonyms: ["value priorities", "价值观"],
+  broader: ["personality and individual differences", "subjective well-being research"]
 };
 
 test("the profile's source text drops the reference list and image placeholders but keeps an appendix", () => {
@@ -39,7 +46,9 @@ test("the profile's source text drops the reference list and image placeholders 
   assert.ok(text.includes("<!-- page 3 -->"), "page markers kept");
   const prompt = buildProfilePrompt({ entry: { citekey: "a2020", title: "Values", year: 2020 }, fulltext });
   assert.match(prompt, /nearest "<!-- page N -->" marker/);
-  assert.match(prompt, /never what it found/);
+  assert.match(prompt, /ANY question the paper holds evidence on/);
+  assert.match(prompt, /in_passing: topics the paper touches on only briefly/);
+  assert.match(prompt, /Every "page" is the number in the nearest/);
   assert.match(prompt, /Title: Values\nYear: 2020/);
 });
 
@@ -49,7 +58,14 @@ test("normalizeProfile cleans the model's profile", () => {
   assert.deepEqual(profile.theory, ["Schwartz value theory"]);
   assert.equal(profile.studies[1].n, 120);
   assert.deepEqual(profile.studies[1].countries, ["USA", "Israel"]);
-  assert.ok(!("findings" in profile) && !("effect_sizes" in profile), "profiles hold no findings");
+  assert.deepEqual(profile.answers, ["Do personal values relate to well-being?", "Is openness to change linked to happiness?"], "trimmed, each once");
+  assert.deepEqual(profile.relations, [{ relation: "personal values → well-being (moderated by age)", page: 2 }], "empty ones dropped");
+  assert.deepEqual(profile.findings, [{ claim: "Openness to change related most strongly to well-being.", page: 3 }]);
+  assert.deepEqual(profile.sections, [{ title: "Introduction", pages: "1-2", topics: "Values and well-being across countries." }]);
+  assert.deepEqual(profile.in_passing[1], { topic: "no page here", page: null });
+  assert.deepEqual(profile.broader, ["personality and individual differences", "subjective well-being research"]);
+  const old = normalizeProfile({ kind: "theoretical", question: "Why?" });
+  assert.deepEqual([old.answers, old.relations, old.findings, old.method_issues, old.sections, old.in_passing, old.broader], [[], [], [], [], [], [], []], "a profile without the card's fields still normalises");
   assert.equal(normalizeProfile({ kind: "poem" }).kind, "other");
   assert.equal(profile.included_studies, null, "only reviews include studies");
   assert.equal(normalizeProfile({ kind: "meta-analysis", included_studies: 27 }).included_studies, 27);
@@ -65,13 +81,22 @@ test("profileProperties gives the filterable fields, without empty ones", () => 
   assert.deepEqual(properties["profile-measures"], ["SVS (44 items)"]);
   assert.ok(!("profile-mediators" in properties) && !("profile-k" in properties));
   assert.ok(hasProfile(properties) && !hasProfile({}));
+  assert.equal(properties["profile-version"], PROFILE_VERSION);
+  assert.ok(hasCurrentProfile(properties), "a new profile is current");
+  assert.ok(hasProfile({ "profile-kind": "theoretical" }) && !hasCurrentProfile({ "profile-kind": "theoretical" }), "a profile without a version is from the first format");
   assert.equal(profileLine("a2020", "Smith 2020", properties), "- a2020 (Smith 2020): empirical-quantitative · cross-sectional survey, experiment · Israel, USA · N 227, 120 · SVS (44 items) · concepts: personal values, well-being");
 });
 
 test("the profile goes into the note after the abstract, is replaced on regenerating, and reads back for the Agent", () => {
   const profile = normalizeProfile(raw);
   const body = renderProfile(profile, "a2020", { model: "haiku", date: "2026-11-08" });
-  assert.match(body, /^%% AI search profile: helps AI search find this paper \(what it studies and how\), made by AI \(haiku, 2026-11-08\)/);
+  assert.match(body, /^%% AI search profile: helps AI search find this paper, made by AI \(haiku, 2026-11-08\) from the full text\. Its findings are pointers/);
+  assert.match(body, /### Questions it answers\n- Do personal values relate to well-being\?\n- Is openness/);
+  assert.match(body, /### Main findings\n- Openness to change related most strongly to well-being\. \(\[p\. 3\]\(obsidian:\/\/rca-pdf\?key=a2020&page=3\)\)/);
+  assert.match(body, /### Sections\n- \*\*Introduction\*\* \(\[pp\. 1–2\]\(obsidian:\/\/rca-pdf\?key=a2020&page=1\)\): Values and well-being/);
+  assert.match(body, /### In passing\n- notes that student samples may limit generalizability \(\[p\. 4\]\(obsidian:[^)]*\)\)\n- no page here\n/);
+  assert.match(body, /### Method issues\n- centres value ratings/);
+  assert.match(body, /### Broader terms\npersonality and individual differences · subjective well-being research$/);
   assert.match(body, /- \*\*Study 1\*\*: cross-sectional survey · Israel · N = 227 · students \(\[p\. 2\]\(obsidian:\/\/rca-pdf\?key=a2020&page=2\)\)/);
   assert.match(body, /### Moderators and mediators\n- Moderators: age/);
   assert.ok(!/^## /m.test(body), "only ### subheadings, so the section ends at the next ##");
@@ -87,6 +112,8 @@ test("the profile goes into the note after the abstract, is replaced on regenera
   const agent = profileForAgent(withProfile);
   assert.ok(!agent.includes("%%") && !agent.includes("obsidian://"));
   assert.match(agent, /- \*\*Study 1\*\*: cross-sectional survey · Israel · N = 227 · students \[p\. 2\]/);
+  assert.match(agent, /- \*\*Introduction\*\* \[pp\. 1–2\]: Values/, "a page range reads back too");
+  assert.deepEqual(profileNames(agent), ["personal values", "well-being", "value priorities", "价值观"], "synonym hints still come from concepts and also-called, not broader terms");
   assert.equal(profileForAgent(note), "");
 });
 

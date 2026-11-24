@@ -8,7 +8,7 @@ import { findNotesLinkingTo, formatAuthorsFull, formatCreatorsShort } from "./en
 import { ABSTRACT_HEADING, readSection } from "./itemNote.js";
 import { ITEM_FIELDS, fieldLabel, itemTypeById } from "./itemTypes.js";
 import { PaperChatPane } from "./paperChatPane.js";
-import { PROFILE_HEADING } from "./searchProfile.js";
+import { PROFILE_HEADING, hasCurrentProfile } from "./searchProfile.js";
 
 const TABS = [
   { id: "info", label: "Info" },
@@ -376,8 +376,9 @@ export class ReferencePanelView extends ItemView {
       const row = line("file-search");
       row.addClass("is-profile");
       const making = this.plugin.searchProfiles.statusOf(entry.citekey);
-      const date = this.app.metadataCache.getFileCache(entry.file)?.frontmatter?.["profile-date"];
-      const about = "Helps the Agent find this paper: what it studies and how. It holds no findings.";
+      const frontmatter = this.app.metadataCache.getFileCache(entry.file)?.frontmatter;
+      const date = frontmatter?.["profile-date"];
+      const about = "Helps the Agent find this paper: what it studies and how, the questions it answers, its sections and what it mentions in passing.";
       if (making === "queued" || making === "making") {
         row.createSpan({ cls: "rca-panel-file-name rca-lib-muted", text: making === "queued" ? "AI search profile: queued…" : "Making AI search profile…" });
         return;
@@ -385,8 +386,9 @@ export class ReferencePanelView extends ItemView {
       const make = (label) => small(row, label, () => this.plugin.searchProfiles.enqueue([entry]));
       if (date) {
         openable(row, "AI search profile", `${about}\nOpen it in the reference note`, (event) => void this.app.workspace.openLinkText(`${entry.file.path}#${PROFILE_HEADING}`, "", newLeaf(event)));
-        row.createSpan({ cls: "rca-lib-muted", text: String(date) });
-        make("Make again");
+        const current = hasCurrentProfile(frontmatter);
+        row.createSpan({ cls: current ? "rca-lib-muted" : "rca-lib-warning", text: current ? String(date) : `${date} · older format`, attr: current ? {} : { "aria-label": "Made in an older format, which helps the Agent less: make it again" } });
+        make(current ? "Make again" : "Update");
       } else {
         row.createSpan({ cls: `rca-panel-file-name ${making === "failed" ? "rca-lib-warning" : "rca-lib-muted"}`, text: making === "failed" ? "AI search profile failed" : "No AI search profile", attr: { "aria-label": about } });
         make(making === "failed" ? "Try again" : "Make AI search profile");

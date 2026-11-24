@@ -4,7 +4,7 @@ import { AddByIdentifierModal } from "./literature/addByIdentifier.js";
 import { ImportReferencesModal } from "./literature/importModal.js";
 import { CitationSuggestModal } from "./literature/referenceActions.js";
 import { isInsideFolder } from "./paths.js";
-import { hasProfile } from "./literature/searchProfile.js";
+import { hasCurrentProfile } from "./literature/searchProfile.js";
 import { citationLinksSummary, updateCitationLinks } from "./literature/citationLinks.js";
 
 // The plugin's commands and ribbon icons: the reference library's always, each module's while it
@@ -81,10 +81,10 @@ export function registerCommands(plugin) {
     });
     if (on("searchProfiles")) plugin.addCommand({
       id: "rca-make-search-profiles",
-      name: "Make AI search profiles for references without one",
+      name: "Make AI search profiles for references without one (or with an older one)",
       callback: () => {
-        const missing = plugin.references.entries().filter((entry) => entry.fulltext && !hasProfile(plugin.app.metadataCache.getFileCache(entry.file)?.frontmatter));
-        if (missing.length === 0) new Notice("Read Cite + Agents: every reference with a full text has an AI search profile.");
+        const missing = plugin.references.entries().filter((entry) => entry.fulltext && !hasCurrentProfile(plugin.app.metadataCache.getFileCache(entry.file)?.frontmatter));
+        if (missing.length === 0) new Notice("Read Cite + Agents: every reference with a full text has an up-to-date AI search profile.");
         else plugin.searchProfiles.enqueue(missing);
       }
     });
