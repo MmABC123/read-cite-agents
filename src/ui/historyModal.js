@@ -58,7 +58,9 @@ export class HistoryModal extends Modal {
     this.searchEl.addEventListener("keydown", (event) => this.onKey(event));
     this.filtersEl = toolbar.createDiv({ cls: "rca-history-filters" });
 
+    // The keyboard's row is highlighted only after ↑↓, so it doesn't compete with the mouse's.
     this.listEl = contentEl.createDiv({ cls: "rca-history-list" });
+    this.listEl.addEventListener("mousemove", () => this.listEl.removeClass("is-keyboard"));
     this.footEl = contentEl.createDiv({ cls: "rca-history-foot" });
 
     this.listEl.createDiv({ cls: "rca-history-empty", text: "Loading…" });
@@ -110,10 +112,10 @@ export class HistoryModal extends Modal {
   renderList() {
     this.renderFilters();
     const total = this.summaries.length;
-    this.countEl.setText(total ? `${total} saved` : "");
+    const shown = this.shown();
+    this.countEl.setText(!total ? "" : shown.length === total ? `${total} saved` : `${shown.length} of ${total}`);
     this.listEl.empty();
     this.listEl.toggleClass("is-selecting", this.selected.size > 0);
-    const shown = this.shown();
     this.rows = [];
     // Selected conversations hidden by the search stay selected, but only the shown ones count.
     for (const id of this.selected) if (!this.summaries.some((summary) => summary.id === id)) this.selected.delete(id);
@@ -161,8 +163,10 @@ export class HistoryModal extends Modal {
     if (summary.preview) text.createDiv({ cls: "rca-history-preview", text: summary.preview });
     const meta = text.createDiv({ cls: "rca-history-meta" });
     const where = paper ? this.paperTitle(summary.citekey) || summary.citekey : "Agent";
-    meta.createSpan({ cls: "rca-history-where", text: where, attr: paper ? { title: summary.citekey } : {} });
-    meta.createSpan({ text: ` · ${summary.count} ${summary.count === 1 ? "question" : "questions"} · ${formatWhen(summary.updatedAt)}` });
+    // The paper's name, unless the list shows only that paper's conversations.
+    if (!this.citekey) meta.createSpan({ cls: "rca-history-where", text: where, attr: paper ? { title: summary.citekey } : {} });
+    meta.createSpan({ text: `${summary.count} ${summary.count === 1 ? "question" : "questions"}` });
+    meta.createSpan({ text: formatWhen(summary.updatedAt) });
 
     const tools = row.createDiv({ cls: "rca-history-tools" });
     const tool = (icon, label, run, cls = "") => {
@@ -180,7 +184,7 @@ export class HistoryModal extends Modal {
     row.onclick = (event) => {
       if (this.selected.size) this.toggleSelected(summary.id);
       else if (event.metaKey || event.ctrlKey || event.shiftKey) this.toggleSelected(summary.id);
-      else this.open(summary);
+      else this.openSummary(summary);
     };
   }
 
@@ -210,7 +214,7 @@ export class HistoryModal extends Modal {
     const chosen = shown.filter((summary) => this.selected.has(summary.id));
     this.footEl.toggleClass("is-selecting", chosen.length > 0);
     if (chosen.length === 0) {
-      this.footEl.createSpan({ cls: "rca-history-foot-hint", text: shown.length ? "↑↓ to move · ↵ to open · click an icon to select several · deleted conversations go to the trash" : "" });
+      this.footEl.createSpan({ cls: "rca-history-foot-hint", text: shown.length ? "↑↓ move · ↵ open · click an icon or ⌘-click to select several" : "" });
       return;
     }
     this.footEl.createSpan({ cls: "rca-history-foot-count", text: `${chosen.length} selected` });
@@ -247,16 +251,22 @@ export class HistoryModal extends Modal {
     this.renderList();
   }
 
+  // Deletes, then reads the history again, so the list shows what is really left.
   async remove(ids) {
     try {
       await this.plugin.deleteConversations(ids);
+      new Notice(ids.length === 1 ? "Conversation moved to the trash." : `${ids.length} conversations moved to the trash.`);
     } catch (error) {
       new Notice(`Read Cite + Agents: could not delete (${error.message}).`);
     }
-    const gone = new Set(ids);
-    this.summaries = this.summaries.filter((summary) => !gone.has(summary.id));
+    try {
+      this.summaries = await this.plugin.history.list();
+    } catch {
+      const gone = new Set(ids);
+      this.summaries = this.summaries.filter((summary) => !gone.has(summary.id));
+    }
     for (const id of ids) this.selected.delete(id);
-    new Notice(ids.length === 1 ? "Conversation moved to the trash." : `${ids.length} conversations moved to the trash.`);
+    this.current = this.plugin.currentAgentConversationIds?.() || new Set();
     this.renderList();
     this.searchEl.focus();
   }
@@ -281,7 +291,7 @@ export class HistoryModal extends Modal {
     this.searchEl.focus();
   }
 
-  open(summary) {
+  openSummary(summary) {
     this.close();
     void this.plugin.openConversation(summary.id).catch((error) => new Notice(`Read Cite + Agents: ${error.message}`, 8000));
   }
@@ -292,12 +302,14 @@ export class HistoryModal extends Modal {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!shown.length) return;
-      this.active = (this.active + (event.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length;
+      const keyboard = this.listEl.hasClass("is-keyboard");
+      if (keyboard) this.active = (this.active + (event.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length;
+      this.listEl.addClass("is-keyboard");
       this.rows.forEach((row, index) => row.toggleClass("is-active", index === this.active));
       this.rows[this.active]?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter" && !event.isComposing && shown[this.active]) {
       event.preventDefault();
-      this.open(shown[this.active]);
+      this.openSummary(shown[this.active]);
     }
   }
 

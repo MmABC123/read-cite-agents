@@ -496,7 +496,7 @@ button.rca-history-filter.is-active {
   transition: background-color var(--mms-duration) var(--mms-ease);
 }
 .rca-history-row:hover,
-.rca-history-row.is-active {
+.rca-history-list.is-keyboard .rca-history-row.is-active {
   background: var(--background-modifier-hover);
 }
 .rca-history-row.is-selected {
@@ -519,6 +519,11 @@ button.rca-history-filter.is-active {
   height: var(--mms-icon-s);
   width: var(--mms-icon-s);
 }
+.rca-history-kind,
+.rca-history-check {
+  align-items: center;
+  display: inline-flex;
+}
 .rca-history-check {
   display: none;
 }
@@ -535,11 +540,6 @@ button.rca-history-filter.is-active {
 .rca-history-row.is-selected .rca-history-mark {
   background: var(--text-normal);
   color: var(--background-primary);
-}
-.rca-history-kind,
-.rca-history-check {
-  align-items: center;
-  display: inline-flex;
 }
 
 .rca-history-text {
@@ -585,8 +585,12 @@ button.rca-history-filter.is-active {
   min-width: 0;
   white-space: nowrap;
 }
+.rca-history-meta > span + span::before {
+  content: "·";
+  padding: 0 var(--mms-space-xs);
+}
 .rca-history-where {
-  max-width: 55%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -599,12 +603,18 @@ button.rca-history-filter.is-active {
   flex-shrink: 0;
   gap: 2px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--mms-duration) var(--mms-ease);
 }
 .rca-history-row:hover .rca-history-tools,
-.rca-history-row.is-active .rca-history-tools,
+.rca-history-list.is-keyboard .rca-history-row.is-active .rca-history-tools,
 .rca-history-tools.is-confirming {
   opacity: 1;
+  pointer-events: auto;
+}
+/* While several are selected, a click selects: the row's own tools stay hidden. */
+.rca-history-list.is-selecting .rca-history-tools:not(.is-confirming) {
+  display: none;
 }
 .rca-history-tool {
   height: var(--mms-icon-button-s);
@@ -695,6 +705,7 @@ button.rca-history-foot-delete svg {
 @media (hover: none) {
   .rca-history-tools {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 

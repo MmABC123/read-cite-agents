@@ -1,9 +1,10 @@
 // Sample data: the people, papers, notes and conversations here are made up, apart from published
 // works used with their public details only (see tests/README.md). Tests are not shipped to users.
 import { test } from "node:test";
+import { Modal } from "obsidian";
 import assert from "node:assert/strict";
 import { ConversationStore, conversationPreview, conversationTitle, historyGroup, newConversation, storableMessages } from "../src/history.js";
-import { filterConversations, formatWhen } from "../src/ui/historyModal.js";
+import { HistoryModal, filterConversations, formatWhen } from "../src/ui/historyModal.js";
 import { callUsage, describeUsage, estimateTokens, usageMeter } from "../src/ai/usage.js";
 
 // The vault adapter, in memory.
@@ -126,4 +127,9 @@ test("the history list: groups by date, filters, and short times", () => {
   assert.deepEqual(ids({ query: "structure of value change", paperTitle: () => "" }), []);
   assert.deepEqual(ids({ query: "structure", paperTitle: (citekey) => (citekey === "bardi2009structure" ? "The structure of intraindividual value change" : "") }), ["b"], "searches the paper's title");
   assert.deepEqual(ids({ citekey: "sagiv2022" }), ["c"]);
+});
+
+test("the history window keeps Modal's own open(), so the Conversations button opens it", () => {
+  assert.equal(HistoryModal.prototype.open, Modal.prototype.open);
+  assert.equal(typeof HistoryModal.prototype.openSummary, "function");
 });
