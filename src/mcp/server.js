@@ -1,5 +1,5 @@
 import * as path from "path";
-import { callTool, INSTRUCTIONS, TOOLS, VaultLibrary } from "./library.js";
+import { callTool, INSTRUCTIONS, PROMPTS, TOOLS, VaultLibrary, getPrompt } from "./library.js";
 
 // Read Cite + Agents' MCP server: gives Claude (Claude Desktop, Cowork, Claude Code) and Codex read-only
 // access to the reference library through the tools in library.js. It speaks MCP over stdio (one JSON-RPC message
@@ -8,7 +8,7 @@ import { callTool, INSTRUCTIONS, TOOLS, VaultLibrary } from "./library.js";
 // integrations/claude/build.mjs). For Codex, main.js carries it and writes it to the plugin folder
 // (codex.js).
 
-const VERSION = "1.0.0";
+const VERSION = "1.3.0";
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 function argument(name) {
@@ -25,7 +25,7 @@ export async function handleMessage(library, message) {
   if (method === "initialize") {
     return reply({
       protocolVersion: PROTOCOL_VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
-      capabilities: { tools: {} },
+      capabilities: { tools: {}, prompts: {} },
       serverInfo: { name: "rca", title: "Read Cite + Agents", version: VERSION },
       instructions: INSTRUCTIONS
     });
@@ -33,6 +33,16 @@ export async function handleMessage(library, message) {
   if (method === "ping") return reply({});
   if (method === "tools/list") {
     return reply({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations: { readOnlyHint: true } })) });
+  }
+  if (method === "prompts/list") {
+    return reply({ prompts: PROMPTS.map(({ name, title, description, arguments: args }) => ({ name, title, description, arguments: args })) });
+  }
+  if (method === "prompts/get") {
+    try {
+      return reply(getPrompt(params.name, params.arguments));
+    } catch (error) {
+      return fail(-32602, error.message || String(error));
+    }
   }
   if (method === "tools/call") {
     try {

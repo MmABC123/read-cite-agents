@@ -128,7 +128,8 @@ export function textParagraphs(text) {
 // documents: [{ id, body }] → { hits: [{ id, page, line, snippet, matched }], total, perDocument:
 // { id: paragraphs } (best documents first), documents: [{ id, paragraphs, pages }], perTerm:
 // { term: paragraphs } }. Hits are the best `limit` paragraphs; with terms, each says which matched.
-export function searchDocuments(documents, query, { limit = 20, terms = null } = {}) {
+// `whole`: each hit also has its whole paragraph as `text`.
+export function searchDocuments(documents, query, { limit = 20, terms = null, whole = false } = {}) {
   const { mode, clauses } = searchClauses(query, terms);
   const paragraphs = [];
   let scanned = 0;
@@ -187,6 +188,7 @@ export function searchDocuments(documents, query, { limit = 20, terms = null } =
       page: paragraph.page,
       line: paragraph.line,
       snippet: snippetAround(paragraph.clean, paragraph.first),
+      ...(whole ? { text: paragraph.clean } : {}),
       ...(mode === "any" && clauses.length > 1 ? { matched: clauses.filter((clause, index) => paragraph.counts[index].count > 0).map((clause) => clause.label) } : {})
     })),
     total: paragraphs.length,

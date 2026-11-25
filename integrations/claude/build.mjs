@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pluginDir = path.resolve(here, "../..");
-const version = "1.0.0";
+const version = "1.3.0";
 
 await esbuild.build({
   entryPoints: [path.join(pluginDir, "src/mcp/server.js")],
@@ -34,8 +34,8 @@ const manifest = {
   name: "rca",
   display_name: "Read Cite + Agents",
   version,
-  description: "Read-only access to your Read Cite + Agents (RCA) reference library in Obsidian: references, collections, the papers' full texts by page, search, and your highlights and notes.",
-  long_description: "Lets Claude find references in your Read Cite + Agents (RCA) library (by author, year, journal, keyword or collection), read the papers' full texts converted from their PDFs page by page, search them by words, and read your own highlights and notes when asked. Nothing is changed: every tool only reads. Answers cite papers as [citekey, p. N, \"quote\"].",
+  description: "Read-only access to your Read Cite + Agents (RCA) reference library in Obsidian: references, collections, the papers' full texts by page, search, your highlights and notes, and checking your citations.",
+  long_description: "Lets Claude find references in your Read Cite + Agents (RCA) library (by author, year, journal, keyword or collection), read the papers' full texts converted from their PDFs page by page, search them by words, read your own highlights and notes when asked, and check a passage you wrote against the papers it cites (missing references, accuracy, overclaiming, quoting out of context). Nothing is changed: every tool only reads. Answers cite papers as [citekey, p. N, \"quote\"].",
   author: { name: "Mm" },
   server: {
     type: "node",
