@@ -6,6 +6,7 @@ import { descendantIds, isPathWithin } from "./collections.js";
 import { creatorsOf, filterLiteratureEntries, findDuplicatePaths, formatCreatorsShort, isRecentlyAdded } from "./entries.js";
 import { itemTypeById } from "./itemTypes.js";
 import { addActionButton } from "./referenceActions.js";
+import { PROFILE_HEADING, hasCurrentProfile, hasProfile } from "./searchProfile.js";
 import { isInsideFolder } from "../paths.js";
 import { ConfirmModal, TextPromptModal } from "../ui/prompts.js";
 
@@ -83,6 +84,7 @@ export class LiteratureLibraryView extends ItemView {
     }));
     this.registerEvent(this.app.metadataCache.on("resolved", () => this.scheduleRefresh()));
     this.registerEvent(this.app.workspace.on("rca:fulltext", () => this.scheduleRefresh()));
+    this.registerEvent(this.app.workspace.on("rca:profiles", () => this.scheduleRefresh()));
     this.registerEvent(this.app.workspace.on("rca:collections", () => this.renderCollections()));
     await this.plugin.collectionsReady;
     for (const collection of this.store.children(null)) this.expanded.add(collection.id);
@@ -610,8 +612,30 @@ export class LiteratureLibraryView extends ItemView {
       const outdated = { changed: "The file changed after it was converted", replaced: "Converted from the Word file; a PDF is attached now" }[entry.fulltextOutdated];
       const label = outdated || `Open the full text (Markdown${entry.fulltextFrom === "word" ? ", from the Word file" : ""})`;
       tag(`is-md${outdated ? " is-outdated" : ""}`, "MD", label, (newLeaf) => void this.actions.openFulltext(entry, newLeaf));
+      this.renderProfileTag(files, entry, tag);
     }
     if (!files.hasChildNodes()) files.setText("No PDF");
+  }
+
+  // After MD: "AI" when the paper has an AI search profile (searchProfiles.js), opening it in the
+  // reference note; dashed when it is in an older format, faint while being made, red when it
+  // failed. No tag: no profile yet.
+  renderProfileTag(files, entry, tag) {
+    if (!this.plugin.isEnabled("searchProfiles")) return;
+    const making = this.plugin.searchProfiles.statusOf(entry.citekey);
+    if (making === "queued" || making === "making") {
+      files.createSpan({ cls: "rca-lib-file is-busy", text: "AI…", attr: { "aria-label": making === "queued" ? "AI search profile queued" : "Making the AI search profile" } });
+      return;
+    }
+    const frontmatter = this.app.metadataCache.getFileCache(entry.file)?.frontmatter;
+    if (hasProfile(frontmatter)) {
+      const current = hasCurrentProfile(frontmatter);
+      const date = frontmatter["profile-date"] ? ` (${frontmatter["profile-date"]})` : "";
+      const label = current ? `AI search profile${date}\nOpen it in the reference note` : `AI search profile in an older format${date}, which helps the Agent less\nMake it again from the reference menu`;
+      tag(`is-profile${current ? "" : " is-outdated"}`, "AI", label, (newLeaf) => void this.app.workspace.openLinkText(`${entry.file.path}#${PROFILE_HEADING}`, "", newLeaf));
+    } else if (making === "failed") {
+      files.createSpan({ cls: "rca-lib-file is-failed", text: "AI", attr: { "aria-label": "The AI search profile failed; make it again from the reference menu" } });
+    }
   }
 
   // --- Creating, editing, PDFs --------------------------------------------------------------
