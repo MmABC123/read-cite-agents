@@ -4,6 +4,7 @@
 import esbuild from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { noticesComment } from "./notices.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,6 +23,7 @@ export function mcpServerPlugin() {
           write: false,
           metafile: true,
           banner: { js: "// Read Cite + Agents MCP server, written by the plugin from its main.js — do not edit." },
+          footer: { js: noticesComment() },
           logLevel: "warning"
         });
         return {
