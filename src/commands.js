@@ -12,12 +12,12 @@ import { citationLinksSummary, updateCitationLinks } from "./literature/citation
 export function registerCommands(plugin) {
     const on = (id) => plugin.isEnabled(id);
     plugin.addCommand({
-      id: "rca-show-reference-panel",
+      id: "show-reference-panel",
       name: "Show the reference panel",
       callback: () => void plugin.ensureReferencePanel({ reveal: true })
     });
     if (on("paperChat")) plugin.addCommand({
-      id: "rca-ask-paper",
+      id: "ask-paper",
       name: "Ask the current paper",
       checkCallback: (checking) => {
         const entry = plugin.currentReference();
@@ -29,22 +29,22 @@ export function registerCommands(plugin) {
     if (on("agent")) plugin.addRibbonIcon("bot-message-square", "Read Cite + Agents", () => plugin.agent.open());
     plugin.addRibbonIcon("library-big", "Read Cite + Agents literature library", () => plugin.openLiteratureLibrary(false));
     plugin.addCommand({
-      id: "rca-open-literature-library",
+      id: "open-literature-library",
       name: "Open literature library",
       callback: () => plugin.openLiteratureLibrary(false)
     });
     plugin.addCommand({
-      id: "rca-open-literature-library-window",
+      id: "open-literature-library-window",
       name: "Open literature library in new window",
       callback: () => plugin.openLiteratureLibrary(true)
     });
     plugin.addCommand({
-      id: "rca-insert-citation",
+      id: "insert-citation",
       name: "Insert literature citation",
       editorCallback: (editor) => new CitationSuggestModal(plugin.app, plugin, editor).open()
     });
     plugin.addCommand({
-      id: "rca-add-by-identifier",
+      id: "add-by-identifier",
       name: "Add references by DOI or ISBN",
       callback: () => new AddByIdentifierModal(plugin.app, {
         library: plugin.references,
@@ -55,7 +55,7 @@ export function registerCommands(plugin) {
       }).open()
     });
     plugin.addCommand({
-      id: "rca-import-references",
+      id: "import-references",
       name: "Import references from a file (RIS, BibTeX, CSL-JSON, EndNote)",
       callback: () => new ImportReferencesModal(plugin.app, {
         library: plugin.references,
@@ -65,22 +65,22 @@ export function registerCommands(plugin) {
       }).open()
     });
     plugin.addCommand({
-      id: "rca-new-reference",
+      id: "new-reference",
       name: "New reference",
       callback: () => plugin.newReference({ ai: false })
     });
     if (on("referenceAi")) plugin.addCommand({
-      id: "rca-new-reference-ai",
+      id: "new-reference-ai",
       name: "New reference with AI help",
       callback: () => plugin.newReference({ ai: true })
     });
     if (on("fulltext")) plugin.addCommand({
-      id: "rca-update-citation-links",
+      id: "update-citation-links",
       name: "Update citation links between references",
       callback: async () => new Notice(citationLinksSummary(await updateCitationLinks(plugin)))
     });
     if (on("searchProfiles")) plugin.addCommand({
-      id: "rca-make-search-profiles",
+      id: "make-search-profiles",
       name: "Make AI search profiles for references without one (or with an older one)",
       callback: () => {
         const missing = plugin.references.entries().filter((entry) => entry.fulltext && !hasCurrentProfile(plugin.app.metadataCache.getFileCache(entry.file)?.frontmatter));
@@ -89,7 +89,7 @@ export function registerCommands(plugin) {
       }
     });
     if (on("agent")) plugin.addCommand({
-      id: "rca-open-assistant",
+      id: "open-assistant",
       name: "Open Read Cite + Agents",
       callback: () => plugin.agent.open()
     });
