@@ -1,0 +1,56 @@
+# Pushing a version tag (e.g. 2.0.1, the same as manifest.json's version) builds the plugin and
+# makes a draft GitHub release with the files Obsidian installs (main.js, manifest.json,
+# styles.css) and rca.mcpb for Claude Desktop. Publish the draft by hand. `npm run release` makes
+# the tag (scripts/release.mjs).
+name: Release
+
+on:
+  push:
+    tags: ["*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check that the tag is manifest.json's version
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest.json version $version" >&2
+            exit 1
+          fi
+
+      - run: npm test
+
+      - run: npm run build
+
+      # Build provenance, which Obsidian recommends for community plugins (public repositories only).
+      - uses: actions/attest-build-provenance@v2
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+            integrations/claude/rca.mcpb
+
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --generate-notes \
+            main.js manifest.json styles.css integrations/claude/rca.mcpb
