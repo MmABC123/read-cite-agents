@@ -60,7 +60,7 @@ export class ItemEditorModal extends Modal {
     this.modalEl.toggleClass("is-ai-open", this.aiOpen);
     const { contentEl } = this;
     const header = contentEl.createDiv({ cls: "rca-editor-header" });
-    header.createEl("h2", { text: this.mode === "create" ? "New reference" : "Edit reference" });
+    header.createDiv({ cls: "modal-title", text: this.mode === "create" ? "New reference" : "Edit reference" });
     if (this.ai) {
       const toggle = header.createEl("button", { cls: "rca-editor-ai-toggle" });
       setIcon(toggle.createSpan(), "sparkles");

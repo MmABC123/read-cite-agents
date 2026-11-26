@@ -218,7 +218,7 @@ export default class RcaPlugin extends Plugin {
     setAnnotationPalette(this.settings.annotationColors);
     for (const color of ANNOTATION_COLORS) {
       const rgb = [1, 3, 5].map((at) => parseInt(color.hex.slice(at, at + 2), 16)).join(", ");
-      document.body.style.setProperty(`--rca-hl-${color.id}`, rgb);
+      document.body.setCssProps({ [`--rca-hl-${color.id}`]: rgb });
     }
     if (!refresh) return;
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PDF_READER)) {

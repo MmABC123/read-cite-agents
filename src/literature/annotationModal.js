@@ -30,7 +30,7 @@ export class AnnotationCommentModal extends Modal {
       colors.empty();
       for (const color of ANNOTATION_COLORS) {
         const swatch = colors.createEl("button", { cls: `rca-annotation-swatch${this.color === color.id ? " is-active" : ""}`, attr: { "aria-label": color.label } });
-        swatch.style.setProperty("--swatch", color.hex);
+        swatch.setCssProps({ "--swatch": color.hex });
         swatch.onclick = () => {
           this.color = color.id;
           renderColors();

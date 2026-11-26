@@ -23,7 +23,7 @@ export class AddByIdentifierModal extends Modal {
   onOpen() {
     this.modalEl.addClass("rca-identifier-modal");
     const { contentEl } = this;
-    contentEl.createEl("h2", { text: "Add by DOI or ISBN" });
+    this.setTitle("Add by DOI or ISBN");
     contentEl.createEl("p", {
       cls: "rca-lib-muted",
       text: "Paste one or more DOIs or ISBNs — doi.org links, hyphens and surrounding text are fine. Titles are saved in sentence case: highlighted words were lowercased, and a click keeps one capitalized."

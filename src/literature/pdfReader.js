@@ -289,9 +289,8 @@ export class PdfReaderView extends ItemView {
     for (const page of this.pages) {
       const el = this.scroller.createDiv({ cls: "rca-pdf-page" });
       el.dataset.page = String(page.number);
-      el.style.width = `${page.width * scale}px`;
-      el.style.height = `${page.height * scale}px`;
-      el.style.setProperty("--total-scale-factor", String(scale));
+      el.setCssStyles({ width: `${page.width * scale}px`, height: `${page.height * scale}px` });
+      el.setCssProps({ "--total-scale-factor": String(scale) });
       page.el = el;
       page.key = null;
       this.observer.observe(el);
@@ -392,11 +391,8 @@ export class PdfReaderView extends ItemView {
       const hex = annotationColor(annotation.color)?.hex || "#9e9e9e";
       annotation.rects.filter((rect) => rect.page === page.number).forEach((rect, index) => {
         const box = page.hl.createDiv({ cls: `rca-pdf-hl${annotation.style === "underline" ? " is-underline" : ""}` });
-        box.style.left = `${rect.x * 100}%`;
-        box.style.top = `${rect.y * 100}%`;
-        box.style.width = `${rect.w * 100}%`;
-        box.style.height = `${rect.h * 100}%`;
-        box.style.setProperty("--hl", hex);
+        box.setCssStyles({ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` });
+        box.setCssProps({ "--hl": hex });
         if (annotation.id === this.flashId) box.addClass("is-flash");
         if (annotation.kind === "comment" && index === 0) box.addClass("has-comment");
       });
@@ -499,7 +495,7 @@ export class PdfReaderView extends ItemView {
     const popover = this.popover;
     popover.empty();
     popover.addClass("is-selection");
-    popover.style.setProperty("--pen", annotationColor(this.lastColor)?.hex || "#ffd000");
+    popover.setCssProps({ "--pen": annotationColor(this.lastColor)?.hex || "#ffd000" });
     for (const [style, icon, label] of [["highlight", "highlighter", "Highlight"], ["underline", "underline", "Underline"]]) {
       const button = popover.createEl("button", { cls: "clickable-icon rca-pdf-pen", attr: { "aria-label": label } });
       setIcon(button, icon);
@@ -577,8 +573,8 @@ export class PdfReaderView extends ItemView {
     if (!this.toolButtons) return;
     const hex = annotationColor(this.lastColor)?.hex || "#ffd000";
     for (const [tool, button] of Object.entries(this.toolButtons)) button.toggleClass("is-active", this.tool === tool);
-    this.colorButton.style.setProperty("--pen", hex);
-    this.contentEl.style.setProperty("--pen", hex);
+    this.colorButton.setCssProps({ "--pen": hex });
+    this.contentEl.setCssProps({ "--pen": hex });
     this.contentEl.toggleClass("is-marking", this.tool !== "select");
   }
 
@@ -592,7 +588,7 @@ export class PdfReaderView extends ItemView {
     const row = menu.createDiv({ cls: "rca-pdf-popover-row" });
     for (const color of ANNOTATION_COLORS) {
       const swatch = row.createEl("button", { cls: `rca-pdf-swatch${color.id === this.lastColor ? " is-active" : ""}`, attr: { "aria-label": color.label } });
-      swatch.style.setProperty("--swatch", color.hex);
+      swatch.setCssProps({ "--swatch": color.hex });
       swatch.onclick = () => {
         this.rememberPen(color.id, this.lastStyle);
         menu.hide();
@@ -648,7 +644,7 @@ export class PdfReaderView extends ItemView {
     const colors = popover.createDiv({ cls: "rca-pdf-popover-row" });
     for (const color of ANNOTATION_COLORS) {
       const swatch = colors.createEl("button", { cls: `rca-pdf-swatch${annotation.color === color.id ? " is-active" : ""}`, attr: { "aria-label": color.label } });
-      swatch.style.setProperty("--swatch", color.hex);
+      swatch.setCssProps({ "--swatch": color.hex });
       swatch.onclick = () => void this.changeAnnotation(annotation, { color: color.id });
     }
     colors.createDiv({ cls: "rca-pdf-popover-sep" });
@@ -733,8 +729,7 @@ export class PdfReaderView extends ItemView {
     let top = clientY - box.top;
     left = Math.max(8, Math.min(left, box.width - width - 8));
     if (top + height > box.height - 8) top = Math.max(8, top - height - 40);
-    popover.style.left = `${left}px`;
-    popover.style.top = `${top}px`;
+    popover.setCssStyles({ left: `${left}px`, top: `${top}px` });
   }
 
   hidePopover() {
@@ -853,10 +848,7 @@ export class PdfReaderView extends ItemView {
         const box = page.found.createDiv({ cls: `rca-pdf-found-hit${match === current ? " is-current" : ""}${match.cited ? " is-cited" : ""}` });
         // A cited passage is shown for a moment (the animation), then cleared.
         if (match.cited) box.addEventListener("animationend", () => this.clearCitedMatch(match), { once: true });
-        box.style.left = `${rect.x * 100}%`;
-        box.style.top = `${rect.y * 100}%`;
-        box.style.width = `${rect.w * 100}%`;
-        box.style.height = `${rect.h * 100}%`;
+        box.setCssStyles({ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` });
       }
     }
   }
@@ -1000,9 +992,8 @@ export class PdfReaderView extends ItemView {
     const fy = (this.scroller.scrollTop + y - under.el.offsetTop) / under.el.offsetHeight;
     const fx = (this.scroller.scrollLeft + x - under.el.offsetLeft) / under.el.offsetWidth;
     for (const page of this.pages) {
-      page.el.style.width = `${page.width * scale}px`;
-      page.el.style.height = `${page.height * scale}px`;
-      page.el.style.setProperty("--total-scale-factor", String(scale));
+      page.el.setCssStyles({ width: `${page.width * scale}px`, height: `${page.height * scale}px` });
+      page.el.setCssProps({ "--total-scale-factor": String(scale) });
     }
     this.laidOutWidth = this.scroller.clientWidth;
     this.scroller.scrollTop = under.el.offsetTop + fy * under.el.offsetHeight - y;

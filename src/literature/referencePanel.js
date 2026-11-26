@@ -502,7 +502,7 @@ export class ReferencePanelView extends ItemView {
     const chip = (value, label, count, hex = "") => {
       if (count === 0 && value !== "__all__") return;
       const button = bar.createEl("button", { cls: `rca-annotations-filter${filter === value ? " is-active" : ""}${hex ? " has-swatch" : ""}`, text: label ? `${label} ${count}` : String(count) });
-      if (hex) button.style.setProperty("--swatch", hex);
+      if (hex) button.setCssProps({ "--swatch": hex });
       if (!label) button.setAttribute("aria-label", `${value.slice(6)} highlights`);
       button.onclick = () => {
         this.annotationFilter = value;
@@ -541,7 +541,7 @@ export class ReferencePanelView extends ItemView {
     for (const annotation of shown) {
       const color = annotationColor(annotation.color);
       const card = el.createDiv({ cls: `rca-annotation-card is-${annotation.kind}` });
-      if (color) card.style.setProperty("--swatch", color.hex);
+      if (color) card.setCssProps({ "--swatch": color.hex });
       const meta = card.createDiv({ cls: "rca-annotation-meta" });
       if (annotation.pageLabel) meta.createSpan({ cls: "rca-panel-chip rca-annotation-page", text: `p. ${annotation.pageLabel}` });
       if (annotation.style === "underline") meta.createSpan({ cls: "rca-annotation-style-tag", text: "Underline" });

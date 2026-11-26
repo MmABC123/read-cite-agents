@@ -283,7 +283,7 @@ export class LiteratureLibraryView extends ItemView {
   renderCollectionRow(container, { id, label, icon, depth, count, hasChildren = false, title = label }) {
     const row = container.createDiv({ cls: `rca-lib-collection${id === this.viewId ? " is-active" : ""}` });
     // Top-level collections line up with the fixed views; each level below indents by 12px.
-    row.style.paddingLeft = `${8 + Math.max(0, depth - 1) * 12}px`;
+    row.setCssStyles({ paddingLeft: `${8 + Math.max(0, depth - 1) * 12}px` });
     const chevron = row.createSpan({ cls: "rca-lib-collection-chevron" });
     if (hasChildren) {
       setIcon(chevron, this.expanded.has(id) ? "chevron-down" : "chevron-right");

@@ -1556,7 +1556,7 @@ button.rca-history-foot-delete svg {
   margin-bottom: var(--mms-space-m);
 }
 
-.rca-editor-header h2 {
+.rca-editor-header .modal-title {
   margin: 0;
 }
 

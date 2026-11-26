@@ -24,7 +24,7 @@ export class ImportReferencesModal extends Modal {
   onOpen() {
     this.modalEl.addClass("rca-identifier-modal");
     const { contentEl } = this;
-    contentEl.createEl("h2", { text: "Import references" });
+    this.setTitle("Import references");
     contentEl.createEl("p", {
       cls: "rca-lib-muted",
       text: "From a file exported by a reference manager or database: RIS (.ris: EndNote, Zotero, Mendeley, Web of Science, Scopus, PubMed), BibTeX (.bib), CSL-JSON (.json: Zotero), EndNote tagged (.enw or .txt, as CNKI exports it) or PubMed (.nbib)."

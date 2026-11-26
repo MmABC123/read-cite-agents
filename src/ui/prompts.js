@@ -20,7 +20,7 @@ export class TextPromptModal extends Modal {
   onOpen() {
     this.modalEl.addClass("rca-prompt-modal");
     const { contentEl } = this;
-    contentEl.createEl("h2", { text: this.options.title });
+    this.setTitle(this.options.title);
     const input = contentEl.createEl("input", { type: "text", cls: "rca-prompt-input", placeholder: this.options.placeholder });
     input.value = this.options.value;
     input.addEventListener("keydown", (event) => {
@@ -69,7 +69,7 @@ export class ConfirmModal extends Modal {
   onOpen() {
     this.modalEl.addClass("rca-prompt-modal");
     const { contentEl } = this;
-    contentEl.createEl("h2", { text: this.options.title });
+    this.setTitle(this.options.title);
     contentEl.createEl("p", { text: this.options.message });
     if (this.options.checkbox) {
       const label = contentEl.createEl("label", { cls: "rca-confirm-checkbox" });

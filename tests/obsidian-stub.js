@@ -43,6 +43,7 @@ export class Modal {
   }
   open() {}
   close() {}
+  setTitle() {}
 }
 export class SuggestModal extends Modal {
   setPlaceholder() {}

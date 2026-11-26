@@ -23,7 +23,7 @@ export class TitleCaseModal extends Modal {
   onOpen() {
     this.modalEl.addClass("rca-identifier-modal");
     const { contentEl } = this;
-    contentEl.createEl("h2", { text: "Change title case" });
+    this.setTitle("Change title case");
     const choice = contentEl.createDiv({ cls: "rca-title-case-choice" });
     for (const [id, option] of Object.entries(CASES)) {
       const label = choice.createEl("label");
