@@ -3,7 +3,7 @@ import { REFERENCES_FOLDER, REFERENCE_ITEMS_FOLDER, VIEW_TYPE_LITERATURE } from 
 import { AddByIdentifierModal } from "./addByIdentifier.js";
 import { ImportReferencesModal } from "./importModal.js";
 import { descendantIds, isPathWithin } from "./collections.js";
-import { creatorsOf, filterLiteratureEntries, findDuplicatePaths, formatCreatorsShort, isRecentlyAdded } from "./entries.js";
+import { addedTime, creatorsOf, filterLiteratureEntries, findDuplicatePaths, formatCreatorsShort, isRecentlyAdded } from "./entries.js";
 import { itemTypeById } from "./itemTypes.js";
 import { addActionButton } from "./referenceActions.js";
 import { PROFILE_HEADING, hasCurrentProfile, hasProfile } from "./searchProfile.js";
@@ -409,7 +409,8 @@ export class LiteratureLibraryView extends ItemView {
     const direction = sortKey === this.sort.key ? this.sort.direction : 1;
     const value = (entry) => sortKey === "authors" ? (creatorsOf(entry).names[0] || "")
       : sortKey === "evidence" ? EVIDENCE_ORDER.indexOf(entry.evidence)
-        : (entry[sortKey] ?? "");
+        : sortKey === "dateAdded" ? addedTime(entry)
+          : (entry[sortKey] ?? "");
     return filterLiteratureEntries(this.entries.filter(inView), this.query)
       .filter((entry) => this.evidence === "__any__" || entry.evidence === this.evidence)
       .sort((a, b) => {
@@ -568,15 +569,15 @@ export class LiteratureLibraryView extends ItemView {
     return this.entries.filter((entry) => wanted.has(entry.file.path));
   }
 
-  // "Oct 22" over "2026": the full date never has to be cut off.
+  // "Oct 22" over "2026": the full date never has to be cut off. The time, when known, is in the tooltip.
   renderDateAdded(cell, value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || "");
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value || "");
     if (!match) {
       cell.setText(value || "");
       return;
     }
-    const [, year, month, day] = match;
-    cell.setAttribute("aria-label", `${year}-${month}-${day}`);
+    const [, year, month, day, hour, minute] = match;
+    cell.setAttribute("aria-label", `${year}-${month}-${day}${hour ? ` ${hour}:${minute}` : ""}`);
     cell.createDiv({ cls: "rca-lib-cell-main", text: `${MONTHS[Number(month) - 1] || month} ${Number(day)}` });
     cell.createDiv({ cls: "rca-lib-cell-sub", text: year });
   }

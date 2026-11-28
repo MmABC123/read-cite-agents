@@ -3,7 +3,7 @@ import * as https from "https";
 import addinFiles from "rca:word-addin";
 import { CITATION_SERVER_PORT, REFERENCE_ITEMS_FOLDER } from "../constants.js";
 import { literatureToCsl } from "../literature/csl.js";
-import { filterLiteratureEntries, formatCreatorsShort } from "../literature/entries.js";
+import { addedTime, filterLiteratureEntries, formatCreatorsShort } from "../literature/entries.js";
 import { isInsideFolder } from "../paths.js";
 import { RENEW_WITHIN_DAYS, ensureCertificate, isCertificateTrusted, trustCertificate, untrustCertificate } from "./certificate.js";
 import { contentTypeFor, sendJson } from "./http.js";
@@ -105,13 +105,13 @@ export class WordServer {
         .slice(0, 40);
       return sendJson(response, 200, matches.map(summary));
     }
-    // The references added to the library most recently ("date-added", then the note's creation
-    // time for references added the same day), for the task pane's empty search box.
+    // The references added to the library most recently (by "date-added", see addedTime), for the
+    // task pane's empty search box.
     if (url.pathname === "/api/recent") {
       const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 5, 1), 20);
       const created = (entry) => entry.file?.stat?.ctime || 0;
       const recent = this.plugin.getLiteratureEntries()
-        .sort((a, b) => String(b.dateAdded || "").localeCompare(String(a.dateAdded || "")) || created(b) - created(a))
+        .sort((a, b) => addedTime(b) - addedTime(a) || created(b) - created(a))
         .slice(0, limit);
       return sendJson(response, 200, recent.map(summary));
     }

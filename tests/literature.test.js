@@ -11,6 +11,7 @@ import {
   formatAuthorsFull,
   formatAuthorsShort,
   isRecentlyAdded,
+  addedTime,
   readLiteratureEntry
 } from "../src/literature/entries.js";
 import { literatureToCsl } from "../src/literature/csl.js";
@@ -57,6 +58,15 @@ test("recently added uses a 30-day window", () => {
   assert.ok(isRecentlyAdded("2026-09-01", 30, now));
   assert.ok(!isRecentlyAdded("2026-07-01", 30, now));
   assert.ok(!isRecentlyAdded("", 30, now));
+});
+
+test("added time is precise to the second, and a bare day falls back to the note's creation time", () => {
+  const noon = new Date(2026, 10, 20, 12, 0, 0).getTime();
+  assert.equal(addedTime({ dateAdded: "2026-11-27T14:05:09" }), new Date(2026, 10, 27, 14, 5, 9).getTime());
+  assert.equal(addedTime({ dateAdded: "2026-11-20", file: { stat: { ctime: noon } } }), noon);
+  assert.equal(addedTime({ dateAdded: "2026-11-20", file: { stat: { ctime: noon + 2 * 864e5 } } }), new Date(2026, 10, 20).getTime());
+  assert.equal(addedTime({ dateAdded: "" }), 0);
+  assert.ok(addedTime({ dateAdded: "2026-11-20T08:00:00" }) < addedTime({ dateAdded: "2026-11-20T09:00:00" }));
 });
 
 test("sections and chunks ignore frontmatter", () => {

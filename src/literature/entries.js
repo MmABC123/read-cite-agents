@@ -134,6 +134,22 @@ export function normalizeTitle(title) {
     .replace(/[^a-z0-9㐀-鿿]+/g, "");
 }
 
+// When the reference was added, in milliseconds (0 when unknown). Newer notes store the time to the
+// second; older ones only the day, which then takes the note file's creation time when that falls
+// on the same day, so references added on one day still sort in the order they came in.
+export function addedTime(entry) {
+  const value = String(entry?.dateAdded || "").trim();
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (day) {
+    const start = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime();
+    const end = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + 1).getTime();
+    const created = entry.file?.stat?.ctime;
+    return created >= start && created < end ? created : start;
+  }
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : 0;
+}
+
 export function isRecentlyAdded(dateAdded, days = 30, now = Date.now()) {
   const time = Date.parse(dateAdded);
   return Number.isFinite(time) && now - time <= days * 24 * 60 * 60 * 1000;

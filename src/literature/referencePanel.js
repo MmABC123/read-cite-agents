@@ -271,7 +271,7 @@ export class ReferencePanelView extends ItemView {
     }
     add("Citekey", entry.citekey);
     if (entry.keywords.length) add("Keywords", entry.keywords.join(", "));
-    add("Added", entry.dateAdded);
+    add("Added", String(entry.dateAdded || "").replace(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}).*$/, "$1 $2"));
   }
 
   // The PDF, the Word attachments and the Markdown made from them.

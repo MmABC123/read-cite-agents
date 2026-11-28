@@ -82,7 +82,7 @@ export class ReferenceLibrary {
       aliases: data.title ? [data.title] : [],
       collections: collections || (collection ? [collection] : []),
       evidence: String(abstract).trim() ? "abstract" : "metadata",
-      "date-added": localDate()
+      "date-added": localDateTime()
     };
     await this.ensureFolder(REFERENCE_ITEMS_FOLDER);
     return this.app.vault.create(`${REFERENCE_ITEMS_FOLDER}/${citekey}.md`, renderItemNote(frontmatter, { abstract }));
@@ -271,7 +271,9 @@ function withoutEmpty(data) {
   return Object.fromEntries(Object.entries(data).filter(([, value]) => !(value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0))));
 }
 
-function localDate() {
+// Local time to the second, "2026-11-27T14:05:09", so references added the same day keep their order.
+function localDateTime() {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
