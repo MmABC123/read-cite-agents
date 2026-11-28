@@ -40,7 +40,7 @@ test("the MCP server answers initialize, lists its read-only tools and runs them
 
   const { tools } = (await ask("tools/list")).result;
   assert.deepEqual(tools.map((tool) => tool.name), ["find_references", "get_reference", "search_fulltext", "read_fulltext", "check_citations"]);
-  assert.ok(tools.every((tool) => tool.annotations.readOnlyHint && tool.inputSchema.type === "object"));
+  assert.ok(tools.every((tool) => tool.annotations.readOnlyHint && tool.annotations.destructiveHint === false && tool.inputSchema.type === "object"));
 
   assert.match(await text("find_references", {}), /^Collections:\nMethods \(1\)\nValues \(1\)\n {2}Change \(1\)\n\n2 references:/, "without criteria, the collection tree first (by name when not ordered)");
   assert.match(await text("find_references", { collection: "values" }), /^1 references:\n- bardi2009: Bardi & Lee 2009 · The structure of value change · JPSP · collections: Values\/Change$/);

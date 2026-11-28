@@ -1,6 +1,10 @@
 import * as path from "path";
 import { callTool, INSTRUCTIONS, PROMPTS, TOOLS, VaultLibrary, getPrompt } from "./library.js";
 
+// Every tool only reads. destructiveHint defaults to true in the MCP spec, and some clients (the
+// Gemini app) ask for approval on each call unless it is false, so all four hints are spelled out.
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
 // Read Cite + Agents' MCP server: gives Claude (Claude Desktop, Cowork, Claude Code) and Codex read-only
 // access to the reference library through the tools in library.js. It speaks MCP over stdio (one JSON-RPC message
 // per line) and is started by the host: `node index.js --vault <vault folder>`. Built into
@@ -32,7 +36,7 @@ export async function handleMessage(library, message) {
   }
   if (method === "ping") return reply({});
   if (method === "tools/list") {
-    return reply({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations: { readOnlyHint: true } })) });
+    return reply({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations: READ_ONLY })) });
   }
   if (method === "prompts/list") {
     return reply({ prompts: PROMPTS.map(({ name, title, description, arguments: args }) => ({ name, title, description, arguments: args })) });
