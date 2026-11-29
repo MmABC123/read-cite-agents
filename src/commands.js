@@ -7,6 +7,7 @@ import { CitationSuggestModal } from "./literature/referenceActions.js";
 import { isInsideFolder } from "./paths.js";
 import { hasCurrentProfile } from "./literature/searchProfile.js";
 import { citationLinksSummary, updateCitationLinks } from "./literature/citationLinks.js";
+import { RCA_ICON, registerRcaIcon } from "./ui/logo.js";
 
 // The plugin's commands and ribbon icons: the reference library's always, each module's while it
 // is on (modules.js).
@@ -28,7 +29,8 @@ export function registerCommands(plugin) {
       }
     });
     if (on("agent")) plugin.addRibbonIcon("bot-message-square", "Read Cite + Agents", () => plugin.agent.open());
-    plugin.addRibbonIcon("library-big", "Read Cite + Agents literature library", () => plugin.openLiteratureLibrary(false));
+    registerRcaIcon();
+    plugin.addRibbonIcon(RCA_ICON, "Read Cite + Agents literature library", () => plugin.openLiteratureLibrary(false));
     plugin.addCommand({
       id: "open-literature-library",
       name: "Open literature library",

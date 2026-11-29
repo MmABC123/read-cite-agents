@@ -10,6 +10,7 @@ import { addActionButton } from "./referenceActions.js";
 import { PROFILE_HEADING, hasCurrentProfile, hasProfile } from "./searchProfile.js";
 import { isInsideFolder } from "../paths.js";
 import { ConfirmModal, TextPromptModal } from "../ui/prompts.js";
+import { RCA_ICON } from "../ui/logo.js";
 
 const ITEMS_MIME = "application/x-rca-items";
 const COLLECTION_MIME = "application/x-rca-collection";
@@ -68,7 +69,7 @@ export class LiteratureLibraryView extends ItemView {
   }
 
   getIcon() {
-    return "library-big";
+    return RCA_ICON;
   }
 
   async onOpen() {

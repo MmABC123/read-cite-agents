@@ -1,3 +1,5 @@
+<img src="assets/logo-color.svg" alt="" width="88" align="right">
+
 # Read Cite + Agents
 
 A reference library inside Obsidian: collect papers, read and annotate their PDFs, cite them in Word, and ask an AI agent questions that it answers from the papers themselves, with page citations.

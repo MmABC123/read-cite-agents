@@ -39,6 +39,7 @@ const manifest = {
   description: "Read-only access to your Read Cite + Agents (RCA) reference library in Obsidian: references, collections, the papers' full texts by page, search, your highlights and notes, and checking your citations.",
   long_description: "Lets Claude find references in your Read Cite + Agents (RCA) library (by author, year, journal, keyword or collection), read the papers' full texts converted from their PDFs page by page, search them by words, read your own highlights and notes when asked, and check a passage you wrote against the papers it cites (missing references, accuracy, overclaiming, quoting out of context). Nothing is changed: every tool only reads. Answers cite papers as [citekey, p. N, \"quote\"].",
   author: { name: "Mm" },
+  icon: "icon.png",
   server: {
     type: "node",
     entry_point: "server/index.js",
@@ -58,6 +59,7 @@ const manifest = {
 writeFileSync(path.join(here, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 writeFileSync(path.join(here, "rca.mcpb"), zipSync({
   "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
+  "icon.png": readFileSync(path.join(here, "icon.png")),
   "server/index.js": readFileSync(path.join(here, "server/index.js")),
   "server/package.json": strToU8(serverPackage),
   "LICENSE": readFileSync(path.join(pluginDir, "LICENSE")),

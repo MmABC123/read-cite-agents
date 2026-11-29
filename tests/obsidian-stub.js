@@ -62,6 +62,7 @@ export function debounce(fn) {
   return fn;
 }
 export function setIcon() {}
+export function addIcon() {}
 export async function loadPdfJs() {
   throw new Error("PDF.js is not available in tests.");
 }
