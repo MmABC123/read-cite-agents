@@ -148,6 +148,7 @@ export class ReferenceActions {
     if (confirmed) await this.references.removeAttachment(entry, file);
   }
 
+  // → true when the PDF was attached.
   async attachPdf(entry, source, name) {
     if (entry.pdf && entry.pdf !== source.file) {
       const replace = await new ConfirmModal(this.app, {
@@ -156,13 +157,15 @@ export class ReferenceActions {
         confirmText: "Replace",
         warning: true
       }).openAndWait();
-      if (!replace) return;
+      if (!replace) return false;
     }
     try {
       await this.references.attachPdf(entry, source);
       new Notice(`Attached ${name || "the PDF"} to ${entry.citekey}.`);
+      return true;
     } catch (error) {
       new Notice(error.message || String(error), 8000);
+      return false;
     }
   }
 

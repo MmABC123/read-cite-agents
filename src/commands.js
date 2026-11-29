@@ -1,6 +1,7 @@
 import { Notice, TFile } from "obsidian";
 import { REFERENCE_ITEMS_FOLDER } from "./constants.js";
 import { AddByIdentifierModal } from "./literature/addByIdentifier.js";
+import { AddFromPdfModal, onlyPdfs, pickPdfFiles } from "./literature/addFromPdf.js";
 import { ImportReferencesModal } from "./literature/importModal.js";
 import { CitationSuggestModal } from "./literature/referenceActions.js";
 import { isInsideFolder } from "./paths.js";
@@ -53,6 +54,14 @@ export function registerCommands(plugin) {
         onLearn: (words) => plugin.learnKeepCapitalized(words),
         onAdded: () => void plugin.openLiteratureLibrary(false)
       }).open()
+    });
+    plugin.addCommand({
+      id: "add-from-pdf",
+      name: "Add references from PDF files",
+      callback: async () => {
+        const files = onlyPdfs(await pickPdfFiles());
+        if (files.length > 0) new AddFromPdfModal(plugin.app, { plugin, files, onAdded: () => void plugin.openLiteratureLibrary(false) }).open();
+      }
     });
     plugin.addCommand({
       id: "import-references",

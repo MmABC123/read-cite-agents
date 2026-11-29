@@ -24,9 +24,14 @@ import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState }
 //
 // Changing an existing reference's type removes the fields the new type doesn't have, as Zotero
 // does: the first Save lists them, the second one saves.
+//
+// From a PDF (addFromPdf.js), `pdf: { name, text, check(field, value) }` gives the first pages'
+// text to the AI chat and marks values the PDF has too; `autoAsk` sends the chat a first message.
 
 const SOURCES = {
+  verified: { icon: "check-check", label: "From the registry record, and the PDF has it too" },
   record: { icon: "badge-check", label: "From the registry record" },
+  pdf: { icon: "file-text", label: "Found in the PDF" },
   page: { icon: "globe", label: "Found on a page the AI read" },
   user: { icon: "message-square", label: "From what you wrote" },
   inferred: { icon: "pencil", label: "AI inference: check it" }
@@ -35,14 +40,19 @@ const SOURCES = {
 export class ItemEditorModal extends Modal {
   // ai: { ask, env, library } enables the chat; aiOpen: whether it starts open (default: when
   // creating); focusAi: start typing in the chat.
-  constructor(app, { mode = "create", data = {}, abstract = "", takenCitekeys = new Set(), email = "", ai = null, aiOpen = null, focusAi = false, keep = keepSet(), onLearn = async () => {}, onSubmit }) {
+  constructor(app, { mode = "create", data = {}, abstract = "", takenCitekeys = new Set(), email = "", ai = null, aiOpen = null, focusAi = false, keep = keepSet(), onLearn = async () => {}, onSubmit, heading = "", sources = {}, status = "", pdf = null, autoAsk = null }) {
     super(app);
     this.ai = ai;
+    this.heading = heading;
+    this.initialStatus = status;
+    this.pdf = pdf;
+    this.autoAsk = ai ? autoAsk : null;
+    if (this.autoAsk) aiOpen = true;
     this.aiOpen = ai ? (aiOpen ?? storedAiOpen(app, mode)) : false;
     this.focusAi = focusAi;
     this.keep = keep;
     this.onLearn = onLearn;
-    this.sources = {};
+    this.sources = { ...sources };
     this.inputs = {};
     this.titleReview = null;
     this.mode = mode;
@@ -60,7 +70,7 @@ export class ItemEditorModal extends Modal {
     this.modalEl.toggleClass("is-ai-open", this.aiOpen);
     const { contentEl } = this;
     const header = contentEl.createDiv({ cls: "rca-editor-header" });
-    header.createDiv({ cls: "modal-title", text: this.mode === "create" ? "New reference" : "Edit reference" });
+    header.createDiv({ cls: "modal-title", text: this.heading || (this.mode === "create" ? "New reference" : "Edit reference") });
     if (this.ai) {
       const toggle = header.createEl("button", { cls: "rca-editor-ai-toggle" });
       setIcon(toggle.createSpan(), "sparkles");
@@ -73,7 +83,7 @@ export class ItemEditorModal extends Modal {
     const fill = form.createDiv({ cls: "rca-editor-fill" });
     const fillInput = fill.createEl("input", { type: "text", placeholder: "DOI or ISBN, e.g. 10.1037/0022-3514.84.1.97" });
     const fillButton = fill.createEl("button", { text: "Fill" });
-    this.fillStatus = form.createDiv({ cls: "rca-editor-fill-status rca-lib-muted" });
+    this.fillStatus = form.createDiv({ cls: "rca-editor-fill-status rca-lib-muted", text: this.initialStatus });
     const runFill = () => void this.fillFrom(fillInput.value, fillButton);
     fillButton.onclick = runFill;
     fillInput.addEventListener("keydown", (event) => {
@@ -113,6 +123,7 @@ export class ItemEditorModal extends Modal {
         env: this.ai.env,
         plugin: this.ai.plugin,
         editing: this.mode === "create" ? null : this.data.citekey,
+        document: this.pdf ? { name: this.pdf.name, text: this.pdf.text } : null,
         getForm: () => this.formData(),
         onProposal: (proposal) => this.applyProposal(proposal),
         onChoose: (field, value) => this.chooseValue(field, value)
@@ -127,6 +138,7 @@ export class ItemEditorModal extends Modal {
 
     this.renderAll();
     window.setTimeout(() => (this.focusAi && this.chat && this.aiOpen ? this.chat.focus() : fillInput.focus()), 0);
+    if (this.autoAsk && this.chat) void this.chat.send(this.autoAsk);
   }
 
   onClose() {
@@ -307,7 +319,7 @@ export class ItemEditorModal extends Modal {
     // Found values replace the form's; fields the lookup did not return keep what was typed.
     for (const [field, value] of Object.entries(result.data)) {
       this.data[field] = value;
-      if (field in ITEM_FIELDS) this.sources[field] = "record";
+      if (field in ITEM_FIELDS) this.sources[field] = this.pdf?.check(field, value) ? "verified" : "record";
     }
     if (result.abstract && !this.abstract.trim()) this.abstract = result.abstract;
     this.renderAll();

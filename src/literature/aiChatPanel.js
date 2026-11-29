@@ -22,9 +22,11 @@ export class AiChatPanel {
   // getForm() → the form's flat fields; onProposal(proposal) fills the form and returns
   // { changed: [text], duplicate: text | null }; onChoose(field, value) puts a value the user picked
   // in the form. `editing`: the citekey when editing a reference.
-  constructor(container, { ask, env, getForm, onProposal, onChoose, editing = null, plugin = null }) {
+  // `document`: { name, text }, the first pages of a PDF being added, which Claude sees in every turn.
+  constructor(container, { ask, env, getForm, onProposal, onChoose, editing = null, plugin = null, document = null }) {
     Object.assign(this, { ask, env, getForm, onProposal, onChoose, editing, plugin });
     this.conversation = newConversation();
+    this.conversation.document = document;
     this.controller = null;
     this.render(container);
   }

@@ -1,6 +1,7 @@
 import { ItemView, Menu, Notice, debounce, setIcon } from "obsidian";
 import { REFERENCES_FOLDER, REFERENCE_ITEMS_FOLDER, VIEW_TYPE_LITERATURE } from "../constants.js";
 import { AddByIdentifierModal } from "./addByIdentifier.js";
+import { AddFromPdfModal, onlyPdfs, pickPdfFiles } from "./addFromPdf.js";
 import { ImportReferencesModal } from "./importModal.js";
 import { descendantIds, isPathWithin } from "./collections.js";
 import { addedTime, creatorsOf, filterLiteratureEntries, findDuplicatePaths, formatCreatorsShort, isRecentlyAdded } from "./entries.js";
@@ -118,6 +119,7 @@ export class LiteratureLibraryView extends ItemView {
     // One Add button: import a file, look up a DOI or ISBN, or enter a reference by hand.
     const add = addActionButton(toolbar, "plus", "Add", (event) => {
       const menu = new Menu();
+      menu.addItem((item) => item.setTitle("Add from PDF…").setIcon("file-search").onClick(() => void this.addFromPdf()));
       menu.addItem((item) => item.setTitle("Add by DOI / ISBN…").setIcon("wand-2").onClick(() => this.addByIdentifier()));
       menu.addItem((item) => item.setTitle("New reference…").setIcon("file-plus").onClick(() => this.newReference()));
       menu.addItem((item) => item.setTitle("Import RIS, BibTeX, CSL-JSON or EndNote file…").setIcon("file-input").onClick(() => this.importReferences()));
@@ -147,6 +149,7 @@ export class LiteratureLibraryView extends ItemView {
     this.tableEl = panes.createDiv({ cls: "rca-lib-table" });
     this.tableEl.tabIndex = 0;
     this.tableEl.addEventListener("keydown", (event) => this.onTableKeydown(event));
+    this.makeAddFromPdfDropTarget(this.tableEl);
     void this.refresh();
   }
 
@@ -656,6 +659,49 @@ export class LiteratureLibraryView extends ItemView {
         this.publishAfterRefresh = true;
       }
     }).open();
+  }
+
+  // PDFs (picked, or dropped on the table outside a row) → new references with those PDFs.
+  async addFromPdf(files = null) {
+    const pdfs = onlyPdfs(files || await pickPdfFiles());
+    if (pdfs.length === 0) return;
+    const collection = this.currentCollection();
+    new AddFromPdfModal(this.app, {
+      plugin: this.plugin,
+      files: pdfs,
+      collection: collection ? this.store.pathOf(collection.id) : null,
+      onAdded: (created) => {
+        this.selected = new Set(created.map((file) => file.path));
+        this.primaryPath = created[0]?.path || null;
+        this.anchorPath = this.primaryPath;
+        this.publishAfterRefresh = true;
+      }
+    }).open();
+  }
+
+  // Files dropped on a row attach to that reference (makePdfDropTarget); dropped anywhere else on
+  // the table, PDFs are added as new references.
+  makeAddFromPdfDropTarget(element) {
+    const applies = (event) => Array.from(event.dataTransfer?.types || []).includes("Files") && !event.target?.closest?.("tbody tr");
+    element.addEventListener("dragover", (event) => {
+      if (!applies(event)) {
+        element.removeClass("is-pdf-drop-target");
+        return;
+      }
+      event.preventDefault();
+      element.addClass("is-pdf-drop-target");
+    });
+    element.addEventListener("dragleave", (event) => {
+      if (!element.contains(event.relatedTarget)) element.removeClass("is-pdf-drop-target");
+    });
+    element.addEventListener("drop", (event) => {
+      element.removeClass("is-pdf-drop-target");
+      if (!applies(event)) return;
+      event.preventDefault();
+      const files = Array.from(event.dataTransfer.files);
+      void Promise.all(files.map(async (file) => ({ name: file.name, data: await file.arrayBuffer() })))
+        .then((read) => this.addFromPdf(read));
+    });
   }
 
   importReferences() {
