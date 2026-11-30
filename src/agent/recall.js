@@ -3,10 +3,11 @@ import { usageMeter } from "../ai/usage.js";
 import { authorDisplayName } from "../literature/entries.js";
 import { ABSTRACT_HEADING, readSection } from "../literature/itemNote.js";
 import { fulltextBody } from "../literature/paperChat.js";
+import { MIN_QUOTE_CHARS, quoteWords } from "../literature/pdfSearch.js";
 import { checkQuote, quoteIndex } from "../literature/quoteCheck.js";
 import { hasProfile, profileForAgent, profileScreeningText } from "../literature/searchProfile.js";
 import { throwIfAborted } from "../util.js";
-import { citedIds, emptyMemory } from "./researchAgent.js";
+import { citedIds, emptyMemory, splitCitation } from "./researchAgent.js";
 import { searchDocuments } from "./textSearch.js";
 
 // The Agent: a research question answered from the whole library by a fixed pipeline built to miss
@@ -197,6 +198,27 @@ export function buildReadPrompt({ document, question }) {
 }
 
 // The reader's passages whose quotes are in the paper, at the page the quote is on.
+// The longest run of the quote's words that is in the paper word for word (letters and digits
+// compared, as the quote check does), as the quote wrote it; "" when no run is at least half the
+// quote and MIN_QUOTE_CHARS long. Han characters count as words.
+export function verbatimRun(index, quote) {
+  const tokens = [...String(quote || "").matchAll(/\p{Script=Han}|[^\s\p{Script=Han}]+/gu)]
+    .map((match) => ({ start: match.index, end: match.index + match[0].length, letters: match[0].normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") }))
+    .filter((token) => token.letters);
+  const whole = tokens.reduce((sum, token) => sum + token.letters.length, 0);
+  const minimum = Math.max(Math.min(MIN_QUOTE_CHARS, whole), Math.ceil(whole / 2));
+  for (let size = tokens.length; size > 0; size -= 1) {
+    for (let start = 0; start + size <= tokens.length; start += 1) {
+      const run = tokens.slice(start, start + size);
+      const needle = run.map((token) => token.letters).join("");
+      if (needle.length >= minimum && index.letters.includes(needle)) {
+        return quote.slice(run[0].start, run.at(-1).end).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      }
+    }
+  }
+  return "";
+}
+
 export function checkedPassages(document, passages) {
   const index = quoteIndex(document.raw || document.body);
   const kept = [];
@@ -208,9 +230,65 @@ export function checkedPassages(document, passages) {
     const page = Number.isInteger(passage.page) ? passage.page : null;
     const check = checkQuote(index, quote, page, page);
     if (!check || check.status === "missing") continue;
-    kept.push({ page: check.status === "moved" ? check.page : page, quote, point });
+    // The check lets a changed word pass; the citation keeps only the paper's own words.
+    const exact = verbatimRun(index, quote);
+    if (!exact) continue;
+    kept.push({ page: check.status === "moved" ? check.page : page, quote: exact, point });
   }
   return kept;
+}
+
+// After the answer: each quote in it must be the paper's own words. The model sometimes rewords one
+// it was given; that one is replaced by the closest passage read from the same paper (those were
+// checked against it), or, with none close enough, the citation keeps its page and loses the quote.
+// `read` is [{ document, passages }]. → { answer, corrected, dropped }.
+export const QUOTE_MATCH_SHARE = 0.6;
+export function repairQuotes(answer, read) {
+  const papers = new Map(read.map((paper) => [paper.document.id, paper]));
+  const indexes = new Map();
+  const letters = (quote) => quoteWords(quote).join("").toLowerCase();
+  const verbatim = (paper, quote) => {
+    if (!indexes.has(paper.document.id)) indexes.set(paper.document.id, quoteIndex(paper.document.raw || paper.document.body || ""));
+    const needle = letters(quote);
+    return Boolean(needle) && indexes.get(paper.document.id).letters.includes(needle);
+  };
+  const closest = (passages, quote, page) => {
+    const words = new Set(quoteWords(quote).map((word) => word.toLowerCase()));
+    let best = null;
+    for (const passage of passages) {
+      const theirs = new Set(quoteWords(passage.quote).map((word) => word.toLowerCase()));
+      const share = [...words].filter((word) => theirs.has(word)).length / (words.size || 1);
+      const score = share + (passage.page === page ? 0.01 : 0);
+      if (share >= QUOTE_MATCH_SHARE && (!best || score > best.score)) best = { passage, score };
+    }
+    return best?.passage || null;
+  };
+  let corrected = 0;
+  let dropped = 0;
+  const text = String(answer || "").replace(/\[([^[\]]+)\](?![(\]])/g, (match, inner) => {
+    const parts = splitCitation(inner);
+    if (!parts.length || parts.some((cite) => !cite) || !parts.some(([, id, , , , quote]) => quote && papers.has(id.trim()))) return match;
+    const rebuilt = parts.map(([, rawId, pages, first, last, quote]) => {
+      const id = rawId.trim();
+      const where = first ? `, ${pages} ${first}${last ? `–${last}` : ""}` : "";
+      const paper = papers.get(id);
+      if (!quote || !paper || verbatim(paper, quote)) return `${id}${where}${quote ? `, "${quote}"` : ""}`;
+      const passage = closest(paper.passages, quote, Number(first) || null);
+      if (passage) {
+        corrected += 1;
+        return citation(id, passage).slice(1, -1);
+      }
+      const part = verbatimRun(indexes.get(id), quote);
+      if (part) {
+        corrected += 1;
+        return `${id}${where}, "${part}"`;
+      }
+      dropped += 1;
+      return `${id}${where}`;
+    });
+    return `[${rebuilt.join("; ")}]`;
+  });
+  return { answer: text, corrected, dropped };
 }
 
 // A citation the answer can copy: [citekey, p. N, "quote"].
@@ -333,7 +411,9 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   const order = (paper) => (paper.relevance === "core" ? 0 : 1);
   const answerPrompt = buildAnswerPrompt({ question, history, read: [...relevant].sort((a, b) => order(a) - order(b)), abstracts, web, left: withText.length - toRead.length });
   const response = await run(answerPrompt, settings, null, cwd, { signal, usage, web });
-  const answer = String(response.result || "").trim() || "The AI stopped without an answer.";
+  const repaired = repairQuotes(String(response.result || "").trim(), read);
+  const answer = repaired.answer || "The AI stopped without an answer.";
+  if (repaired.corrected || repaired.dropped) step("Checked the quotes", [repaired.corrected ? `${repaired.corrected} reworded quote${repaired.corrected === 1 ? "" : "s"} replaced by the paper's words` : "", repaired.dropped ? `${repaired.dropped} not in the paper, left out` : ""].filter(Boolean).join("; "));
   stage(3, "done");
   onUsage?.(usage.total());
 

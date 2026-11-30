@@ -191,7 +191,7 @@ export const CITE_LINK = "obsidian://rca-cite";
 
 // "citekey, p. 4, \"quote\"; other" → [whole, id, "p." | "pp.", first, last, quote] per cite (null for a
 // part that isn't a citation). Semicolons inside a quote don't split it.
-function splitCitation(inner) {
+export function splitCitation(inner) {
   return (inner.match(/(?:"[^"]*"|“[^”]*”|[^;])+/g) || []).map((raw) => {
     const part = raw.trim();
     const quoted = part.match(/,\s*(?:"([^"]*)"|“([^”]*)”)$/);

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { providerConfig } from "../src/ai/providers.js";
 import { profileScreeningText } from "../src/literature/searchProfile.js";
 import {
-  READ_LIMIT, askLibrary, buildAnswerPrompt, buildReadPrompt, buildScreenPrompt, catalogEntry, checkedPassages, mergeScreens, safetyNet
+  READ_LIMIT, askLibrary, buildAnswerPrompt, buildReadPrompt, buildScreenPrompt, catalogEntry, checkedPassages, mergeScreens, repairQuotes, safetyNet, verbatimRun
 } from "../src/agent/recall.js";
 
 const CARD = [
@@ -178,4 +178,41 @@ test("askLibrary stops with an AbortError when stopped", async () => {
     return {};
   };
   await assert.rejects(askLibrary(plugin, "Q", [], { run, signal: controller.signal }), { name: "AbortError" });
+});
+
+test("quotes the answer reworded are replaced by the paper's words, or left out", () => {
+  const raw = "<!-- page 4 -->\nConservation values increased in importance within individuals following the onset of the pandemic.\n\n<!-- page 7 -->\nSelf-enhancement values were stable until the pandemic.";
+  const read = [{
+    document: { id: "dan2021", raw },
+    passages: [
+      { page: 4, quote: "Conservation values increased in importance within individuals following the onset", point: "" },
+      { page: 7, quote: "Self-enhancement values were stable until the pandemic", point: "" }
+    ]
+  }];
+  const answer = [
+    "Exact. [dan2021, p. 4, \"conservation values increased in importance\"]",
+    "Reworded. [dan2021, p. 4, \"conservation values rose in importance within individuals following the onset\"; other2020, p. 2, \"kept as it is\"]",
+    "Invented. [dan2021, p. 9, \"nothing like this is in the paper at all\"]",
+    "Abstract only. [abs2019]"
+  ].join("\n");
+  const { answer: fixed, corrected, dropped } = repairQuotes(answer, read);
+  assert.equal(corrected, 1);
+  assert.equal(dropped, 1);
+  const lines = fixed.split("\n");
+  assert.equal(lines[0], "Exact. [dan2021, p. 4, \"conservation values increased in importance\"]");
+  assert.equal(lines[1], "Reworded. [dan2021, p. 4, \"Conservation values increased in importance within individuals following the onset\"; other2020, p. 2, \"kept as it is\"]");
+  assert.equal(lines[2], "Invented. [dan2021, p. 9]");
+  assert.equal(lines[3], "Abstract only. [abs2019]");
+});
+
+test("a quote keeps only the paper's own words: an added or changed word is cut", () => {
+  const document = { id: "bar2014", raw: "<!-- page 14 -->\nSpecifically, we found no evidence for socialization in the vocational transition." };
+  const [passage] = checkedPassages(document, [{ page: 14, quote: "there was no evidence for socialization in the vocational", point: "No socialization." }]);
+  assert.equal(passage.quote, "no evidence for socialization in the vocational");
+  const index = { letters: "specificallywefoundnoevidenceforsocializationinthevocationaltransition" };
+  assert.equal(verbatimRun(index, "We found no evidence for socialization."), "We found no evidence for socialization");
+  assert.equal(verbatimRun(index, "There was clear evidence of change here"), "");
+  const { answer, corrected } = repairQuotes("[bar2014, p. 14, \"there was no evidence for socialization in the vocational\"]", [{ document, passages: [] }]);
+  assert.equal(answer, "[bar2014, p. 14, \"no evidence for socialization in the vocational\"]");
+  assert.equal(corrected, 1);
 });
