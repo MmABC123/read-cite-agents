@@ -20,7 +20,7 @@ export const MODULES = [
   {
     id: "ai",
     name: "AI",
-    description: "AI features that run on Claude Code (a command-line tool you install) or on your ChatGPT plan.",
+    description: "AI features that run on your ChatGPT plan or on Claude Code (a command-line tool you install).",
     base: "ai",
     options: [
       { id: "paperChat", name: "Ask this paper", description: "The reference panel's Ask tab: questions about one paper, answered from its full text with page citations." },

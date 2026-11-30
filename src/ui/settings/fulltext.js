@@ -34,13 +34,6 @@ export function renderFulltextSettings(containerEl, { plugin }) {
     plugin,
     "recognizeFormulas"
   );
-  addToggleSetting(
-    containerEl,
-    "Auto-rename garbage filenames",
-    "When a PDF's filename looks like a numeric ID or download hash, ask Claude to rename both the PDF and its converted Markdown to \"Author - Year - Title\" using the converted content. Filenames that already look like a citation are left alone.",
-    plugin,
-    "pdfAutoRenameEnabled"
-  );
   new Setting(containerEl)
     .setName("Docling connection test")
     .setDesc("Verify the configured Python has Docling installed.")

@@ -118,8 +118,8 @@ test("the profile goes into the note after the abstract, is replaced on regenera
 });
 
 test("AI search profiles use the fast model", () => {
-  assert.equal(providerConfig({ claudeModel: "sonnet", claudeFastModel: "haiku" }, undefined, { role: "fast" }).model, "haiku");
-  assert.equal(providerConfig({ claudeModel: "sonnet", claudeFastModel: "" }, undefined, { role: "fast" }).model, "haiku", "empty: the default fast model");
+  assert.equal(providerConfig({ aiProvider: "claude", claudeModel: "sonnet", claudeFastModel: "haiku" }, undefined, { role: "fast" }).model, "haiku");
+  assert.equal(providerConfig({ aiProvider: "claude", claudeModel: "sonnet", claudeFastModel: "" }, undefined, { role: "fast" }).model, "haiku", "empty: the default fast model");
 });
 
 test("country names get one spelling each", () => {

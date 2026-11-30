@@ -6,12 +6,13 @@ import { AI_PROVIDERS, aiProvider, migrateModelSettings, providerConfig } from "
 const flag = (args, name) => args[args.indexOf(name) + 1];
 
 test("the provider and its own path and model come from the settings, with defaults", () => {
-  assert.equal(aiProvider({}).id, "claude");
-  assert.equal(aiProvider({ aiProvider: "grok" }).id, "claude", "Grok is no longer a provider");
-  assert.equal(aiProvider({ aiProvider: "nope" }).id, "claude");
-  assert.deepEqual(providerConfig({ claudeCliPath: "/opt/homebrew/bin/claude", claudeModel: "opus", claudeEffort: "high" }), { command: "/opt/homebrew/bin/claude", model: "opus", effort: "high" });
-  assert.deepEqual(providerConfig({ claudeCliPath: "", claudeModel: "", claudeEffort: "" }), { command: "claude", model: "sonnet", effort: "medium" });
-  assert.equal(providerConfig({ claudeEffort: "bogus" }).effort, "medium", "an unknown effort falls back to the default");
+  assert.equal(aiProvider({}).id, "chatgpt", "ChatGPT is the default");
+  assert.equal(aiProvider({ aiProvider: "claude" }).id, "claude");
+  assert.equal(aiProvider({ aiProvider: "grok" }).id, "chatgpt", "Grok is no longer a provider (main.js moves its users to Claude Code)");
+  assert.equal(aiProvider({ aiProvider: "nope" }).id, "chatgpt");
+  assert.deepEqual(providerConfig({ aiProvider: "claude", claudeCliPath: "/opt/homebrew/bin/claude", claudeModel: "opus", claudeEffort: "high" }), { command: "/opt/homebrew/bin/claude", model: "opus", effort: "high" });
+  assert.deepEqual(providerConfig({ aiProvider: "claude", claudeCliPath: "", claudeModel: "", claudeEffort: "" }), { command: "claude", model: "sonnet", effort: "medium" });
+  assert.equal(providerConfig({ aiProvider: "claude", claudeEffort: "bogus" }).effort, "medium", "an unknown effort falls back to the default");
 });
 
 test("Claude Code: prompt on stdin, no tools, no saved session", () => {
@@ -51,7 +52,7 @@ test("web mode opens only web search and web pages, with room for the extra turn
 });
 
 test("two tiers: the main model and effort by default, the fast ones for role fast", () => {
-  const settings = { claudeModel: "sonnet", claudeEffort: "high", claudeFastModel: "haiku", claudeFastEffort: "low" };
+  const settings = { aiProvider: "claude", claudeModel: "sonnet", claudeEffort: "high", claudeFastModel: "haiku", claudeFastEffort: "low" };
   assert.deepEqual(providerConfig(settings), { command: "claude", model: "sonnet", effort: "high" });
   assert.deepEqual(providerConfig(settings, AI_PROVIDERS.claude, { role: "fast" }), { command: "claude", model: "haiku", effort: "low" });
   assert.deepEqual(providerConfig({}, AI_PROVIDERS.claude, { role: "fast" }), { command: "claude", model: "haiku", effort: "medium" }, "empty: the defaults");

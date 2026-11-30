@@ -65,10 +65,11 @@ export const AI_PROVIDERS = {
   }
 };
 
-export const AI_PROVIDER_IDS = Object.keys(AI_PROVIDERS);
+// In the order the settings list them; the first is the default.
+export const AI_PROVIDER_IDS = ["chatgpt", "claude"];
 
 export function aiProvider(settings) {
-  return AI_PROVIDERS[settings?.aiProvider] || AI_PROVIDERS.claude;
+  return AI_PROVIDERS[settings?.aiProvider] || AI_PROVIDERS[AI_PROVIDER_IDS[0]];
 }
 
 // The command, model and effort to run with (defaults when empty). There are two tiers. The main

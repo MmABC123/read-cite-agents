@@ -4,8 +4,9 @@ export const DEFAULT_SETTINGS = {
   modules: {},
   // Which viewer opens reference PDFs: "reader" (Read Cite + Agents) or "obsidian".
   pdfViewer: "reader",
-  // The AI command-line tool for chat, paper Q&A and structured tasks (see src/ai/providers.js).
-  aiProvider: "claude",
+  // The AI for chat, paper Q&A and structured tasks (see src/ai/providers.js): ChatGPT (the user's
+  // ChatGPT plan, after Continue with ChatGPT) by default, or Claude Code.
+  aiProvider: "chatgpt",
   claudeCliPath: "claude",
   // Two tiers (providers.js providerConfig): the main model for what needs judgement, the fast one
   // for extraction from one full text at a time. Empty: the provider's defaults.
@@ -29,7 +30,6 @@ export const DEFAULT_SETTINGS = {
   // Formulas become LaTeX in converted full texts. Papers
   // without formulas convert as fast as before; without it Docling drops formulas entirely.
   recognizeFormulas: true,
-  pdfAutoRenameEnabled: true,
   showSubcollectionItems: true,
   // The PDF reader's pen: what a colour in the selection bar makes, remembered between sessions.
   readerPenStyle: "highlight",
@@ -75,8 +75,9 @@ export const COLLECTIONS_PATH = `${REFERENCES_FOLDER}/collections.json`;
 export const CONVERTER_SCRIPT_FILENAME = "converter.bundled.py";
 
 // Settings of removed features, dropped from the saved settings on load (main.js loadSettings):
-// Semantic search's embeddings, index and knowledge libraries.
+// Semantic search's embeddings, index and knowledge libraries, and renaming PDFs by AI.
 export const OBSOLETE_SETTINGS = [
+  "pdfAutoRenameEnabled",
   "embeddingProvider", "embeddingModel", "embeddingEndpoint", "embeddingApiKey", "ollamaEmbeddingModel",
   "ollamaEmbeddingEndpoint", "embeddingDimensions", "chunkSize", "chunkOverlap", "contextExpansion", "topK",
   "hybridSearchEnabled", "rerankEnabled", "rerankPoolSize", "registeredLibraries", "collectionLibraries",

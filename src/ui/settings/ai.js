@@ -33,7 +33,7 @@ function renderAiCliSettings(containerEl, plugin, refresh) {
   // A choice only once there is more than one.
   if (AI_PROVIDER_IDS.length > 1) new Setting(containerEl)
     .setName("AI")
-    .setDesc("Claude Code: the command-line tool, signed in with your Anthropic account. ChatGPT: your ChatGPT plan, after you continue with ChatGPT below. Either way the AI can't read or change your vault or run commands, and searches the web only where a chat's web switch is on. Each keeps its own models.")
+    .setDesc("ChatGPT: your ChatGPT plan, after you continue with ChatGPT below. Claude Code: the command-line tool, signed in with your Anthropic account. Either way the AI can't read or change your vault or run commands, and searches the web only where a chat's web switch is on. Each keeps its own models.")
     .addDropdown((dropdown) => {
       for (const id of AI_PROVIDER_IDS) dropdown.addOption(id, AI_PROVIDERS[id].label);
       dropdown.setValue(provider.id).onChange(async (value) => {

@@ -10,7 +10,7 @@ const session = (overrides = {}) => ({ idToken: "id", accessToken: "access-1", r
 
 test("ChatGPT is a provider with its own models and no command", () => {
   assert.equal(aiProvider({ aiProvider: "chatgpt" }).id, "chatgpt");
-  assert.equal(aiProvider({ aiProvider: "codex" }).id, "claude", "an unknown provider falls back to Claude Code");
+  assert.equal(aiProvider({}).id, "chatgpt", "the default");
   assert.deepEqual(providerConfig({ aiProvider: "chatgpt" }), { command: "", model: "gpt-6.2-sol", effort: "medium" });
   assert.deepEqual(providerConfig({ aiProvider: "chatgpt", chatgptFastModel: "gpt-5.6-luna", chatgptFastEffort: "low" }, AI_PROVIDERS.chatgpt, { role: "fast" }), { command: "", model: "gpt-5.6-luna", effort: "low" });
   assert.equal(providerConfig({ aiProvider: "chatgpt", claudeModel: "opus" }).model, "gpt-6.2-sol", "each provider keeps its own models");

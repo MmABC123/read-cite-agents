@@ -110,7 +110,7 @@ test("the reader gets the whole paper and the grading rules; the answer gets cor
 });
 
 test("the Agent reads each paper with the fast model, and screens and answers with the main one", () => {
-  const settings = { claudeModel: "opus", claudeFastModel: "haiku" };
+  const settings = { aiProvider: "claude", claudeModel: "opus", claudeFastModel: "haiku" };
   assert.equal(providerConfig(settings, undefined, { role: "fast" }).model, "haiku");
   assert.equal(providerConfig(settings).model, "opus");
 });

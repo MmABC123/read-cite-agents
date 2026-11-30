@@ -27,7 +27,8 @@ test("every module's settings section renders on its own", () => {
     settings: { ...DEFAULT_SETTINGS },
     isEnabled: () => true,
     saveSettings: async () => {},
-    wordServer: { certificate: null }
+    wordServer: { certificate: null },
+    chatgpt: { status: async () => null, models: async () => [] }
   };
   const context = { app: {}, plugin, refresh: () => {} };
   const headings = [];
@@ -37,6 +38,10 @@ test("every module's settings section renders on its own", () => {
     headings.push(el.texts[0]);
   }
   assert.deepEqual(headings, ["Reference library", "PDF reader", "Full-text conversion (Docling)", "AI", "Word citations", "Codex"]);
+  // The AI section with Claude Code, not the default ChatGPT, too.
+  const el = container();
+  renderAiSettings(el, { ...context, plugin: { ...plugin, settings: { ...plugin.settings, aiProvider: "claude" } } });
+  assert.equal(el.texts[0], "AI");
 });
 
 test("the full-text section has no knowledge libraries or search index", () => {
