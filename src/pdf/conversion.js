@@ -1,5 +1,4 @@
 import * as childProcess from "child_process";
-import { parseStructuredOutput, runAiCli } from "../ai/cli.js";
 
 // Spawns the bundled Docling converter.py and streams its newline-delimited JSON events
 // (progress/success/error), mirroring how the standalone MD Squeezer app drives the same script.
@@ -90,65 +89,4 @@ export function testDoclingPython(pythonPath) {
       resolve(version);
     });
   });
-}
-
-// Heuristic for "this filename tells you nothing about the paper" — numeric IDs, libgen/DOI
-// hashes, download slugs. A name that already looks like a citation (has a year and spaces) is
-// left alone so a paper you already renamed doesn't get re-shuffled on every rebuild.
-export function looksLikeGarbageFilename(basename) {
-  const name = String(basename || "").trim();
-  if (!name) return true;
-  if (/\d{4}/.test(name) && /\s/.test(name) && name.length > 8) return false;
-  if (/^\d+$/.test(name)) return true;
-  if (!/\s/.test(name) && name.length > 15) return true;
-  if (name.length < 6) return true;
-  return false;
-}
-
-// Asks Claude to name a paper "Author - Year - Title" from the converted Markdown's own text,
-// instead of a separate first-page-only extraction pass.
-export async function suggestPaperFilename(markdownExcerpt, settings, vaultPath) {
-  const schema = {
-    type: "object",
-    properties: {
-      author: { type: "string" },
-      year: { type: "string" },
-      title: { type: "string" }
-    },
-    required: ["author", "year", "title"],
-    additionalProperties: false
-  };
-  const prompt = [
-    "You are naming an academic paper file from its converted Markdown content.",
-    "author: the first author's surname; use \"FirstAuthor & SecondAuthor\" for exactly two authors, or \"FirstAuthor et al.\" for three or more.",
-    "year: the publication year only.",
-    "title: a short title, max about 8 words, title case, drop subtitles after a colon if the full title is long.",
-    "If a field is genuinely unknown from the text, use \"Unknown\" for that field only.",
-    `Markdown excerpt:\n${markdownExcerpt}`,
-    "Return JSON only."
-  ].join("\n\n");
-  const result = await runAiCli(prompt, settings, schema, vaultPath);
-  const structured = result.structured_output || parseStructuredOutput(result.result);
-  if (!structured || !structured.title) throw new Error("Could not determine a filename from the content.");
-  return structured;
-}
-
-export function sanitizeFilenameComponent(text) {
-  return String(text || "").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
-}
-
-export function buildPaperFilename({ author, year, title }) {
-  const parts = [author, year, title].map(sanitizeFilenameComponent).filter((part) => part && part.toLowerCase() !== "unknown");
-  const name = parts.join(" - ").slice(0, 150).trim();
-  return name || "Untitled";
-}
-
-export async function availableVaultPath(adapter, dirVaultPath, baseName, extension) {
-  let candidate = `${dirVaultPath}/${baseName}${extension}`;
-  let counter = 2;
-  while (await adapter.exists(candidate)) {
-    candidate = `${dirVaultPath}/${baseName} ${counter}${extension}`;
-    counter += 1;
-  }
-  return candidate;
 }
