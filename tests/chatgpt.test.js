@@ -1,0 +1,128 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { AI_PROVIDERS, aiProvider, providerConfig } from "../src/ai/providers.js";
+import { ChatGptAccount, PLAN_SCOPE, chatGptRespond, createEventReader, describeChatGptError, verifyIdToken } from "../src/ai/chatgpt.js";
+
+const memoryStore = (record = null) => ({ record, async load() { return this.record; }, async save(next) { this.record = next; } });
+const json = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+const session = (overrides = {}) => ({ idToken: "id", accessToken: "access-1", refreshToken: "refresh-1", expiresAt: Date.now() + 3600000, scopes: ["openid", PLAN_SCOPE], ...overrides });
+
+test("ChatGPT is a provider with its own models and no command", () => {
+  assert.equal(aiProvider({ aiProvider: "chatgpt" }).id, "chatgpt");
+  assert.equal(aiProvider({ aiProvider: "codex" }).id, "claude", "an unknown provider falls back to Claude Code");
+  assert.deepEqual(providerConfig({ aiProvider: "chatgpt" }), { command: "", model: "gpt-6.2-sol", effort: "medium" });
+  assert.deepEqual(providerConfig({ aiProvider: "chatgpt", chatgptFastModel: "gpt-5.6-luna", chatgptFastEffort: "low" }, AI_PROVIDERS.chatgpt, { role: "fast" }), { command: "", model: "gpt-5.6-luna", effort: "low" });
+  assert.equal(providerConfig({ aiProvider: "chatgpt", claudeModel: "opus" }).model, "gpt-6.2-sol", "each provider keeps its own models");
+});
+
+test("the event stream gives the text as it grows, the usage, and errors in words", () => {
+  const seen = [];
+  const tools = [];
+  const reader = createEventReader({ onText: (text) => seen.push(text), onTool: (name) => tools.push(name) });
+  const event = (data) => `event: x\ndata: ${JSON.stringify(data)}\n\n`;
+  reader.push(event({ type: "response.output_text.delta", delta: "Let me search" }));
+  reader.push(event({ type: "response.web_search_call.in_progress" }));
+  const two = event({ type: "response.output_text.delta", delta: "Hel" }) + event({ type: "response.output_text.delta", delta: "lo" });
+  reader.push(two.slice(0, 20));
+  reader.push(two.slice(20));
+  reader.push(event({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 2 } } }));
+  assert.deepEqual(reader.finish(), { result: "Hello", usage: { input_tokens: 10, output_tokens: 2 } }, "text before a web search is dropped");
+  assert.deepEqual(tools, ["WebSearch"]);
+  assert.equal(seen.at(-1), "Hello");
+
+  const limit = createEventReader();
+  limit.push(event({ type: "response.output_text.delta", delta: "Part" }) + event({ type: "response.failed", response: { error: { code: "subscription_sharing_usage_limit_exceeded" } } }));
+  assert.throws(() => limit.finish(), /reached your ChatGPT plan's limit.*chatgpt\.com\/settings\/usage/);
+  const cut = createEventReader();
+  cut.push(event({ type: "response.output_text.delta", delta: "Part" }));
+  assert.throws(() => cut.finish(), /ended before the answer was complete/);
+  assert.match(describeChatGptError("subscription_sharing_user_not_eligible"), /Plus or Pro/);
+});
+
+test("a request: store off, streamed, JSON schema, effort and web search; the answer parsed", async () => {
+  const account = new ChatGptAccount({ store: memoryStore({ clientId: "oaiapp_1", session: session() }), openUrl: () => {} });
+  let sent = null;
+  const body = [
+    `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "{\"word\":" })}\n\n`,
+    `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "\"OK\"}" })}\n\n`,
+    `data: ${JSON.stringify({ type: "response.completed", response: { usage: { input_tokens: 40, output_tokens: 6 } } })}\n\n`
+  ].map((chunk) => new TextEncoder().encode(chunk));
+  const fetchImpl = async (url, options) => {
+    sent = { url, headers: options.headers, body: JSON.parse(options.body) };
+    return { ok: true, status: 200, body: (async function* () { yield* body; })() };
+  };
+  const schema = { type: "object", properties: { word: { type: "string" } }, required: ["word"], additionalProperties: false };
+  const payload = await chatGptRespond(account, { prompt: "Say OK", model: "gpt-6.2-sol", effort: "high", schema, web: true, fetchImpl });
+  assert.equal(sent.url, "https://api.openai.com/v1/responses");
+  assert.equal(sent.headers.Authorization, "Bearer access-1");
+  assert.equal(sent.body.store, false);
+  assert.equal(sent.body.stream, true);
+  assert.deepEqual(sent.body.input, [{ role: "user", content: "Say OK" }]);
+  assert.deepEqual(sent.body.reasoning, { effort: "high" });
+  assert.equal(sent.body.text.format.type, "json_schema");
+  assert.equal(sent.body.text.format.strict, true);
+  assert.deepEqual(sent.body.tools, [{ type: "web_search" }]);
+  assert.deepEqual(payload, { result: "{\"word\":\"OK\"}", usage: { input_tokens: 40, output_tokens: 6 }, structured_output: { word: "OK" } });
+});
+
+test("the access token is refreshed before it expires, once at a time, and a dead sign-in signs out", async () => {
+  const store = memoryStore({ hostId: "urn:uuid:h", clientId: "oaiapp_1", account: { email: "a@example.com" }, session: session({ expiresAt: Date.now() + 1000 }) });
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push(Object.fromEntries(new URLSearchParams(options.body)));
+    return json(200, { access_token: "access-2", refresh_token: "refresh-2", expires_in: 3600 });
+  };
+  const account = new ChatGptAccount({ store, openUrl: () => {}, fetchImpl });
+  const [one, two] = await Promise.all([account.accessToken(), account.accessToken()]);
+  assert.equal(one, "access-2");
+  assert.equal(two, "access-2");
+  assert.equal(calls.length, 1, "one refresh for both");
+  assert.deepEqual(calls[0], { grant_type: "refresh_token", client_id: "oaiapp_1", refresh_token: "refresh-1", resource: "https://api.openai.com/v1" });
+  assert.equal(store.record.session.refreshToken, "refresh-2", "the rotated refresh token is kept");
+  assert.deepEqual(store.record.session.scopes, ["openid", PLAN_SCOPE], "scopes stay when the refresh doesn't repeat them");
+
+  store.record.session.expiresAt = 0;
+  const ended = new ChatGptAccount({ store, openUrl: () => {}, fetchImpl: async () => json(400, { error: "refresh_token_reused" }) });
+  await assert.rejects(ended.accessToken(), /sign-in has ended/);
+  assert.equal(store.record.session, undefined);
+  assert.equal(store.record.clientId, "oaiapp_1", "the registration stays for the next sign-in");
+  assert.equal(await ended.status(), null);
+
+  const noPlan = new ChatGptAccount({ store: memoryStore({ clientId: "c", session: session({ scopes: ["openid"] }) }), openUrl: () => {} });
+  await assert.rejects(noPlan.accessToken(), /plan isn't allowed/);
+  assert.deepEqual(await noPlan.status(), { email: "", planUsage: false });
+});
+
+test("signing out revokes the refresh token and keeps the registration", async () => {
+  const store = memoryStore({ hostId: "urn:uuid:h", clientId: "oaiapp_1", account: { email: "a@example.com" }, session: session() });
+  let revoke = null;
+  const account = new ChatGptAccount({ store, openUrl: () => {}, fetchImpl: async (url, options) => {
+    revoke = { url, body: Object.fromEntries(new URLSearchParams(options.body)) };
+    return json(200, {});
+  } });
+  assert.deepEqual(await account.signOut(), { revoked: true });
+  assert.equal(revoke.url, "https://auth.openai.com/api/accounts/oauth/revoke");
+  assert.deepEqual(revoke.body, { token: "refresh-1", token_type_hint: "refresh_token", client_id: "oaiapp_1" });
+  assert.deepEqual(store.record, { hostId: "urn:uuid:h", clientId: "oaiapp_1", account: { email: "a@example.com" } });
+  const offline = new ChatGptAccount({ store: memoryStore({ clientId: "c", session: session() }), openUrl: () => {}, fetchImpl: async () => { throw new Error("offline"); } });
+  assert.deepEqual(await offline.signOut(), { revoked: false });
+});
+
+test("the ID token is checked: OpenAI's signature, issuer, audience, expiry and nonce", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
+  const fetchImpl = async () => json(200, { keys: [jwk] });
+  const token = (claims, kid = "k1") => {
+    const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const signed = `${part({ alg: "RS256", kid })}.${part(claims)}`;
+    return `${signed}.${sign("RSA-SHA256", Buffer.from(signed), privateKey).toString("base64url")}`;
+  };
+  const good = { iss: "https://auth.openai.com", aud: "oaiapp_1", exp: Math.floor(Date.now() / 1000) + 600, nonce: "n", sub: "user-1", email: "a@example.com" };
+  assert.equal((await verifyIdToken(token(good), { clientId: "oaiapp_1", nonce: "n", fetchImpl })).sub, "user-1");
+  await assert.rejects(verifyIdToken(token({ ...good, aud: "other" }), { clientId: "oaiapp_1", nonce: "n", fetchImpl }), /another app/);
+  await assert.rejects(verifyIdToken(token({ ...good, nonce: "x" }), { clientId: "oaiapp_1", nonce: "n", fetchImpl }), /didn't match/);
+  await assert.rejects(verifyIdToken(token({ ...good, iss: "https://evil.example" }), { clientId: "oaiapp_1", nonce: "n", fetchImpl }), /issuer/);
+  const forged = token(good).replace(/\.[^.]+$/, `.${Buffer.from("bad").toString("base64url")}`);
+  await assert.rejects(verifyIdToken(forged, { clientId: "oaiapp_1", nonce: "n", fetchImpl }), /signature/);
+});

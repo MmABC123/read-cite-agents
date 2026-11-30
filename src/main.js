@@ -20,6 +20,9 @@ import { AssistantView } from "./ui/assistantView.js";
 import { RcaSettingTab } from "./ui/settingsTab.js";
 import { WordServer } from "./word/server.js";
 import { refreshServerFile } from "./mcp/codex.js";
+import { migrateModelSettings } from "./ai/providers.js";
+import { ChatGptAccount, fileStore, keychainStore, setChatGptAccount } from "./ai/chatgpt.js";
+import { certificateDirectory } from "./word/certificate.js";
 import { registerCommands, registerEvents } from "./commands.js";
 import { activeFeatures } from "./modules.js";
 import { QuoteChecker } from "./literature/quoteCheck.js";
@@ -77,17 +80,26 @@ export default class RcaPlugin extends Plugin {
     // Grok is no longer a provider: Claude Code answers, and its old settings are dropped.
     if (this.settings.aiProvider === "grok") this.settings.aiProvider = "claude";
     for (const key of ["grokCliPath", "grokModel", "grokAgentModel"]) delete this.settings[key];
+    const migratedModels = migrateModelSettings(this.settings, savedSettings);
     // Semantic search (embeddings, indexes, knowledge libraries) was removed: its settings, the
     // embedding API key among them, are dropped from the saved settings.
     delete this.settings.modules.rag;
     const obsolete = OBSOLETE_SETTINGS.filter((key) => key in savedSettings);
     for (const key of obsolete) delete this.settings[key];
-    if (obsolete.length || savedSettings.modules?.rag !== undefined) await this.saveSettings();
+    if (obsolete.length || migratedModels || savedSettings.modules?.rag !== undefined) await this.saveSettings();
   }
 
   // The objects the plugin's views and commands share, and the vault folders they work in.
   async createServices() {
     this.pluginDirectory = path.join(this.app.vault.adapter.basePath, this.manifest.dir || path.join(this.app.vault.configDir, "plugins", this.manifest.id));
+    // The ChatGPT sign-in, kept in Obsidian's keychain (or, without one, a file only the user can
+    // read in the plugin's system folder), never in the synced settings.
+    const secrets = this.app.secretStorage;
+    this.chatgpt = new ChatGptAccount({
+      store: secrets?.isEncryptionAvailable?.() ? keychainStore(secrets) : fileStore(certificateDirectory()),
+      openUrl: (url) => window.open(url)
+    });
+    setChatGptAccount(this.chatgpt);
     this.references = new ReferenceLibrary(this.app);
     this.quoteChecker = new QuoteChecker(this.app);
     this.references.useReader = this.settings.pdfViewer !== "obsidian";

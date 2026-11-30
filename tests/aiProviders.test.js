@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatCliError, isTurnLimit, parseJsonOutput } from "../src/ai/cli.js";
-import { AI_PROVIDERS, aiProvider, providerConfig } from "../src/ai/providers.js";
+import { AI_PROVIDERS, aiProvider, migrateModelSettings, providerConfig } from "../src/ai/providers.js";
 
 const flag = (args, name) => args[args.indexOf(name) + 1];
 
@@ -9,12 +9,16 @@ test("the provider and its own path and model come from the settings, with defau
   assert.equal(aiProvider({}).id, "claude");
   assert.equal(aiProvider({ aiProvider: "grok" }).id, "claude", "Grok is no longer a provider");
   assert.equal(aiProvider({ aiProvider: "nope" }).id, "claude");
-  assert.deepEqual(providerConfig({ claudeCliPath: "/opt/homebrew/bin/claude", claudeModel: "opus" }), { command: "/opt/homebrew/bin/claude", model: "opus" });
-  assert.deepEqual(providerConfig({ claudeCliPath: "", claudeModel: "" }), { command: "claude", model: "sonnet" });
+  assert.deepEqual(providerConfig({ claudeCliPath: "/opt/homebrew/bin/claude", claudeModel: "opus", claudeEffort: "high" }), { command: "/opt/homebrew/bin/claude", model: "opus", effort: "high" });
+  assert.deepEqual(providerConfig({ claudeCliPath: "", claudeModel: "", claudeEffort: "" }), { command: "claude", model: "sonnet", effort: "medium" });
+  assert.equal(providerConfig({ claudeEffort: "bogus" }).effort, "medium", "an unknown effort falls back to the default");
 });
 
 test("Claude Code: prompt on stdin, no tools, no saved session", () => {
-  const { args } = AI_PROVIDERS.claude.command({ model: "sonnet", schema: { type: "object" }, maxTurns: 3, stream: false });
+  const { args } = AI_PROVIDERS.claude.command({ model: "sonnet", effort: "high", schema: { type: "object" }, maxTurns: 3, stream: false });
+  assert.equal(flag(args, "--model"), "sonnet");
+  assert.equal(flag(args, "--effort"), "high");
+  assert.ok(!AI_PROVIDERS.claude.command({ model: "sonnet", maxTurns: 1 }).args.includes("--effort"), "no effort: Claude Code's own default");
   assert.equal(flag(args, "--tools"), "");
   assert.equal(flag(args, "--output-format"), "json");
   assert.equal(flag(args, "--max-turns"), "3");
@@ -46,10 +50,27 @@ test("web mode opens only web search and web pages, with room for the extra turn
 
 });
 
-test("Agent mode takes the provider's Agent model when one is set, everything else the main model", async () => {
-  const { providerConfig, AI_PROVIDERS } = await import("../src/ai/providers.js");
-  const settings = { aiProvider: "claude", claudeModel: "haiku", claudeAgentModel: "sonnet" };
-  assert.equal(providerConfig(settings).model, "haiku");
-  assert.equal(providerConfig(settings, AI_PROVIDERS.claude, { role: "agent" }).model, "sonnet");
-  assert.equal(providerConfig({ ...settings, claudeAgentModel: " " }, AI_PROVIDERS.claude, { role: "agent" }).model, "haiku", "empty: the main model");
+test("two tiers: the main model and effort by default, the fast ones for role fast", () => {
+  const settings = { claudeModel: "sonnet", claudeEffort: "high", claudeFastModel: "haiku", claudeFastEffort: "low" };
+  assert.deepEqual(providerConfig(settings), { command: "claude", model: "sonnet", effort: "high" });
+  assert.deepEqual(providerConfig(settings, AI_PROVIDERS.claude, { role: "fast" }), { command: "claude", model: "haiku", effort: "low" });
+  assert.deepEqual(providerConfig({}, AI_PROVIDERS.claude, { role: "fast" }), { command: "claude", model: "haiku", effort: "medium" }, "empty: the defaults");
+});
+
+test("old model settings carry over to the two tiers", () => {
+  const run = (saved) => {
+    const settings = { claudeModel: "sonnet", claudeFastModel: "haiku", ...saved };
+    return { changed: migrateModelSettings(settings, saved), settings };
+  };
+  // The Agent model becomes the main one; the AI search profile model the fast one.
+  let { changed, settings } = run({ claudeModel: "haiku", claudeAgentModel: "sonnet", claudeProfileModel: "haiku" });
+  assert.ok(changed);
+  assert.equal(settings.claudeModel, "sonnet");
+  assert.equal(settings.claudeFastModel, "haiku");
+  assert.ok(!("claudeAgentModel" in settings) && !("claudeProfileModel" in settings));
+  // Empty meant "the main model".
+  ({ settings } = run({ claudeModel: "opus", claudeAgentModel: "", claudeProfileModel: "" }));
+  assert.equal(settings.claudeModel, "opus");
+  assert.equal(settings.claudeFastModel, "opus");
+  assert.equal(run({ claudeModel: "opus", claudeFastModel: "haiku" }).changed, false, "already migrated");
 });

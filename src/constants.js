@@ -7,11 +7,19 @@ export const DEFAULT_SETTINGS = {
   // The AI command-line tool for chat, paper Q&A and structured tasks (see src/ai/providers.js).
   aiProvider: "claude",
   claudeCliPath: "claude",
+  // Two tiers (providers.js providerConfig): the main model for what needs judgement, the fast one
+  // for extraction from one full text at a time. Empty: the provider's defaults.
   claudeModel: "sonnet",
-  // Agent mode's model (providers.js providerConfig); empty: the model above.
-  claudeAgentModel: "",
-  // AI search profiles' model; empty: the model above.
-  claudeProfileModel: "haiku",
+  claudeEffort: "medium",
+  claudeFastModel: "haiku",
+  claudeFastEffort: "medium",
+  // ChatGPT (chatgpt.js): its models, empty for the defaults. The sign-in itself is in the keychain.
+  chatgptModel: "",
+  chatgptEffort: "medium",
+  chatgptFastModel: "",
+  chatgptFastEffort: "medium",
+  // Whether the one-time "You're using your ChatGPT plan" notice was shown.
+  chatgptWelcomed: false,
   // Web-search switches of the three chats (the reference editor's AI looks things up by default).
   webSearchReference: true,
   webSearchKnowledge: false,

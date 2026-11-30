@@ -117,10 +117,9 @@ test("the profile goes into the note after the abstract, is replaced on regenera
   assert.equal(profileForAgent(note), "");
 });
 
-test("AI search profiles use their own model, the main one when it is empty", () => {
-  assert.equal(providerConfig({ claudeModel: "sonnet", claudeProfileModel: "haiku" }, undefined, { role: "profiles" }).model, "haiku");
-  assert.equal(providerConfig({ claudeModel: "sonnet", claudeProfileModel: "" }, undefined, { role: "profiles" }).model, "sonnet");
-  assert.equal(providerConfig({ claudeModel: "sonnet", claudeProfileModel: "haiku", claudeAgentModel: "opus" }, undefined, { role: "agent" }).model, "opus");
+test("AI search profiles use the fast model", () => {
+  assert.equal(providerConfig({ claudeModel: "sonnet", claudeFastModel: "haiku" }, undefined, { role: "fast" }).model, "haiku");
+  assert.equal(providerConfig({ claudeModel: "sonnet", claudeFastModel: "" }, undefined, { role: "fast" }).model, "haiku", "empty: the default fast model");
 });
 
 test("country names get one spelling each", () => {

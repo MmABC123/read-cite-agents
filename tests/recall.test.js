@@ -109,10 +109,10 @@ test("the reader gets the whole paper and the grading rules; the answer gets cor
   assert.match(buildAnswerPrompt({ question: "Q", read: [], abstracts: [], web: true }), /Web search is on/);
 });
 
-test("the Agent reads each paper with the AI search profile model", () => {
-  const settings = { claudeModel: "sonnet", claudeProfileModel: "haiku", claudeAgentModel: "opus" };
-  assert.equal(providerConfig(settings, undefined, { role: "reader" }).model, "haiku");
-  assert.equal(providerConfig(settings, undefined, { role: "agent" }).model, "opus");
+test("the Agent reads each paper with the fast model, and screens and answers with the main one", () => {
+  const settings = { claudeModel: "opus", claudeFastModel: "haiku" };
+  assert.equal(providerConfig(settings, undefined, { role: "fast" }).model, "haiku");
+  assert.equal(providerConfig(settings).model, "opus");
 });
 
 // A plugin over these references, for askLibrary.
@@ -151,7 +151,7 @@ test("askLibrary screens, adds what the full-text search finds, reads the candid
   const seen = [];
   const response = await askLibrary(plugin, "And are they accurate?", [{ role: "user", content: "Tell me about perceived values." }], { run, onStep: (steps) => seen.push(steps.at(-1).text) });
 
-  assert.deepEqual(calls.map((call) => call.role), ["agent", "agent", "reader", "reader", "reader", "agent"], "two screens, three reads, one answer");
+  assert.deepEqual(calls.map((call) => call.role), [undefined, undefined, "fast", "fast", "fast", undefined], "two screens, three reads, one answer");
   const answerPrompt = calls.at(-1).prompt;
   assert.ok(answerPrompt.indexOf("### core2020") < answerPrompt.indexOf("## Related papers") && answerPrompt.indexOf("## Related papers") < answerPrompt.indexOf("### net2019"));
   assert.ok(!answerPrompt.includes("none2018"), "a paper with no checked passage is left out");

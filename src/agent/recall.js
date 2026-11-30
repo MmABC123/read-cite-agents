@@ -12,18 +12,18 @@ import { searchDocuments } from "./textSearch.js";
 // The Agent: a research question answered from the whole library by a fixed pipeline built to miss
 // as little as it can, since a paper never found is never read, whatever words it uses.
 //
-//   1. screen   the Agent model reads every reference (title, abstract, collections, and the
+//   1. screen   the main model reads every reference (title, abstract, collections, and the
 //               AI search profile's questions it answers and what it mentions in passing) and picks
 //               every paper that could bear on the question, by meaning; SCREEN_RUNS times at once,
 //               taking all the papers any run picked. It also names the question's concepts, each
 //               with the terms papers would use.
 //   2. net      those terms are searched in every full text; papers with many hits that screening
 //               left out are added (NET_LIMIT at most).
-//   3. read     the reader model (the AI search profile model) reads each candidate's full text whole
+//   3. read     the fast model reads each candidate's full text whole
 //               for the question, READ_CONCURRENCY at a time: how relevant it is (core, related or
 //               none) and the passages that bear on it, each with its page and a quote. Quotes not
 //               in the paper are dropped.
-//   4. answer   the Agent model answers from those passages (core papers first) and the abstracts
+//   4. answer   the main model answers from those passages (core papers first) and the abstracts
 //               of candidates without a full text, citing [citekey, p. N, "quote"].
 //
 // In a prototype on two questions (2026-11-24) this found all the core papers and about half the
@@ -279,7 +279,7 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   step(`Screening ${documents.length} references`);
   const screenPrompt = buildScreenPrompt({ documents, question, history });
   const screens = await Promise.all(Array.from({ length: SCREEN_RUNS }, async () => {
-    const response = await run(screenPrompt, settings, SCREEN_SCHEMA, cwd, { signal, usage, role: "agent", maxTurns: 3 });
+    const response = await run(screenPrompt, settings, SCREEN_SCHEMA, cwd, { signal, usage, maxTurns: 3 });
     return structured(response);
   }));
   const screen = mergeScreens(screens, documents.map((document) => document.id));
@@ -306,7 +306,7 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
       throwIfAborted(signal);
       let result = { relevance: "none", passages: [] };
       try {
-        const response = await run(buildReadPrompt({ document, question: standalone }), settings, READ_SCHEMA, cwd, { signal, usage, role: "reader", maxTurns: 3 });
+        const response = await run(buildReadPrompt({ document, question: standalone }), settings, READ_SCHEMA, cwd, { signal, usage, role: "fast", maxTurns: 3 });
         result = structured(response) || result;
       } catch (error) {
         if (error?.name === "AbortError") throw error;
@@ -332,7 +332,7 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   step("Writing the answer", `${relevant.filter((paper) => paper.relevance === "core").length} core, ${relevant.filter((paper) => paper.relevance === "related").length} related${abstracts.length ? `, ${abstracts.length} abstracts` : ""}`);
   const order = (paper) => (paper.relevance === "core" ? 0 : 1);
   const answerPrompt = buildAnswerPrompt({ question, history, read: [...relevant].sort((a, b) => order(a) - order(b)), abstracts, web, left: withText.length - toRead.length });
-  const response = await run(answerPrompt, settings, null, cwd, { signal, usage, role: "agent", web });
+  const response = await run(answerPrompt, settings, null, cwd, { signal, usage, web });
   const answer = String(response.result || "").trim() || "The AI stopped without an answer.";
   stage(3, "done");
   onUsage?.(usage.total());

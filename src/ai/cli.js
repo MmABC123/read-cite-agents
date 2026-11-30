@@ -1,6 +1,7 @@
 import * as childProcess from "child_process";
 import * as os from "os";
 import * as path from "path";
+import { chatGptAccount, chatGptRespond } from "./chatgpt.js";
 import { aiProvider, extraPathDirs, providerConfig } from "./providers.js";
 import { callUsage } from "./usage.js";
 
@@ -14,22 +15,22 @@ export const KNOWLEDGE_WEB_RULE = "Web search is on: you may search the web and 
 // as it arrives, and the promise still resolves with the same final payload. `web` lets the model
 // search the web and read pages (nothing else); `onTool(name)` reports each tool it starts, e.g. a
 // web search, while streaming. `usage` (a usage.js meter) is given the call's token counts.
-// `role: "agent"` uses the Agent model, `role: "profiles"` the AI search profile model (providers.js providerConfig).
+// `role: "fast"` uses the fast model and its effort, otherwise the main ones (providers.js providerConfig).
 export async function runAiCli(prompt, settings, schema, cwd, { signal, maxTurns = 1, onText = null, onTool = null, web = false, usage = null, role = null } = {}) {
   if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
   const provider = aiProvider(settings);
-  const { command, model } = providerConfig(settings, provider, { role });
-  const { args, env = {} } = provider.command({ model, schema, maxTurns, stream: Boolean(onText), web });
-  const payload = provider.normalize(await spawnCli(command, args, {
-    cwd,
-    env,
-    stdin: prompt,
-    signal,
-    onText,
-    onTool,
-    label: provider.label,
-    loginHelp: provider.loginHelp
-  }));
+  const { command, model, effort } = providerConfig(settings, provider, { role });
+  const payload = provider.account
+    ? await chatGptRespond(chatGptAccount(), { prompt, model, effort, schema, web, onText, onTool, signal })
+    : provider.normalize(await spawnCli(command, provider.command({ model, effort, schema, maxTurns, stream: Boolean(onText), web }).args, {
+      cwd,
+      stdin: prompt,
+      signal,
+      onText,
+      onTool,
+      label: provider.label,
+      loginHelp: provider.loginHelp
+    }));
   if (!payload) throw new Error(`${provider.label} did not return a valid answer.`);
   if (payload.is_error) throw new Error(payload.result || `${provider.label} failed.`);
   usage?.add(callUsage(payload, prompt));
@@ -42,7 +43,7 @@ function cliEnv(extra = {}) {
 
 // Spawns the CLI and resolves with its parsed JSON output (the final "result" event when streaming),
 // or null when there was none. Rejects when it can't start, exits with an error, or is aborted.
-function spawnCli(command, args, { cwd, env, stdin, signal, onText, onTool, label, loginHelp }) {
+function spawnCli(command, args, { cwd, env = {}, stdin, signal, onText, onTool, label, loginHelp }) {
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(command, args, { cwd, env: cliEnv(env), stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
@@ -127,9 +128,16 @@ function cliVersion(command) {
 // A one-line round trip for the settings' Test button. → { version, seconds, reply }.
 export async function testAiCli(settings) {
   const provider = aiProvider(settings);
-  const { command } = providerConfig(settings, provider);
-  const version = await cliVersion(command);
-  if (!version) throw new Error(`Could not run ${provider.label} at "${command}". Use Detect, or set the full path.`);
+  let version;
+  if (provider.account) {
+    const status = await chatGptAccount().status();
+    if (!status) throw new Error("Not signed in. Use Continue with ChatGPT above.");
+    version = `ChatGPT${status.email ? ` (${status.email})` : ""}`;
+  } else {
+    const { command } = providerConfig(settings, provider);
+    version = await cliVersion(command);
+    if (!version) throw new Error(`Could not run ${provider.label} at "${command}". Use Detect, or set the full path.`);
+  }
   const started = Date.now();
   const result = await runAiCli("Reply with the single word: OK", settings, null, os.tmpdir());
   return { version, seconds: (Date.now() - started) / 1000, reply: String(result.result || "").trim() };

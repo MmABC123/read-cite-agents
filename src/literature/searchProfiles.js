@@ -8,7 +8,7 @@ import { PROFILE_PREFIX, PROFILE_SCHEMA, buildProfilePrompt, profileProperties, 
 // at a time cut a library's wait several times over without running into rate limits.
 export const PROFILE_CONCURRENCY = 3;
 
-// Makes AI search profiles (searchProfile.js), PROFILE_CONCURRENCY at a time, with the AI search profile model, and writes
+// Makes AI search profiles (searchProfile.js), PROFILE_CONCURRENCY at a time, with the fast model, and writes
 // them into the reference notes: profile-* properties and the "## AI search profile" section. A notice shows the
 // progress with a Stop button. The same answer tidies the full text (tidyFulltext.js): the rules
 // put back lost hyphens and take out page numbers, and the AI gives the headings their levels. (Citation links between references come with the full text: citationLinks.js.)
@@ -127,11 +127,11 @@ export class SearchProfiles {
     const { head, body } = splitNote(fulltext);
     const tidy = tidyByRules(body);
     const prompt = buildProfilePrompt({ entry, fulltext: `${head}${tidy.body}`, headings: headingList(tidy.body) });
-    const response = await runAiCli(prompt, settings, PROFILE_SCHEMA, app.vault.adapter.basePath, { signal, role: "profiles", maxTurns: 3 });
+    const response = await runAiCli(prompt, settings, PROFILE_SCHEMA, app.vault.adapter.basePath, { signal, role: "fast", maxTurns: 3 });
     const raw = response.structured_output || parseStructuredOutput(response.result);
     if (!raw || typeof raw !== "object") throw new Error("the AI returned no profile");
     const profile = normalizeProfile(raw);
-    const model = providerConfig(settings, undefined, { role: "profiles" }).model;
+    const model = providerConfig(settings, undefined, { role: "fast" }).model;
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const properties = profileProperties(profile, { model, date });
