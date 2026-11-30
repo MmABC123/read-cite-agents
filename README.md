@@ -13,7 +13,7 @@ Desktop only (macOS, Windows, Linux).
 - **PDF reader**: highlights, notes and pen annotations, kept with the reference.
 - **Full text and search** (optional): converts PDFs and Word files to Markdown with [Docling](https://github.com/docling-project/docling), so you and the AI can search and read them page by page.
 - **AI** (optional): an Agent for research questions over your whole library, "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`.
-- **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714), and read-only access to the library from Claude Desktop and Codex over MCP.
+- **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714), and read-only access to the library over MCP from Claude, Codex, Gemini and other apps that run local MCP servers.
 
 Every optional module can be switched off in Settings → Read Cite + Agents.
 
@@ -53,9 +53,27 @@ Turn on Word citations, trust the certificate in the settings, then sideload the
 
 The add-in appears under Home → Add-ins. Obsidian must be running while you cite.
 
-**Claude Desktop.** Download `rca.mcpb` from the [latest release](../../releases/latest), open it, and choose your vault folder when Claude Desktop asks.
+### Reading the library from AI apps (MCP)
 
-**Codex.** Turn on the Codex option and click Connect in the settings.
+The library is available to AI apps on your computer through a read-only MCP server with five tools: `find_references`, `get_reference`, `search_fulltext`, `read_fulltext` and `check_citations`. It never changes your vault, calls no AI of its own (each app answers with its own model), and reads the vault's files directly, so Obsidian doesn't need to be open. Only apps that run local MCP servers can use it; web versions (claude.ai, chatgpt.com, the Gemini website) can't reach your computer.
+
+**Claude** (Claude Desktop, including its Cowork and Code tabs). Download `rca.mcpb` from the [latest release](../../releases/latest), open it, and choose your vault folder when Claude Desktop asks. Claude then uses the library when you mention it ("my references", "RCA"). Claude Code in a terminal doesn't use Claude Desktop's extensions; add the server there as for other apps below.
+
+**Codex** (the app, the command line and the IDE extension). Turn on the Codex option in the settings and click Connect, then restart Codex. Connect adds an `rca` server to `~/.codex/config.toml`, which all three share, and writes the server file, `mcp-server.cjs`, to the plugin's folder. In Codex, type `/mcp` to check that `rca` is listed.
+
+**Gemini** (the Gemini desktop app) **and other apps.** These run the same `mcp-server.cjs`, so first turn on the Codex option and click Connect once, even if you don't use Codex: that writes the file, and while the option is on the plugin keeps it current after each update. Then add a local MCP server in the app. In Gemini, add a custom connected app:
+
+- Name: `RCA`
+- Description: what it is and when to use it, since the app decides from this when to call it, for example: *Read-only access to my reference library in Read Cite + Agents (Obsidian): papers, abstracts, full texts and my notes. Use it when I mention RCA, my references or my papers.*
+- Command, with your own paths (`which node` in Terminal gives Node's):
+
+  ```
+  /opt/homebrew/bin/node /path/to/vault/.obsidian/plugins/rca/mcp-server.cjs --vault /path/to/vault
+  ```
+
+- File access: the server only reads the vault, so full file access isn't needed; allow the vault folder if asked.
+
+Apps that ask for the command and its arguments separately take `node` (its full path) as the command, and `/path/to/vault/.obsidian/plugins/rca/mcp-server.cjs --vault /path/to/vault` as the arguments. After an update that changes the tools, remove the server from the app and add it again if the app keeps an old list of tools.
 
 ## Customizing and updates
 
