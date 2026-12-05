@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a commit that carries personal data (scripts/privacy-check.mjs).
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+exec node scripts/privacy-check.mjs --staged

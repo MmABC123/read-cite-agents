@@ -1,5 +1,5 @@
 // npm run release -- 2.0.1
-// Sets the version in manifest.json and versions.json, runs the tests and the build, commits,
+// Checks every commit for personal data, sets the version in manifest.json and versions.json, runs the tests and the build, commits,
 // makes the tag, and only after you confirm pushes main and the tag to GitHub. The tag starts the
 // release workflow (.github/workflows/release.yml), which makes a draft release to publish by hand.
 // Giving the current version (the first release) tags it without a version commit.
@@ -32,6 +32,8 @@ const manifest = readJson("manifest.json");
 const current = manifest.version;
 if (version !== current && !newer(version, current)) fail(`${version} is not newer than ${current}`);
 
+// Nothing personal in any commit that would go public (scripts/privacy-check.mjs).
+run("node", ["scripts/privacy-check.mjs", "--all"]);
 run("npm", ["test"]);
 run("npm", ["run", "build"]);
 
