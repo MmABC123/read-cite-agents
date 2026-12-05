@@ -5,6 +5,7 @@ import { IMPORT_FORMATS, detectFormat, findDuplicates, parseReferenceFile, recor
 import { itemTypeById } from "./itemTypes.js";
 import { keepSet, toSentenceCase } from "./titleCase.js";
 import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
+import { busyButton, showBusy } from "../ui/busy.js";
 
 // Import references from a file another reference manager exported (see importFormats.js):
 // choose or drop the file → review the list (like Add by DOI: duplicates are shown but not
@@ -63,7 +64,7 @@ export class ImportReferencesModal extends Modal {
   }
 
   async load(file) {
-    this.summaryEl.setText(`Reading ${file.name}…`);
+    showBusy(this.summaryEl, `Reading ${file.name}…`);
     this.resultsEl.empty();
     this.optionsEl.empty();
     this.rows = [];
@@ -160,7 +161,7 @@ export class ImportReferencesModal extends Modal {
 
   async import() {
     const chosen = this.rows.filter((row) => row.selected);
-    this.importButton.disabled = true;
+    busyButton(this.importButton, chosen.length > 1 ? `Importing ${chosen.length} references…` : "Importing…");
     const learned = this.learnedWords();
     const created = [];
     const failed = [];

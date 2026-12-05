@@ -48,14 +48,15 @@ function short(tokens) {
 }
 
 // → { share (0–1 of the context the largest prompt took), text, title } for the line under an answer.
-// `contextWindow` (the setting) is used when the CLI didn't report one.
-export function describeUsage(total, contextWindow) {
+// `contextWindow` is assumed when the AI didn't report one.
+export const AI_CONTEXT_WINDOW = 200000;
+export function describeUsage(total, contextWindow = AI_CONTEXT_WINDOW) {
   const window = total.contextWindow || contextWindow;
   const approx = total.exact ? "" : "≈";
   const share = window ? Math.min(1, total.peak / window) : 0;
   const text = `${approx}${short(total.peak)} / ${short(window)} context (${Math.round(share * 100)}%) · ${total.calls} AI ${total.calls === 1 ? "call" : "calls"} · ${approx}${short(total.input)} in, ${short(total.output)} out`;
   const title = [
-    `The largest prompt sent for this answer was ${approx}${total.peak} tokens, of a ${window}-token context${total.contextWindow ? " (reported by the AI)" : " (set in the settings)"}.`,
+    `The largest prompt sent for this answer was ${approx}${total.peak} tokens, of a ${window}-token context${total.contextWindow ? " (reported by the AI)" : " (assumed: the AI did not report it)"}.`,
     `${total.calls} AI ${total.calls === 1 ? "call" : "calls"}: ${approx}${total.input} tokens in and ${approx}${total.output} out in all.`,
     total.exact ? "Counts reported by the AI." : "Estimated from the text (the AI did not report its counts)."
   ].join("\n");

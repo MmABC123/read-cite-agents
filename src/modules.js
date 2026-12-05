@@ -1,10 +1,11 @@
 // The plugin's modules. The reference library (with the PDF reader) is the core and always on; the
 // three modules here can be switched off in the settings, which hides their commands, buttons,
-// menus and settings. Each module has a base feature or none, and options: features of their own
-// that can be switched off inside it.
+// menus and settings. Each module has a base feature or none, `parts`: features that are on exactly
+// when the module is (AI is one switch for all its features), and `options`: features with a switch
+// of their own (the integrations).
 //
 // The rest of the plugin asks about features (plugin.isEnabled("agent")), not modules. A feature is
-// on when its module is on and its own switch isn't off. Switches live in settings.modules
+// on when its module is on and, for an option, its own switch isn't off. Switches live in settings.modules
 // (id → false); module and feature ids share it, and they are the ids of the earlier, separate
 // modules, so older settings keep their meaning. Switching takes effect when the plugin reloads: the
 // plugin reads the features once at load (activeFeatures), so what it shows stays consistent.
@@ -12,22 +13,20 @@
 export const MODULES = [
   {
     id: "fulltext",
-    name: "Full text and search",
-    description: "Converts PDFs and Word files to Markdown with Docling, for the AI to read and for search.",
+    name: "Full text",
+    description: "Converts PDFs and Word files to Markdown with Docling, for search and for the AI to read.",
     base: "fulltext",
     options: []
   },
   {
     id: "ai",
     name: "AI",
-    description: "AI features that run on your ChatGPT plan or on Claude Code (a command-line tool you install).",
+    description: "The Agent, Ask this paper, Reference AI help and AI search profiles, on your ChatGPT plan or Claude Code.",
     base: "ai",
-    options: [
-      { id: "paperChat", name: "Ask this paper", description: "The reference panel's Ask tab: questions about one paper, answered from its full text with page citations." },
-      { id: "referenceAi", name: "Reference AI help", description: "The AI chat beside the reference editor: fills in a reference from what you tell it, looking things up on the web." },
-      { id: "agent", name: "Agent", description: "The Read Cite + Agents sidebar: research questions over all your references." },
-      { id: "searchProfiles", name: "AI search profiles", description: "Helps the Agent and AI chats find the right papers: for each paper, what it studies and how (design, samples, countries, measures, concepts), the questions it gives evidence on, the relations it tests, its main findings, a map of its sections, what it mentions in passing, the method issues it handles, and other and broader names for its concepts, kept in its reference note. Its findings are pointers for choosing what to read: the Agent answers from the papers themselves. You make one by hand from the reference panel's Files or the reference menu; it is made from the full text with the fast model (Settings → AI). Making one also tidies that full text without changing its words: headings get their levels (so a study's Method can be read on its own), and lost hyphens and page numbers are fixed." }
-    ]
+    // Reads the full texts: with Full text off, only those already converted.
+    usesFulltext: true,
+    parts: ["paperChat", "referenceAi", "agent", "searchProfiles"],
+    options: []
   },
   {
     id: "integrations",
@@ -35,9 +34,9 @@ export const MODULES = [
     description: "Use the library from other apps.",
     base: null,
     options: [
-      { id: "word", name: "Word citations", description: "The add-in for Word: insert citations and a bibliography from the library." },
-      { id: "mcp", name: "Claude Desktop (MCP)", description: "Lets Claude Desktop read the library." },
-      { id: "codex", name: "Codex (MCP)", description: "Lets Codex (the app, the command line and the IDE extension) read the library." }
+      { id: "word", name: "Word citations", description: "Insert citations and a bibliography in Word." },
+      { id: "browser", name: "Browser extension", description: "Save the paper you're reading in Chrome or Edge, with its PDF." },
+      { id: "codex", name: "AI apps (MCP)", description: "Lets Claude Desktop, Codex, Gemini and other apps on this computer read your library." }
     ]
   }
 ];
@@ -49,6 +48,7 @@ const CORE_FEATURES = ["reader"];
 const MODULE_OF = new Map();
 for (const module of MODULES) {
   if (module.base) MODULE_OF.set(module.base, module);
+  for (const part of module.parts || []) MODULE_OF.set(part, module);
   for (const option of module.options) MODULE_OF.set(option.id, module);
 }
 export const FEATURES = [...CORE_FEATURES, ...MODULE_OF.keys()];
@@ -67,7 +67,7 @@ export function isFeatureOn(switches, id) {
   if (CORE_FEATURES.includes(id)) return true;
   const module = MODULE_OF.get(id);
   if (!module || !isModuleOn(switches, module.id)) return false;
-  return module.base === id || (switches || {})[id] !== false;
+  return module.base === id || (module.parts || []).includes(id) || (switches || {})[id] !== false;
 }
 
 // The ids of the features that are on.
@@ -81,4 +81,23 @@ export function switchModule(switches, id, on) {
   if (on) delete next[id];
   else next[id] = false;
   return next;
+}
+
+// The switches after switching one feature on or off, as the settings list them: a module with a
+// base feature is that feature's switch (and its parts'); the options of a module without one (Integrations) are
+// switched on their own, so switching one on in a switched-off module switches the module on and
+// keeps its other options off.
+export function switchFeature(switches, id, on) {
+  const module = MODULE_OF.get(id);
+  if (!on || !module || module.base || isModuleOn(switches, module.id)) return switchModule(switches, id, on);
+  let next = switchModule(switches, module.id, true);
+  for (const option of module.options) next = switchModule(next, option.id, option.id === id);
+  return next;
+}
+
+// Saved switches that no longer mean anything: those of features that are now parts of a module
+// (the AI features had switches of their own) and of removed features. → the switches without them.
+export function cleanSwitches(switches) {
+  const known = new Set([...MODULES.map((module) => module.id), ...MODULES.flatMap((module) => module.options.map((option) => option.id))]);
+  return Object.fromEntries(Object.entries(switches || {}).filter(([id]) => known.has(id)));
 }

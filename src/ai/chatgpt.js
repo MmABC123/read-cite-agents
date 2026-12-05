@@ -133,6 +133,17 @@ function sessionFrom(token, previous = null) {
 // Refresh errors that mean the sign-in is over and the user has to sign in again.
 const ENDED = new Set(["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]);
 
+// A fetch for the account's own requests (token, revoke, signing keys, models) through Obsidian's
+// requestUrl, which CORS doesn't bind: OpenAI's signing keys (CHATGPT_JWKS) come without a CORS
+// header, so a browser fetch from Obsidian fails there with "Failed to fetch". Streamed answers keep
+// the browser's fetch, which api.openai.com allows.
+export function fetchVia(requestUrl) {
+  return async (url, { method = "GET", headers = {}, body } = {}) => {
+    const response = await requestUrl({ url, method, headers, body: body === undefined ? undefined : String(body), throw: false });
+    return { ok: response.status >= 200 && response.status < 300, status: response.status, json: async () => JSON.parse(response.text), text: async () => response.text };
+  };
+}
+
 // --- the account ---------------------------------------------------------------------------------
 
 export class ChatGptAccount {
@@ -196,6 +207,9 @@ export class ChatGptAccount {
       this.openUrl(`${CHATGPT_AUTH}?${query}`);
       const params = await callback;
       if (params.state !== state) throw new Error("The sign-in didn't match this attempt. Try again.");
+      // The registration's client id, kept as soon as it comes back: if the rest of this sign-in
+      // fails, the next one reuses it instead of registering Read Cite + Agents a second time.
+      if (!returning && params.client_id) await this.save({ ...record, hostId, clientId: params.client_id });
       if (params.error) throw new Error(params.error === "access_denied" ? "Sign-in was cancelled." : `Sign-in failed: ${params.error_description || params.error}.`);
       if (returning && params.client_id && params.client_id !== record.clientId) throw new Error("The sign-in came back for a different app registration. Try again.");
       const clientId = returning ? record.clientId : params.client_id;
@@ -347,12 +361,18 @@ export function describeChatGptError(code, detail = "") {
   }
 }
 
+// An error's words, with the part of the request it is about.
+function errorDetail(error, fallback = "") {
+  const message = error?.message || fallback;
+  return error?.param && !String(message).includes(error.param) ? `${message} (${error.param})` : message;
+}
+
 async function responseError(response, data = null) {
   const body = data || (await response.json().catch(() => ({})));
   const error = body.error || {};
   const detail = error.message || body.detail || `HTTP ${response.status}`;
   if (response.status === 401 && !error.code) return chatGptError("ChatGPT didn't accept the sign-in. Sign out and continue with ChatGPT again in the settings.", "unauthorized");
-  return chatGptError(describeChatGptError(error.code, error.param || detail), error.code || `http_${response.status}`);
+  return chatGptError(describeChatGptError(error.code, errorDetail(error, detail)), error.code || `http_${response.status}`);
 }
 
 // Server-sent events → { result, usage, error }, calling onText with the text so far and onTool when
@@ -375,7 +395,7 @@ export function createEventReader({ onText = null, onTool = null } = {}) {
       usage = event.response?.usage || null;
     } else if (event.type === "response.failed" || event.type === "error") {
       const failure = event.response?.error || event.error || event;
-      error = chatGptError(describeChatGptError(failure.code, failure.param || failure.message), failure.code || "failed");
+      error = chatGptError(describeChatGptError(failure.code, errorDetail(failure)), failure.code || "failed");
     } else if (event.type === "response.incomplete") {
       error = chatGptError(`ChatGPT stopped before it finished its answer (${event.response?.incomplete_details?.reason || "incomplete"}). Try again.`, "incomplete");
     }
@@ -404,6 +424,22 @@ export function createEventReader({ onText = null, onTool = null } = {}) {
   };
 }
 
+// Whether OpenAI's strict structured output takes a schema: every object lists all its properties
+// as required and allows no others. The Agent's and the profiles' schemas are written that way; the
+// reference AI's isn't (its form fields are optional), so it goes as a guide (strict: false) and its
+// answer is read leniently, as Claude Code's are.
+export function isStrictSchema(schema) {
+  if (!schema || typeof schema !== "object") return true;
+  if (Array.isArray(schema)) return schema.every(isStrictSchema);
+  const types = [].concat(schema.type || []);
+  if (types.includes("object") || schema.properties) {
+    const keys = Object.keys(schema.properties || {});
+    const required = new Set(schema.required || []);
+    if (schema.additionalProperties !== false || keys.some((key) => !required.has(key))) return false;
+  }
+  return Object.entries(schema).every(([key, value]) => key === "enum" || key === "required" || isStrictSchema(value));
+}
+
 // One request on the user's ChatGPT plan → { result, structured_output, usage } like the CLIs give.
 export async function chatGptRespond(account, { prompt, model, effort = "", schema = null, web = false, onText = null, onTool = null, signal = null, fetchImpl = fetch }) {
   const body = {
@@ -412,19 +448,36 @@ export async function chatGptRespond(account, { prompt, model, effort = "", sche
     stream: true,
     input: [{ role: "user", content: prompt }],
     ...(effort ? { reasoning: { effort } } : {}),
-    ...(schema ? { text: { format: { type: "json_schema", name: "answer", strict: true, schema } } } : {}),
+    ...(schema ? { text: { format: { type: "json_schema", name: "answer", strict: isStrictSchema(schema), schema } } } : {}),
     ...(web ? { tools: [{ type: "web_search" }] } : {})
   };
-  const response = await fetchImpl(`${OPENAI_API}/responses`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await account.accessToken()}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal
-  });
-  if (!response.ok) throw await responseError(response);
+  const url = `${OPENAI_API}/responses`;
+  const request = { method: "POST", headers: { Authorization: `Bearer ${await account.accessToken()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const reader = createEventReader({ onText, onTool });
-  const decoder = new TextDecoder();
-  for await (const chunk of response.body) reader.push(decoder.decode(chunk, { stream: true }));
+  let response;
+  try {
+    response = await fetchImpl(url, { ...request, signal });
+  } catch (error) {
+    if (error?.name === "AbortError" || !account.fetch || account.fetch === fetchImpl) throw error;
+    // Obsidian's browser fetch can fail ("Failed to fetch") where the account's own fetch
+    // (requestUrl, main.js) gets through. Ask again that way: the answer then comes whole at the
+    // end instead of as it is written.
+    console.warn("Read Cite + Agents: the streamed ChatGPT request failed; asking again without streaming.", error);
+    let whole;
+    try {
+      whole = await account.fetch(url, request);
+    } catch (again) {
+      throw chatGptError(`Could not reach ChatGPT (${again?.message || again}; streamed: ${error?.message || error}). Check your internet connection or proxy.`, "network");
+    }
+    if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
+    if (!whole.ok) throw await responseError(whole);
+    reader.push(`${await whole.text()}\n\n`);
+  }
+  if (response) {
+    if (!response.ok) throw await responseError(response);
+    const decoder = new TextDecoder();
+    for await (const chunk of response.body) reader.push(decoder.decode(chunk, { stream: true }));
+  }
   const { result, usage } = reader.finish();
   const payload = { result, usage: usage ? { input_tokens: Number(usage.input_tokens || 0), output_tokens: Number(usage.output_tokens || 0) } : undefined };
   if (schema) {

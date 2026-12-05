@@ -5,6 +5,7 @@ import { REVEAL_LABEL, revealInSystem } from "../util.js";
 import { AnnotationCommentModal } from "./annotationModal.js";
 import { ANNOTATION_COLORS, annotationColor, mergeRects, normalizeQuote, snapToWord } from "./annotations.js";
 import { buildPageIndex, findInPage, findQuote, normalizeQuery } from "./pdfSearch.js";
+import { showBusy, showDone } from "../ui/busy.js";
 
 // The Read Cite + Agents PDF reader: pages rendered with Obsidian's bundled pdf.js, a text layer for
 // selecting, and the reference's highlights drawn on top.
@@ -232,7 +233,7 @@ export class PdfReaderView extends ItemView {
     this.textIndexes = new Map();
     this.search = { ...this.search, matches: [], current: -1, token: this.search.token + 1, done: true };
     this.scroller.empty();
-    this.scroller.createDiv({ cls: "rca-pdf-message", text: "Loading…" });
+    showBusy(this.scroller.createDiv({ cls: "rca-pdf-message" }), "Loading…");
     try {
       this.pdfjs ??= await loadPdfJs();
       const data = new Uint8Array(await this.app.vault.readBinary(file));
@@ -807,9 +808,10 @@ export class PdfReaderView extends ItemView {
 
   updateSearchCount() {
     const { query, matches, current, done } = this.search;
-    if (!query) this.searchCount.setText("");
-    else if (matches.length === 0) this.searchCount.setText(done ? "No matches" : "Searching…");
-    else this.searchCount.setText(`${current + 1 || "–"} / ${matches.length}${done ? "" : "…"}`);
+    // The ring turns while the pages are still being searched.
+    const text = !query ? "" : matches.length === 0 ? (done ? "No matches" : "Searching…") : `${current + 1 || "–"} / ${matches.length}`;
+    if (query && !done) showBusy(this.searchCount, text);
+    else showDone(this.searchCount, text);
     this.searchBar.toggleClass("is-empty", Boolean(query) && done && matches.length === 0);
   }
 

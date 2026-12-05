@@ -33,8 +33,10 @@
   --text: #1f1f1e;
   --text-muted: #6b6b68;
   --border: #e3e2df;
-  --accent: #2f5fb3;
-  --accent-bg: #eaf0fa;
+  /* The brand blue, as in the logo (assets/logo-color.svg). */
+  --accent: #185fa5;
+  --accent-bg: #e6f1fb;
+  --accent-text: #ffffff;
   --error: #b3261e;
   --warning: #8a5a00;
   --warning-bg: #fbf0d9;
@@ -51,8 +53,9 @@
     --text: #ececea;
     --text-muted: #a3a3a0;
     --border: #3a3a38;
-    --accent: #8fb0ea;
-    --accent-bg: #26334a;
+    --accent: #85b7eb;
+    --accent-bg: #16283b;
+    --accent-text: #0b1f33;
     --error: #f2968f;
     --warning: #f0c36a;
     --warning-bg: #3d3018;
@@ -102,6 +105,17 @@ button:hover {
   background: var(--bg-muted);
 }
 
+/* While an action runs the others wait (run in taskpane.js); the pressed one shows the ring. */
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+button.is-busy:disabled {
+  cursor: progress;
+  opacity: 1;
+}
+
 button,
 .more > summary {
   transition: border-color var(--duration) ease, background-color var(--duration) ease;
@@ -120,13 +134,13 @@ button,
 
 /* The main button is dark and neutral, as in the vault's dialogs. */
 button.primary {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 
 button.primary:hover {
-  background: var(--text);
+  background: var(--accent);
   opacity: 0.88;
 }
 
@@ -567,4 +581,39 @@ select:focus {
 
 .dialog-actions button {
   flex: 1 1 0;
+}
+
+/* Work in progress: a ring that turns, in the text's colour, before what is being done. It appears
+   after 0.3 s, so quick work doesn't flash it. The same ring in Obsidian (styles.css), the browser
+   extension (popup.css) and the Word add-in (taskpane.css). */
+.rca-spinner {
+  animation: rca-spin 0.8s linear infinite, rca-spinner-in 0.15s ease-out 0.3s forwards;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  border-right-color: transparent;
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  height: 0.9em;
+  margin-right: 0.45em;
+  opacity: 0;
+  vertical-align: -0.1em;
+  width: 0.9em;
+}
+button.is-busy {
+  cursor: progress;
+}
+@keyframes rca-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rca-spinner-in {
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rca-spinner {
+    animation: none;
+    border-right-color: currentColor;
+    border-style: dotted;
+    opacity: 1;
+  }
 }

@@ -9,13 +9,14 @@ Desktop only (macOS, Windows, Linux).
 ## Features
 
 - **Reference library**: references as notes in your vault (`ReadCiteAgents/References`), with collections, a library table, and import from DOI, ISBN, arXiv, BibTeX, RIS and other formats. Metadata is looked up online.
+- **Save from the browser**: a Chrome or Edge extension saves the paper you're reading, with its PDF when you have access, the way Add from PDF does: it counts as verified only when the registry record agrees with the page.
 - **Add from PDF**: drop PDFs on the library and each is identified by its DOI or title. A reference counts as verified only when the PDF's own text agrees with the registry record. The PDF is copied into the library and linked.
 - **PDF reader**: highlights, notes and pen annotations, kept with the reference.
 - **Full text and search** (optional): converts PDFs and Word files to Markdown with [Docling](https://github.com/docling-project/docling), so you and the AI can search and read them page by page.
-- **AI** (optional): an Agent for research questions over your whole library, "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`.
+- **AI** (optional): an Agent for research questions over your whole library (and questions about the library itself, such as what a collection holds), "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`.
 - **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714), and read-only access to the library over MCP from Claude, Codex, Gemini and other apps that run local MCP servers.
 
-Every optional module can be switched off in Settings → Read Cite + Agents.
+Every optional feature can be switched off under Features in Settings → Read Cite + Agents. The top of the settings shows what each feature that is on still needs.
 
 ## Requirements
 
@@ -27,8 +28,9 @@ The core library and reader need nothing else. The optional modules need softwar
 | AI | A ChatGPT plan that other apps may use (Plus or Pro), through Continue with ChatGPT in the settings (the default), or the [Claude Code](https://docs.anthropic.com/en/docs/claude-code) command-line tool, signed in with your own Anthropic account or subscription |
 | Claude Desktop (MCP) | Claude Desktop, and Node.js 18 or later |
 | Codex (MCP) | Codex, and Node.js 18 or later |
-| Gemini or another app (MCP) | An app that runs local MCP servers, Node.js 18 or later, and the Codex option turned on (see below) |
+| Gemini or another app (MCP) | An app that runs local MCP servers, Node.js 18 or later, and the AI apps (MCP) feature turned on (see below) |
 | Word citations | Microsoft Word (desktop) on macOS or Windows |
+| Browser extension | Google Chrome or Microsoft Edge on the same computer |
 
 ## Disclosures
 
@@ -37,7 +39,8 @@ Read Cite + Agents does more than a typical plugin, so here is everything it doe
 - **Network.** Looking up a reference's metadata contacts `api.crossref.org`, `api.openalex.org`, `doi.org`, `openlibrary.org`, `www.googleapis.com` (Google Books) and `arxiv.org`. Adding from a PDF sends the DOIs and the title read from its first pages to these services, not the PDF. If you enter a contact email in the settings, it is sent to Crossref and OpenAlex, as they ask. The reference AI help can open a web page you give it, and when you turn on web search in an AI chat, Claude Code may search the web and open pages for that answer. With ChatGPT as the AI, the plugin contacts `auth.openai.com` to sign in and `api.openai.com` for answers. Nothing is sent anywhere else, and there is no telemetry.
 - **AI and accounts.** The AI features use the AI you choose in the settings: your ChatGPT plan (the default) or Claude Code, a command-line tool on your computer. Your questions and the passages they need go to Anthropic (Claude Code) or to OpenAI's API at `api.openai.com` (ChatGPT), under your own account (when the AI fills in a reference for a PDF that couldn't be identified otherwise, that includes the text of the PDF's first two pages); the plugin has no account or payment of its own. With ChatGPT, you sign in at `auth.openai.com` in your browser; the sign-in is kept in Obsidian's keychain, encrypted by your system (or, in Obsidian versions without one, in a file only you can read in the folder named under Certificate), never in the vault or the plugin's settings. Sign out in the settings to revoke it; you can also disconnect the plugin in ChatGPT's settings, where you can limit its usage too.
 - **External programs.** The plugin runs programs you installed: `claude` (AI, when you choose Claude Code), your Python with Docling (conversion; the plugin writes its converter script, `converter.bundled.py`, to its own folder), and `node` (the Codex MCP server).
-- **Local server.** While the Word citations option is on, the plugin serves the Word add-in and a read-only API for your library on `https://localhost:23121`, reachable from this computer only.
+- **Local servers.** While the Word citations option is on, the plugin serves the Word add-in and a read-only API for your library on `https://localhost:23121`. While the Browser extension option is on and you have made a pairing code, it listens on `http://127.0.0.1:23122` for the extension, which must send that code; web pages are refused. Both are reachable from this computer only.
+- **Browser extension.** It reads a page only when you click its button: the page's address, title, metadata tags and the start of its text, sent only to the plugin on this computer. While its popup is open it looks for the paper's PDF: it downloads the page's PDF link in that tab, with your access to the site, and the plugin may try that link and an open-access copy OpenAlex lists; a PDF is offered only once its text shows it is the same paper. It has no other permissions and sends nothing elsewhere.
 - **Certificate.** Word loads add-ins only over HTTPS, so the plugin makes a certificate valid for `localhost` only, stored in `~/Library/Application Support/ReadCiteAgents` (macOS), `%APPDATA%\ReadCiteAgents` (Windows) or `~/.config/rca` (Linux). You can trust it from the settings; your system asks you to confirm, and you can remove the trust there again.
 - **Files outside the vault.** Only when you click Connect for Codex, the plugin adds an `rca` entry to `~/.codex/config.toml` (keeping a copy as `config.toml.rca-backup`) and writes `mcp-server.cjs` to its own folder.
 - **Your data.** References, PDFs, full texts and notes stay in your vault. AI conversations are kept in the plugin's folder (`history/`).
@@ -53,15 +56,24 @@ Turn on Word citations, trust the certificate in the settings, then sideload the
 
 The add-in appears under Home → Add-ins. Obsidian must be running while you cite.
 
+### Browser extension (Chrome, Edge)
+
+1. In the settings, turn on Browser extension under Features, reload the plugin, and click Make a pairing code.
+2. Download `rca-browser.zip` from the [latest release](../../releases/latest) and unzip it to a folder you'll keep (the extension runs from it).
+3. Open `chrome://extensions` (Edge: `edge://extensions`), turn on Developer mode, click Load unpacked and choose the `rca-browser` folder.
+4. Open the extension's options (its menu, or Options in its popup), paste the pairing code and click Save and test.
+
+On a paper's page, click the extension's button: it shows the reference (type, authors, year, where it was published, DOI, abstract), whether the registry record confirms it, and any fields the record lacked that came from the page or OpenAlex. It also looks for the PDF (the page's link, or an open-access copy) and checks it is this paper; you can save it with the reference or leave it out. Without a PDF, save now and add it later: open the publisher's page and click again, or drag the PDF onto the reference. A reference the registries don't confirm opens in Obsidian's reference editor for you to check. On a PDF open in the browser, it opens Add from PDF in Obsidian. Obsidian must be running. To update, download the new zip, replace the folder's contents and click the reload arrow on `chrome://extensions`.
+
 ### Reading the library from AI apps (MCP)
 
 The library is available to AI apps on your computer through a read-only MCP server with five tools: `find_references`, `get_reference`, `search_fulltext`, `read_fulltext` and `check_citations`. It never changes your vault, calls no AI of its own (each app answers with its own model), and reads the vault's files directly, so Obsidian doesn't need to be open. Only apps that run local MCP servers can use it; web versions (claude.ai, chatgpt.com, the Gemini website) can't reach your computer.
 
 **Claude** (Claude Desktop, including its Cowork and Code tabs). Download `rca.mcpb` from the [latest release](../../releases/latest), open it, and choose your vault folder when Claude Desktop asks. Claude then uses the library when you mention it ("my references", "RCA"). Claude Code in a terminal doesn't use Claude Desktop's extensions; add the server there as for other apps below.
 
-**Codex** (the app, the command line and the IDE extension). Turn on the Codex option in the settings and click Connect, then restart Codex. Connect adds an `rca` server to `~/.codex/config.toml`, which all three share, and writes the server file, `mcp-server.cjs`, to the plugin's folder. In Codex, type `/mcp` to check that `rca` is listed.
+**Codex** (the app, the command line and the IDE extension). Turn on AI apps (MCP) under Features in the settings, and click Connect next to Codex, then restart Codex. Connect adds an `rca` server to `~/.codex/config.toml`, which all three share, and writes the server file, `mcp-server.cjs`, to the plugin's folder. In Codex, type `/mcp` to check that `rca` is listed.
 
-**Gemini** (the Gemini desktop app) **and other apps.** These run the same `mcp-server.cjs`, so first turn on the Codex option and click Connect once, even if you don't use Codex: that writes the file, and while the option is on the plugin keeps it current after each update. Then add a local MCP server in the app. In Gemini, add a custom connected app:
+**Gemini** (the Gemini desktop app) **and other apps.** These run the same `mcp-server.cjs`, so first turn on AI apps (MCP) and click Connect next to Codex once, even if you don't use Codex: that writes the file, and while the feature is on the plugin keeps it current after each update. Then add a local MCP server in the app. In Gemini, add a custom connected app:
 
 - Name: `RCA`
 - Description: what it is and when to use it, since the app decides from this when to call it, for example: *Read-only access to my reference library in Read Cite + Agents (Obsidian): papers, abstracts, full texts and my notes. Use it when I mention RCA, my references or my papers.*

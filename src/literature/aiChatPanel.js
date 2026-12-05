@@ -1,4 +1,5 @@
 import { setIcon } from "obsidian";
+import { elapsed, showBusy, spinner } from "../ui/busy.js";
 import { webSearchToggle } from "../ui/webToggle.js";
 import { newConversation, runAgentTurn } from "./aiReference.js";
 
@@ -73,7 +74,13 @@ export class AiChatPanel {
     this.choices = null;
     this.bubble("user", text);
     const steps = this.log.createDiv({ cls: "rca-ai-chat-steps" });
-    const thinking = this.log.createDiv({ cls: "rca-ai-chat-thinking rca-lib-muted", text: this.web?.isOn() ? "Thinking, and searching the web if needed… (10–60 seconds)" : "Thinking… (10–30 seconds)" });
+    // At work: the ring, the time taken and how long it usually takes.
+    const thinking = this.log.createDiv({ cls: "rca-ai-chat-thinking rca-lib-muted" });
+    showBusy(thinking, this.web?.isOn() ? "Thinking, and searching the web if needed…" : "Thinking…");
+    const usually = this.web?.isOn() ? "usually 10–60 seconds" : "usually 10–30 seconds";
+    const started = Date.now();
+    const clock = thinking.createSpan({ cls: "rca-elapsed", text: ` · ${elapsed(started)} (${usually})` });
+    const tick = window.setInterval(() => clock.setText(` · ${elapsed(started)} (${usually})`), 1000);
     this.scroll();
     this.controller = new AbortController();
     const { signal } = this.controller;
@@ -97,7 +104,9 @@ export class AiChatPanel {
           }
           line.empty();
           line.toggleClass("is-failed", status === "failed");
-          setIcon(line.createSpan({ cls: "rca-ai-chat-step-icon" }), status === "running" ? "loader" : status === "failed" ? "x" : "check");
+          const icon = line.createSpan({ cls: "rca-ai-chat-step-icon" });
+          if (status === "running") spinner(icon);
+          else setIcon(icon, status === "failed" ? "x" : "check");
           line.createSpan({ text: `${STEP_TEXT[name]?.(argument) || name}${status === "running" ? "…" : summary ? `: ${summary}` : ""}` });
           this.scroll();
         }
@@ -110,6 +119,7 @@ export class AiChatPanel {
       thinking.remove();
       this.log.createDiv({ cls: "rca-lib-warning", text: error.name === "AbortError" ? "Stopped." : `The AI could not answer: ${error.message || error}` });
     } finally {
+      window.clearInterval(tick);
       this.controller = null;
       this.sendButton.setText("Send");
       this.scroll();

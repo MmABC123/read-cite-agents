@@ -1,0 +1,141 @@
+:root {
+  --bg: #ffffff;
+  --text: #1f2328;
+  --muted: #656d76;
+  --line: #d0d7de;
+  /* The brand blue, as in the logo (assets/logo-color.svg). */
+  --accent: #185fa5;
+  --accent-text: #ffffff;
+  --ok-bg: #e6f4ea;
+  --ok-text: #1e6b34;
+  --warn-bg: #fff4e5;
+  --warn-text: #8a4b00;
+  --info-bg: #e6f1fb;
+  --info-text: #0c447c;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1f22;
+    --text: #e6e6e6;
+    --muted: #a0a4ab;
+    --line: #3a3d42;
+    --accent: #85b7eb;
+    --accent-text: #0b1f33;
+    --ok-bg: #1d3a26;
+    --ok-text: #8fd6a3;
+    --warn-bg: #3d2e14;
+    --warn-text: #f0c27a;
+    --info-bg: #16283b;
+    --info-text: #b5d4f4;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 340px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+header .link { margin-left: auto; }
+main { padding: 12px 14px 14px; }
+h1 { font-size: 14px; margin: 6px 0 4px; line-height: 1.35; }
+p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+.badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+.badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+.field { display: grid; gap: 4px; margin: 10px 0 8px; }
+.field span { font-size: 12px; color: var(--muted); }
+select {
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.check { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; }
+button { font: inherit; cursor: pointer; }
+button.primary {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+button.primary:disabled { opacity: 0.55; cursor: default; }
+button.primary.is-busy:disabled { opacity: 0.85; cursor: progress; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; font-weight: 500; }
+#message { padding: 8px 10px; border-radius: 6px; background: var(--info-bg); color: var(--info-text); }
+#message.ok { background: var(--ok-bg); color: var(--ok-text); }
+#message.warn { background: var(--warn-bg); color: var(--warn-text); }
+
+.tags { display: flex; align-items: center; gap: 8px; }
+#authors { margin-bottom: 2px; }
+details { margin: 4px 0 8px; }
+details summary { cursor: pointer; color: var(--accent); }
+details p { margin-top: 6px; max-height: 140px; overflow: auto; }
+a { color: var(--accent); text-decoration: none; word-break: break-all; }
+.pdf-row { margin: 8px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.pdf-row p { margin: 0; }
+.pdf-row .check { margin: 6px 0 0; }
+.pdf-row.ok { border-color: var(--ok-text); }
+#pdf-status.ok { color: var(--ok-text); }
+#pdf-status.warn { color: var(--warn-text); }
+
+/* Work in progress: a ring that turns, in the text's colour, before what is being done. It appears
+   after 0.3 s, so quick work doesn't flash it. The same ring in Obsidian (styles.css), the browser
+   extension (popup.css) and the Word add-in (taskpane.css). */
+.rca-spinner {
+  animation: rca-spin 0.8s linear infinite, rca-spinner-in 0.15s ease-out 0.3s forwards;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  border-right-color: transparent;
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  height: 0.9em;
+  margin-right: 0.45em;
+  opacity: 0;
+  vertical-align: -0.1em;
+  width: 0.9em;
+}
+button.is-busy {
+  cursor: progress;
+}
+@keyframes rca-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rca-spinner-in {
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rca-spinner {
+    animation: none;
+    border-right-color: currentColor;
+    border-style: dotted;
+    opacity: 1;
+  }
+}

@@ -1,4 +1,4 @@
-import { MarkdownView, Notice, Plugin } from "obsidian";
+import { MarkdownView, Notice, Plugin, requestUrl } from "obsidian";
 import * as path from "path";
 import { ConversationStore } from "./history.js";
 import { DEFAULT_SETTINGS, OBSOLETE_SETTINGS, RCA_ROOT_FOLDER, REFERENCES_FOLDER, REFERENCE_FULLTEXT_FOLDER, REFERENCE_ITEMS_FOLDER, REFERENCE_PDFS_FOLDER, VIEW_TYPE_AGENT, VIEW_TYPE_LITERATURE, VIEW_TYPE_PDF_READER, VIEW_TYPE_REFERENCE_PANEL } from "./constants.js";
@@ -19,12 +19,13 @@ import { AgentPanel } from "./ui/agentPanel.js";
 import { AssistantView } from "./ui/assistantView.js";
 import { RcaSettingTab } from "./ui/settingsTab.js";
 import { WordServer } from "./word/server.js";
+import { ConnectorServer } from "./connector/server.js";
 import { refreshServerFile } from "./mcp/codex.js";
 import { migrateModelSettings } from "./ai/providers.js";
-import { ChatGptAccount, fileStore, keychainStore, setChatGptAccount } from "./ai/chatgpt.js";
+import { ChatGptAccount, fetchVia, fileStore, keychainStore, setChatGptAccount } from "./ai/chatgpt.js";
 import { certificateDirectory } from "./word/certificate.js";
 import { registerCommands, registerEvents } from "./commands.js";
-import { activeFeatures } from "./modules.js";
+import { activeFeatures, cleanSwitches } from "./modules.js";
 import { QuoteChecker } from "./literature/quoteCheck.js";
 import { updateCitationLinks } from "./literature/citationLinks.js";
 
@@ -33,8 +34,8 @@ import { updateCitationLinks } from "./literature/citationLinks.js";
 //   reader      literature/pdfReader.js            fulltext   literature/fulltext.js
 //   paperChat   literature/paperChats.js           referenceAi literature/referenceAiEnv.js
 //   agent       ui/agentPanel.js, ui/assistantView.js, agent/recall.js
-//   word, mcp   word/server.js (the local HTTPS server), src/mcp
-//   codex       mcp/codex.js, ui/settings/codex.js
+//   word        word/server.js (the local HTTPS server)
+//   codex       mcp/codex.js, ui/settings/codex.js (the AI apps (MCP) feature)
 export default class RcaPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
@@ -49,6 +50,8 @@ export default class RcaPlugin extends Plugin {
     // The local HTTPS server, for the Word add-in.
     this.wordServer = new WordServer(this);
     if (this.isEnabled("word")) void this.wordServer.start();
+    this.connectorServer = new ConnectorServer(this);
+    if (this.isEnabled("browser")) this.connectorServer.start();
     // Codex runs the MCP server from the plugin folder: keep it current after an update.
     if (this.isEnabled("codex")) void refreshServerFile(this).catch((error) => console.error("Read Cite + Agents: could not update the MCP server for Codex.", error));
   }
@@ -82,11 +85,13 @@ export default class RcaPlugin extends Plugin {
     for (const key of ["grokCliPath", "grokModel", "grokAgentModel"]) delete this.settings[key];
     const migratedModels = migrateModelSettings(this.settings, savedSettings);
     // Semantic search (embeddings, indexes, knowledge libraries) was removed: its settings, the
-    // embedding API key among them, are dropped from the saved settings.
-    delete this.settings.modules.rag;
+    // embedding API key among them, are dropped from the saved settings. So are the switches that
+    // no longer mean anything (semantic search's, and the AI features' own: AI is one switch now).
+    this.settings.modules = cleanSwitches(this.settings.modules);
+    const switchesCleaned = Object.keys(savedSettings.modules || {}).length !== Object.keys(this.settings.modules).length;
     const obsolete = OBSOLETE_SETTINGS.filter((key) => key in savedSettings);
     for (const key of obsolete) delete this.settings[key];
-    if (obsolete.length || migratedModels || savedSettings.modules?.rag !== undefined) await this.saveSettings();
+    if (obsolete.length || migratedModels || switchesCleaned) await this.saveSettings();
   }
 
   // The objects the plugin's views and commands share, and the vault folders they work in.
@@ -97,7 +102,8 @@ export default class RcaPlugin extends Plugin {
     const secrets = this.app.secretStorage;
     this.chatgpt = new ChatGptAccount({
       store: secrets?.isEncryptionAvailable?.() ? keychainStore(secrets) : fileStore(certificateDirectory()),
-      openUrl: (url) => window.open(url)
+      openUrl: (url) => window.open(url),
+      fetchImpl: fetchVia(requestUrl)
     });
     setChatGptAccount(this.chatgpt);
     this.references = new ReferenceLibrary(this.app);
@@ -243,6 +249,7 @@ export default class RcaPlugin extends Plugin {
   onunload() {
     for (const color of ANNOTATION_COLORS) document.body.style.removeProperty(`--rca-hl-${color.id}`);
     this.wordServer?.stop();
+    this.connectorServer?.stop();
     // A conversion still running would otherwise keep its Python process going.
     this.fulltext?.stop();
     this.searchProfiles?.stop();

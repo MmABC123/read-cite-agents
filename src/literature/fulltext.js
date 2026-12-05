@@ -9,6 +9,7 @@ import { attachmentKind, pdfLink } from "./attachments.js";
 import { yamlFrontmatter } from "./itemNote.js";
 import { updateCitationLinks } from "./citationLinks.js";
 import { retidy, tidiedDate } from "./tidyFulltext.js";
+import { workNotice } from "../ui/busy.js";
 
 // A reference's full text: its PDF (or, without one, its Word attachment) converted to Markdown
 // by Docling, stored as References/Fulltext/<citekey>.md. It is what the AI reads (the PDF stays
@@ -159,26 +160,14 @@ export class FulltextConverter {
 
   async run() {
     this.running = true;
-    const notice = new Notice("", 0);
+    const notice = workNotice(() => this.stop());
     let done = 0;
     let failed = 0;
     let ocrPages = 0;
     // The notice shows the file, the step and the time it has taken, with a Stop button.
     let line = "";
     let started = Date.now();
-    const render = () => {
-      const fragment = document.createDocumentFragment();
-      fragment.append(`${line}\n`);
-      const stop = document.createElement("a");
-      stop.textContent = "Stop";
-      stop.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.stop();
-      });
-      fragment.append(stop);
-      notice.setMessage(fragment);
-    };
+    const render = () => notice.set(line);
     const tick = window.setInterval(() => {
       if (!line) return;
       line = line.replace(/ \(\d+:\d{2}\)$/, "") + ` (${clock(Date.now() - started)})`;

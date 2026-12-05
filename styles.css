@@ -63,6 +63,51 @@ body {
   .rca-paper-chat-dots::after {
     width: auto;
   }
+
+  /* Without motion the ring stays, dotted and still. */
+  .rca-spinner {
+    border-right-color: currentColor;
+    border-style: dotted;
+    opacity: 1;
+  }
+}
+
+/* Work in progress: a ring that turns, in the text's colour, before what is being done. It appears
+   after 0.3 s, so quick work doesn't flash it. The same ring in Obsidian (styles.css), the browser
+   extension (popup.css) and the Word add-in (taskpane.css). */
+.rca-spinner {
+  animation: rca-spin 0.8s linear infinite, rca-spinner-in 0.15s ease-out 0.3s forwards;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  border-right-color: transparent;
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  height: 0.9em;
+  margin-right: 0.45em;
+  opacity: 0;
+  vertical-align: -0.1em;
+  width: 0.9em;
+}
+button.is-busy {
+  cursor: progress;
+}
+/* The step at work, the Agent's current step and the time taken. */
+.rca-ai-chat-step-icon .rca-spinner {
+  margin-right: 0;
+}
+.rca-working {
+  color: var(--text-muted);
+}
+.rca-elapsed {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes rca-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rca-spinner-in {
+  to { opacity: 1; }
 }
 
 /* Buttons: icon-only (transparent until hovered) and primary (accent), shared by every view. */
@@ -1543,10 +1588,24 @@ button.rca-history-foot-delete svg {
   width: min(1180px, 96vw);
 }
 
+/* The dialog is a fixed frame (Obsidian caps it at 85% of the window): the header and the Save row
+   always show, and only the form and the AI chat scroll inside it. Obsidian lets the dialog itself
+   scroll instead, which pushed Save below the edge when the form or the chat was long. */
+.rca-editor-modal {
+  overflow: hidden;
+}
+
 .rca-editor-modal .modal-content {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  max-height: 86vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rca-editor-header,
+.rca-editor-footer {
+  flex: 0 0 auto;
 }
 
 .rca-editor-header {
@@ -1594,7 +1653,9 @@ button.rca-history-foot-delete svg {
   flex: 1 1 auto;
   gap: var(--mms-space-xl);
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  overflow: hidden;
 }
 
 .rca-editor-modal.is-ai-open .rca-editor-body {
@@ -1987,9 +2048,15 @@ button.rca-history-foot-delete svg {
   grid-column: 1 / -1;
 }
 
+/* Inside the editor the chat log gives way to the Save row on a short window. */
+.rca-editor-modal .rca-ai-chat-log {
+  min-height: 0;
+}
+
 @media (max-width: 900px) {
   .rca-editor-modal.is-ai-open .rca-editor-body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
   }
 
   .rca-editor-modal.is-ai-open .rca-editor-chat {
@@ -3736,19 +3803,94 @@ button.rca-panel-pill-button:hover {
   padding: var(--size-4-3, 12px);
 }
 
-/* Folding groups: the library and each module. The title row is a Setting (name, description, and
-   the module's switch) after a chevron that turns when the group opens. A switched-off module's
-   row is dimmed and doesn't open. */
+/* The status overview at the top: one row per feature that is on, with a dot for its state (green:
+   ready, orange: needs setting up, grey: nothing to do). A row scrolls to the feature's section. */
+.rca-settings-status {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--mms-radius-l);
+  margin-bottom: var(--size-4-4, 16px);
+  padding: var(--size-4-1, 4px) 0;
+}
+.rca-settings-status-row {
+  align-items: baseline;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  display: flex;
+  gap: var(--size-4-2, 8px);
+  padding: var(--size-4-1, 4px) var(--size-4-3, 12px);
+}
+.rca-settings-status-row:hover,
+.rca-settings-status-row:focus-visible {
+  background: var(--background-modifier-hover);
+}
+.rca-settings-status-mark {
+  align-self: center;
+  display: inline-flex;
+  flex: 0 0 0.6em;
+  justify-content: center;
+}
+.rca-settings-status-mark .rca-spinner {
+  margin-right: 0;
+}
+.rca-settings-status-row:is(.is-ok, .is-warn, .is-idle) .rca-settings-status-mark::before {
+  background: var(--text-faint);
+  border-radius: 50%;
+  content: "";
+  height: 0.6em;
+  width: 0.6em;
+}
+.rca-settings-status-row.is-ok .rca-settings-status-mark::before {
+  background: var(--color-green);
+}
+.rca-settings-status-row.is-warn .rca-settings-status-mark::before {
+  background: var(--color-orange);
+}
+.rca-settings-status-name {
+  flex: 0 0 9.5em;
+  font-weight: var(--font-medium, 500);
+}
+.rca-settings-status-text {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-settings-status-row.is-warn .rca-settings-status-text {
+  color: var(--text-normal);
+}
+
+/* Sections: a heading and a few rows. The one a status row points to is marked for a moment. */
+.rca-settings-section {
+  border-radius: var(--mms-radius-l);
+  scroll-margin-top: var(--size-4-4, 16px);
+}
+.rca-settings-section.is-flash {
+  animation: rca-settings-flash 1.4s ease-out;
+}
+@keyframes rca-settings-flash {
+  0%, 30% { background: var(--background-modifier-hover); }
+  100% { background: transparent; }
+}
+.rca-settings-section + .rca-settings-section > .setting-item-heading:first-child {
+  margin-top: var(--size-4-4, 16px);
+}
+/* The four highlight colours side by side. */
+.rca-settings-colours .setting-item-control {
+  gap: var(--size-4-2, 8px);
+}
+
+/* Advanced: a folding group, its title row a Setting after a chevron that turns when it opens. */
 .rca-settings-group {
-  border-bottom: 1px solid var(--background-modifier-border);
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: var(--size-4-4, 16px);
 }
 .rca-settings-head {
   align-items: center;
+  cursor: pointer;
   display: flex;
   gap: var(--size-4-2, 8px);
-}
-.rca-settings-head[role="button"] {
-  cursor: pointer;
 }
 .rca-settings-head .setting-item {
   border: none;
@@ -3772,15 +3914,8 @@ button.rca-panel-pill-button:hover {
 .rca-settings-group.is-open .rca-settings-chevron {
   transform: rotate(90deg);
 }
-.rca-settings-head[role="button"]:hover .rca-settings-chevron {
+.rca-settings-head:hover .rca-settings-chevron {
   color: var(--text-muted);
-}
-.rca-settings-group.is-off .setting-item-info {
-  opacity: 0.55;
-}
-.rca-settings-core {
-  color: var(--text-faint);
-  font-size: var(--font-ui-smaller);
 }
 .rca-settings-body {
   display: none;
@@ -3789,15 +3924,9 @@ button.rca-panel-pill-button:hover {
 .rca-settings-group.is-open .rca-settings-body {
   display: block;
 }
-.rca-settings-body > .setting-item:first-child,
-.rca-settings-body > .rca-settings-section:first-child > .setting-item:first-child {
-  border-top: none;
-}
-/* Subheadings inside a group (PDF reader, Word citations…): small and faint. */
 .rca-settings-body .setting-item-heading .setting-item-name {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: var(--font-ui-small);
-  font-weight: var(--font-normal);
 }
 
 /* A citation whose quote isn't in the text it cites (quoteCheck.js): a dashed, muted chip with a

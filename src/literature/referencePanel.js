@@ -9,6 +9,7 @@ import { ABSTRACT_HEADING, readSection } from "./itemNote.js";
 import { ITEM_FIELDS, fieldLabel, itemTypeById } from "./itemTypes.js";
 import { PaperChatPane } from "./paperChatPane.js";
 import { PROFILE_HEADING, hasCurrentProfile } from "./searchProfile.js";
+import { showBusy } from "../ui/busy.js";
 
 const TABS = [
   { id: "info", label: "Info" },
@@ -43,7 +44,7 @@ export class ReferencePanelView extends ItemView {
   }
 
   getIcon() {
-    return "book-marked";
+    return "file-text";
   }
 
   getState() {
@@ -339,7 +340,8 @@ export class ReferencePanelView extends ItemView {
       openable(row, file.name, word ? "Open in Word" : "Open", () => actions.openAttachment(file));
       if (entry.pdf && word && this.plugin.isEnabled("fulltext")) {
         const status = converter.statusOf(file.path);
-        if (status === "queued" || status === "converting") row.createSpan({ cls: "rca-lib-muted", text: "converting…" });
+        if (status === "queued") row.createSpan({ cls: "rca-lib-muted", text: "Queued for indexing" });
+        else if (status === "converting") showBusy(row.createSpan({ cls: "rca-lib-muted" }), "Indexing…");
         else if (entry.supplements.has(file.path)) small(row, "Remove from search", () => void this.plugin.references.unindexAttachment(entry, file));
         else small(row, status === "failed" ? "Failed; index again" : "Index for search", () => converter.enqueueSupplement(entry, file));
       }
@@ -380,7 +382,9 @@ export class ReferencePanelView extends ItemView {
       const date = frontmatter?.["profile-date"];
       const about = "Helps the Agent find this paper: what it studies and how, the questions it answers, its sections and what it mentions in passing.";
       if (making === "queued" || making === "making") {
-        row.createSpan({ cls: "rca-panel-file-name rca-lib-muted", text: making === "queued" ? "AI search profile: queued…" : "Making AI search profile…" });
+        const busy = row.createSpan({ cls: "rca-panel-file-name rca-lib-muted" });
+        if (making === "queued") busy.setText("AI search profile: queued");
+        else showBusy(busy, "Making AI search profile…");
         return;
       }
       const make = (label) => small(row, label, () => this.plugin.searchProfiles.enqueue([entry]));
@@ -405,7 +409,9 @@ export class ReferencePanelView extends ItemView {
     }
     const md = markdownRow();
     if (status === "queued" || status === "converting") {
-      md.createSpan({ cls: "rca-panel-file-name rca-lib-muted", text: status === "queued" ? "Queued for conversion…" : "Converting…" });
+      const busy = md.createSpan({ cls: "rca-panel-file-name rca-lib-muted" });
+      if (status === "queued") busy.setText("Queued for conversion");
+      else showBusy(busy, "Converting…");
     } else if (entry.fulltext) {
       openable(md, entry.fulltext.name, "Open Markdown", openMarkdown);
       if (entry.fulltextOutdated === "replaced") {

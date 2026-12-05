@@ -14,6 +14,19 @@ export default [
       "no-unused-vars": ["warn", { args: "none" }]
     }
   },
+  // The browser extension: module scripts in the extension's pages, with the chrome.* API.
+  {
+    files: ["integrations/browser/extension/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: { ...globals.browser, chrome: "readonly" }
+    },
+    rules: {
+      "no-undef": "error",
+      "no-unused-vars": ["error", { args: "none" }]
+    }
+  },
   // The Word task pane: plain browser scripts sharing one page, so a function that was removed or
   // never defined is caught here rather than when a button is clicked in Word.
   {

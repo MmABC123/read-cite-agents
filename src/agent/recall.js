@@ -7,7 +7,7 @@ import { MIN_QUOTE_CHARS, quoteWords } from "../literature/pdfSearch.js";
 import { checkQuote, quoteIndex } from "../literature/quoteCheck.js";
 import { hasProfile, profileForAgent, profileScreeningText } from "../literature/searchProfile.js";
 import { throwIfAborted } from "../util.js";
-import { citedIds, emptyMemory, splitCitation } from "./researchAgent.js";
+import { citedIds, emptyMemory, renderCollectionTree, splitCitation } from "./researchAgent.js";
 import { searchDocuments } from "./textSearch.js";
 
 // The Agent: a research question answered from the whole library by a fixed pipeline built to miss
@@ -27,6 +27,12 @@ import { searchDocuments } from "./textSearch.js";
 //   4. answer   the main model answers from those passages (core papers first) and the abstracts
 //               of candidates without a full text, citing [citekey, p. N, "quote"].
 //
+// Screening also routes the question. A question about the library itself (how many references,
+// which ones by an author or in a collection, what was added lately, which lack a PDF) skips steps
+// 2 and 3: the answer is written from an overview of the library and a list of every reference's
+// metadata. A question that needs neither papers nor the list (a greeting) goes straight to 4.
+// Every answer is given the overview, so it can say how much of the library a topic takes up.
+//
 // In a prototype on two questions (2026-11-24) this found all the core papers and about half the
 // related ones, where the earlier step-by-step agent, which searched once and read four papers,
 // found under half the core ones.
@@ -44,6 +50,7 @@ const HISTORY_MESSAGES = 6;
 export const SCREEN_SCHEMA = {
   type: "object",
   properties: {
+    route: { type: "string", enum: ["papers", "library", "none"] },
     standalone: { type: "string" },
     concepts: {
       type: "array",
@@ -54,7 +61,7 @@ export const SCREEN_SCHEMA = {
       items: { type: "object", properties: { id: { type: "string" }, why: { type: "string" } }, required: ["id", "why"], additionalProperties: false }
     }
   },
-  required: ["standalone", "concepts", "papers"],
+  required: ["route", "standalone", "concepts", "papers"],
   additionalProperties: false
 };
 
@@ -93,6 +100,11 @@ export async function libraryDocuments(plugin) {
       container: entry.container || "",
       path: entry.file.path,
       collections: entry.collections || [],
+      type: entry.type || "",
+      year: entry.year || null,
+      authors: names,
+      dateAdded: entry.dateAdded || "",
+      hasPdf: Boolean(entry.pdf),
       raw,
       body: fulltextBody(raw),
       abstract: readSection(note, ABSTRACT_HEADING).trim(),
@@ -117,6 +129,55 @@ export function catalogEntry(document) {
   ].filter(Boolean).join("\n");
 }
 
+// --- the library as a whole --------------------------------------------------------------------
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const tally = (values) => [...values.reduce((counts, value) => counts.set(value, (counts.get(value) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
+
+// What the library holds, in numbers, with its collections as a tree (`collections`: the
+// CollectionStore's list; each count includes subcollections).
+export function libraryOverview(documents, collections = []) {
+  const withText = documents.filter((document) => document.body).length;
+  const abstractOnly = documents.filter((document) => !document.body && document.abstract).length;
+  const years = documents.map((document) => document.year).filter(Boolean);
+  const types = tally(documents.map((document) => document.type || "unknown type"));
+  const unfiled = documents.filter((document) => !document.collections.length).length;
+  const inCollection = (path) => documents.filter((document) => document.collections.some((membership) => membership === path || membership.startsWith(`${path}/`))).length;
+  return [
+    `${plural(documents.length, "reference")}: ${withText} with a full text, ${abstractOnly} with only an abstract, ${documents.length - withText - abstractOnly} with metadata only. ${documents.filter((document) => document.hasPdf).length} have a PDF; ${documents.filter((document) => document.profile).length} have an AI search profile.`,
+    years.length ? `Years: ${Math.min(...years)} to ${Math.max(...years)}.` : "",
+    `Types: ${types.map(([type, count]) => `${type} ${count}`).join(", ")}.`,
+    `Collections (references in each, subcollections included; ${unfiled} in none):\n${renderCollectionTree(collections, inCollection)}`
+  ].filter(Boolean).join("\n");
+}
+
+// Every reference's metadata, one line each, the most recently added first.
+export function libraryCatalog(documents) {
+  const added = (document) => String(document.dateAdded || "");
+  return [...documents].sort((a, b) => added(b).localeCompare(added(a))).map((document) => {
+    const names = document.authors || [];
+    const authors = names.length > 3 ? `${names.slice(0, 3).join("; ")} et al.` : names.join("; ");
+    const status = [document.hasPdf ? "PDF" : "no PDF", document.body ? "full text" : document.abstract ? "abstract only" : "metadata only", document.profile ? "AI profile" : ""].filter(Boolean).join(", ");
+    return `- [${document.id}] ${authors || "(no authors)"} (${document.year || "n.d."}). ${document.title || "(untitled)"}${document.container ? `. ${document.container}` : ""} | ${document.type || "unknown type"} | collections: ${document.collections.join(", ") || "none"} | added ${added(document).slice(0, 10) || "unknown"} | ${status}`;
+  }).join("\n");
+}
+
+// The conversation the Agent is given: user and assistant messages, without the turns that failed
+// or were stopped (their question included), which would only tell it that something went wrong.
+export function agentHistory(messages, limit = 16) {
+  const kept = [];
+  for (const message of messages || []) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    const content = String(message.content || "");
+    if (message.role === "assistant" && (message.failed || message.stopped || /^Error: /.test(content) || /^Stopped\./.test(content))) {
+      if (kept.at(-1)?.role === "user") kept.pop();
+      continue;
+    }
+    kept.push({ role: message.role, content });
+  }
+  return kept.slice(-limit);
+}
+
 const conversation = (history) => history.length
   ? `## Conversation so far\n${history.slice(-HISTORY_MESSAGES).map((message) => `${message.role === "user" ? "Researcher" : "Assistant"}: ${message.content.length > 3000 ? `${message.content.slice(0, 3000)}…` : message.content}`).join("\n\n")}`
   : "";
@@ -132,9 +193,10 @@ export function buildScreenPrompt({ documents, question, history = [] }) {
     `## Question\n${question}`,
     [
       "Return:",
+      "route: \"papers\" when the answer needs what papers say (a research question, or which papers discuss something); \"library\" when the question is about the library itself as a set of references and the list's metadata answers it (how many references, which ones by an author, year, journal or type, what a collection holds, what was added recently, which have no PDF, full text or abstract); \"none\" when it needs neither (a greeting, a general question).",
       "standalone: the question restated so it stands alone (fill in what it refers to from the conversation), in its own language.",
       `concepts: the question's key concepts, each with 4 to 10 search terms as papers would write them: the usual term, synonyms, related constructs and theories, measures, and English terms for a question in another language${chinese ? ", plus Chinese terms, since some papers are Chinese" : ""}.`,
-      "papers: EVERY paper that could hold anything on the question, judged by meaning, not shared words: it studies the topic under another name or a related construct, has a finding, test, section or discussion that bears on it (the Answers and In passing lines say what each paper speaks to), or is background the answer needs. When the question names a collection, author or period, include the papers that fit it. When in doubt, include it. why = a few words. For a question that needs no papers (a greeting, a general question), papers = []."
+      "papers: EVERY paper that could hold anything on the question, judged by meaning, not shared words: it studies the topic under another name or a related construct, has a finding, test, section or discussion that bears on it (the Answers and In passing lines say what each paper speaks to), or is background the answer needs. When the question names a collection, author or period, include the papers that fit it. When in doubt, include it. why = a few words. For the routes \"library\" and \"none\", papers = [] and concepts = []."
     ].join("\n")
   ].filter(Boolean).join("\n\n");
 }
@@ -165,7 +227,13 @@ export function mergeScreens(screens, knownIds) {
   }
   const order = [...votes.keys()];
   const picked = order.sort((a, b) => votes.get(b) - votes.get(a) || order.indexOf(a) - order.indexOf(b));
+  // Any run that wanted papers wins, so none is missed; the list of references is added when any
+  // run saw a question about the library (both, for "which of my papers by X say Y").
+  const routes = screens.map((screen) => screen?.route).filter(Boolean);
+  const route = routes.includes("papers") || picked.length || routes.length === 0 ? "papers" : routes.includes("library") ? "library" : "none";
   return {
+    route,
+    withCatalog: routes.includes("library"),
     picked,
     why,
     concepts: [...concepts.entries()].map(([name, terms]) => ({ name, terms: [...terms] })).filter((concept) => concept.terms.length),
@@ -296,7 +364,24 @@ export function citation(id, passage) {
   return `[${id}${passage.page ? `, p. ${passage.page}` : ""}, "${passage.quote}"]`;
 }
 
-export function buildAnswerPrompt({ question, history = [], read, abstracts, web = false, left = 0 }) {
+// `overview` (libraryOverview) goes with every answer; `catalog` (libraryCatalog) with a question
+// about the library; `route` "library" answers from those two alone.
+export function buildAnswerPrompt({ question, history = [], read, abstracts, web = false, left = 0, overview = "", catalog = "", route = "papers" }) {
+  const library = [
+    overview ? `## The library now\n${overview}` : "",
+    catalog ? `## Every reference in the library (most recently added first)\n${catalog}` : ""
+  ].filter(Boolean).join("\n\n");
+  if (route !== "papers") {
+    return [
+      route === "library"
+        ? "Answer the researcher's question about their reference library from the overview and the list below, which are complete and current. Reply in the language of the question. Count exactly, and say how you counted when it isn't obvious (which collection, which years). When you name references, cite each with its citekey in square brackets, as given in the list: [citekey]. Use only what the list shows: it has each reference's metadata, not what the papers say, so for a question about their content say that the Agent can answer it as a research question."
+        : "Answer the researcher in the language of their question. It needs no papers (a greeting, a general question): answer it, and label general knowledge as not from their library. The overview below is there if the library comes up.",
+      web ? KNOWLEDGE_WEB_RULE : "",
+      conversation(history),
+      `## Question\n${question}`,
+      library
+    ].filter(Boolean).join("\n\n");
+  }
   const evidence = (relevance) => read.filter((paper) => paper.relevance === relevance).map((paper) =>
     `### ${heading(paper.document)} (${relevance})\n${paper.passages.map((passage) => `- ${citation(paper.document.id, passage)} ${passage.point}`).join("\n")}`);
   const core = evidence("core");
@@ -306,9 +391,11 @@ export function buildAnswerPrompt({ question, history = [], read, abstracts, web
     "Cover every paper that bears on the question, grouped by theme rather than paper by paper: the core papers carry the answer, the related ones add to it where they fit. Point out where papers agree, disagree or leave gaps.",
     "After each claim cite its source by copying the citation given with the passage, exactly: [citekey, p. N, \"quote\"]; several as [citekey, p. 4, \"quote\"; other, p. 9, \"quote\"]. Cite an abstract-only paper with its citekey in square brackets, as given with it ([citekey], never the bare citekey), and say the claim is from its abstract. Never cite anything that is not below, and keep each claim with the paper it comes from. Label general background as not from the library.",
     `Say what the library does not cover.${left ? ` ${left} more candidate papers were not read (the reading limit): say so.` : ""} For a question that needs no papers (a greeting, a general question), just answer it.`,
+    overview ? "The overview of the library below is context: use it to say how much of the library bears on the question, and where the question is partly about the library itself, answer that part from the overview and the list." : "",
     web ? KNOWLEDGE_WEB_RULE : "",
     conversation(history),
     `## Question\n${question}`,
+    library,
     `## Core papers\n${core.join("\n\n") || "(none)"}`,
     related.length ? `## Related papers\n${related.join("\n\n")}` : "",
     abstracts.length ? `## Candidates with only an abstract (not read in full)\n${abstracts.map((document) => `### ${heading(document)} (cite as [${document.id}])\n${oneLine(document.abstract)}`).join("\n\n")}` : ""
@@ -336,6 +423,8 @@ const structured = (response) => response.structured_output || parseStructuredOu
 export async function askLibrary(plugin, question, history = [], { web = false, onStep = null, onUsage = null, signal = null, run = runAiCli } = {}) {
   const documents = await libraryDocuments(plugin);
   if (documents.length === 0) throw new Error("There are no references yet.");
+  await plugin.collectionsReady;
+  const overview = libraryOverview(documents, plugin.collections?.collections || []);
   const byId = new Map(documents.map((document) => [document.id, document]));
   const { settings } = plugin;
   const cwd = plugin.app.vault.adapter.basePath;
@@ -363,6 +452,19 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   const screen = mergeScreens(screens, documents.map((document) => document.id));
   const standalone = screen.standalone || question;
   stage(0, "done");
+  if (screen.route !== "papers") {
+    for (const index of [1, 2, 3]) stage(index, index === 3 ? "doing" : "done");
+    step(screen.route === "library" ? "Answering from the library's list of references" : "Answering without the papers", screen.route === "library" ? `${documents.length} references` : "");
+    const response = await run(buildAnswerPrompt({ question, history, read: [], abstracts: [], web, overview, catalog: screen.route === "library" ? libraryCatalog(documents) : "", route: screen.route }), settings, null, cwd, { signal, usage, web });
+    const answer = String(response.result || "").trim() || "The AI stopped without an answer.";
+    stage(3, "done");
+    onUsage?.(usage.total());
+    const cited = citedIds(answer, documents.map((document) => document.id)).map((id) => {
+      const document = byId.get(id);
+      return { id, kind: document.kind, title: document.title, byline: document.byline, path: document.path };
+    });
+    return { answer, steps, cited, memorySources: [], memory, usage: usage.total() };
+  }
   step(`Screened ${documents.length} references`, `${screen.picked.length} picked`);
 
   // 2. Search the full texts for what screening missed.
@@ -409,7 +511,7 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   const relevant = read.filter((paper) => paper.relevance !== "none");
   step("Writing the answer", `${relevant.filter((paper) => paper.relevance === "core").length} core, ${relevant.filter((paper) => paper.relevance === "related").length} related${abstracts.length ? `, ${abstracts.length} abstracts` : ""}`);
   const order = (paper) => (paper.relevance === "core" ? 0 : 1);
-  const answerPrompt = buildAnswerPrompt({ question, history, read: [...relevant].sort((a, b) => order(a) - order(b)), abstracts, web, left: withText.length - toRead.length });
+  const answerPrompt = buildAnswerPrompt({ question, history, read: [...relevant].sort((a, b) => order(a) - order(b)), abstracts, web, left: withText.length - toRead.length, overview, catalog: screen.withCatalog ? libraryCatalog(documents) : "" });
   const response = await run(answerPrompt, settings, null, cwd, { signal, usage, web });
   const repaired = repairQuotes(String(response.result || "").trim(), read);
   const answer = repaired.answer || "The AI stopped without an answer.";

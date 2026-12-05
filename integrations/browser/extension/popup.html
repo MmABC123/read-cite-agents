@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Read Cite + Agents</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="" width="20" height="20">
+    <span>Read Cite + Agents</span>
+    <button id="options" class="link" type="button">Options</button>
+  </header>
+  <main>
+    <p id="status" class="muted"><span class="rca-spinner" aria-hidden="true"></span>Reading this page…</p>
+    <section id="card" hidden>
+      <div class="tags"><span id="badge" class="badge"></span><span id="type" class="muted small"></span></div>
+      <h1 id="title"></h1>
+      <p id="authors"></p>
+      <p id="source" class="muted"></p>
+      <p id="doi" class="small" hidden><a id="doi-link" target="_blank" rel="noreferrer"></a></p>
+      <details id="abstract-box" hidden><summary class="small">Abstract</summary><p id="abstract" class="small"></p></details>
+      <p id="how" class="muted small"></p>
+      <p id="filled" class="muted small" hidden></p>
+      <label class="field" id="collection-field">
+        <span>Collection</span>
+        <select id="collection"><option value="">No collection</option></select>
+      </label>
+      <div id="pdf-row" class="pdf-row" hidden>
+        <p id="pdf-status" class="small"></p>
+        <label class="check" id="pdf-field" hidden>
+          <input id="pdf" type="checkbox" checked>
+          <span>Save the PDF too</span>
+        </label>
+      </div>
+      <button id="save" type="button" class="primary">Save to library</button>
+    </section>
+    <p id="message" hidden></p>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

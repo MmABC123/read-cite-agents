@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { AI_PROVIDERS, aiProvider, providerConfig } from "../src/ai/providers.js";
-import { ChatGptAccount, PLAN_SCOPE, chatGptRespond, createEventReader, describeChatGptError, verifyIdToken } from "../src/ai/chatgpt.js";
+import { ChatGptAccount, PLAN_SCOPE, chatGptRespond, createEventReader, describeChatGptError, fetchVia, verifyIdToken } from "../src/ai/chatgpt.js";
 
 const memoryStore = (record = null) => ({ record, async load() { return this.record; }, async save(next) { this.record = next; } });
 const json = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
@@ -125,4 +125,87 @@ test("the ID token is checked: OpenAI's signature, issuer, audience, expiry and 
   await assert.rejects(verifyIdToken(token({ ...good, iss: "https://evil.example" }), { clientId: "oaiapp_1", nonce: "n", fetchImpl }), /issuer/);
   const forged = token(good).replace(/\.[^.]+$/, `.${Buffer.from("bad").toString("base64url")}`);
   await assert.rejects(verifyIdToken(forged, { clientId: "oaiapp_1", nonce: "n", fetchImpl }), /signature/);
+});
+
+test("the account's requests go through requestUrl, shaped like fetch", async () => {
+  const calls = [];
+  const requestUrl = async (request) => {
+    calls.push(request);
+    return request.url.endsWith("/missing") ? { status: 404, text: "{\"error\":\"nope\"}" } : { status: 200, text: "{\"keys\":[]}" };
+  };
+  const fetchImpl = fetchVia(requestUrl);
+  const ok = await fetchImpl("https://auth.openai.com/.well-known/jwks.json");
+  assert.equal(ok.ok, true);
+  assert.deepEqual(await ok.json(), { keys: [] });
+  const posted = await fetchImpl("https://auth.openai.com/missing", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ a: "1 2" }) });
+  assert.equal(posted.ok, false);
+  assert.equal(posted.status, 404);
+  assert.deepEqual(calls[1], { url: "https://auth.openai.com/missing", method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "a=1+2", throw: false });
+  assert.equal(calls[0].throw, false, "an HTTP error comes back as a status, not a throw");
+});
+
+test("when the browser's fetch fails, the request is asked again through the account's fetch, whole", async () => {
+  const stream = [
+    `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "Hello" })}\n\n`,
+    `data: ${JSON.stringify({ type: "response.completed", response: { usage: { input_tokens: 3, output_tokens: 1 } } })}`
+  ].join("");
+  let retried = null;
+  const accountFetch = async (url, options) => {
+    if (url.endsWith("/responses")) {
+      retried = { url, method: options.method, signal: options.signal, body: JSON.parse(options.body) };
+      return { ok: true, status: 200, json: async () => ({}), text: async () => stream };
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  const account = new ChatGptAccount({ store: memoryStore({ clientId: "oaiapp_1", session: session() }), openUrl: () => {}, fetchImpl: accountFetch });
+  const failing = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const texts = [];
+  const payload = await chatGptRespond(account, { prompt: "Hi", model: "gpt-6.2-sol", fetchImpl: failing, onText: (text) => texts.push(text) });
+  assert.deepEqual(payload, { result: "Hello", usage: { input_tokens: 3, output_tokens: 1 } });
+  assert.equal(retried.method, "POST");
+  assert.equal(retried.signal, undefined);
+  assert.equal(retried.body.stream, true);
+  assert.deepEqual(texts, ["Hello"]);
+  const stopped = new AbortController();
+  stopped.abort();
+  const aborting = async () => {
+    throw new DOMException("Cancelled", "AbortError");
+  };
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: aborting, signal: stopped.signal }), { name: "AbortError" });
+});
+
+test("strict structured output only for schemas written for it; others go as a guide", async () => {
+  const { isStrictSchema } = await import("../src/ai/chatgpt.js");
+  const { agentSchema } = await import("../src/literature/aiReference.js");
+  const { READ_SCHEMA, SCREEN_SCHEMA } = await import("../src/agent/recall.js");
+  const { PROFILE_SCHEMA } = await import("../src/literature/searchProfile.js");
+  assert.ok(isStrictSchema(READ_SCHEMA));
+  assert.ok(isStrictSchema(SCREEN_SCHEMA));
+  assert.ok(isStrictSchema(PROFILE_SCHEMA));
+  assert.ok(!isStrictSchema(agentSchema()), "the reference AI's form fields are optional");
+  assert.ok(!isStrictSchema({ type: "object", properties: { a: { type: "string" } }, required: ["a"] }), "extra properties must be ruled out");
+  assert.ok(isStrictSchema({ type: "object", properties: { a: { type: "array", items: { type: "string", enum: ["x"] } } }, required: ["a"], additionalProperties: false }));
+});
+
+test("a first sign-in keeps the registration's client id even when the rest of it fails", async () => {
+  const store = memoryStore(null);
+  let opened = null;
+  const account = new ChatGptAccount({
+    store,
+    openUrl: (url) => { opened = new URL(url); },
+    fetchImpl: async () => json(400, { error: "invalid_grant" })
+  });
+  const signingIn = account.signIn();
+  while (!opened) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(opened.searchParams.get("client_id"), "dynamic_agent_client");
+  const callback = new URL(opened.searchParams.get("redirect_uri"));
+  callback.search = new URLSearchParams({ code: "c", state: opened.searchParams.get("state"), client_id: "oaiapp_new" }).toString();
+  const failed = assert.rejects(signingIn, /Sign-in failed: invalid_grant/);
+  await fetch(callback);
+  await failed;
+  assert.equal(store.record.clientId, "oaiapp_new", "kept for the next sign-in");
+  assert.equal(store.record.hostId, opened.searchParams.get("ext_agent_host_id"));
+  assert.equal(await account.status(), null, "still signed out");
 });

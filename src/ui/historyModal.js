@@ -1,6 +1,7 @@
 import { Modal, Notice, setIcon } from "obsidian";
 import { historyGroup } from "../history.js";
 import { ConfirmModal, TextPromptModal } from "./prompts.js";
+import { showBusy } from "./busy.js";
 
 const KINDS = [
   { id: "all", label: "All" },
@@ -63,7 +64,7 @@ export class HistoryModal extends Modal {
     this.listEl.addEventListener("mousemove", () => this.listEl.removeClass("is-keyboard"));
     this.footEl = contentEl.createDiv({ cls: "rca-history-foot" });
 
-    this.listEl.createDiv({ cls: "rca-history-empty", text: "Loading…" });
+    showBusy(this.listEl.createDiv({ cls: "rca-history-empty" }), "Loading…");
     try {
       this.summaries = await this.plugin.history.list();
     } catch (error) {
@@ -148,7 +149,7 @@ export class HistoryModal extends Modal {
 
     // The kind's icon; on hover (or once anything is selected) a checkbox in its place.
     const mark = row.createDiv({ cls: "rca-history-mark", attr: { role: "checkbox", "aria-checked": String(selected), "aria-label": selected ? "Deselect" : "Select" } });
-    setIcon(mark.createSpan({ cls: "rca-history-kind" }), paper ? "file-text" : "bot");
+    setIcon(mark.createSpan({ cls: "rca-history-kind" }), paper ? "sparkles" : "bot-message-square");
     const box = mark.createSpan({ cls: "rca-history-check" });
     setIcon(box, selected ? "square-check" : "square");
     mark.onclick = (event) => {

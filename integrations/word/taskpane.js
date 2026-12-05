@@ -67,6 +67,7 @@ Office.onReady(({ host }) => {
     return;
   }
   document.getElementById("style-name").textContent = STYLES[currentStyleId()].label;
+  // The style's dialog waits for a choice first; refreshing then shows its own progress.
   document.getElementById("change-style").onclick = () => void run(changeStyle);
   const searchBox = document.getElementById("search");
   searchBox.addEventListener("input", () => {
@@ -78,11 +79,11 @@ Office.onReady(({ host }) => {
     current().form = event.target.value;
     current().dirty = true;
   };
-  document.getElementById("commit").onclick = () => void run(commit);
-  document.getElementById("insert-bibliography").onclick = () => void run(insertBibliography, "Bibliography inserted");
-  document.getElementById("refresh").onclick = () => void run(refreshDocument, "Citations refreshed");
-  document.getElementById("convert-markers").onclick = () => void run(convertMarkers);
-  document.getElementById("plain-copy").onclick = () => void run(createPlainCopy);
+  document.getElementById("commit").onclick = () => void run(commit, { button: "commit", busy: editing ? "Updating the citation…" : "Inserting the citation…" });
+  document.getElementById("insert-bibliography").onclick = () => void run(insertBibliography, { button: "insert-bibliography", busy: "Inserting the bibliography…", done: "Bibliography inserted" });
+  document.getElementById("refresh").onclick = () => void run(refreshDocument, { button: "refresh", busy: "Refreshing citations…", done: "Citations refreshed" });
+  document.getElementById("convert-markers").onclick = () => void run(convertMarkers, { button: "more-toggle", busy: "Converting [@citekey] markers…" });
+  document.getElementById("plain-copy").onclick = () => void run(createPlainCopy, { button: "more-toggle", busy: "Making a plain-text copy…" });
   for (const button of document.querySelectorAll("#more button")) {
     button.addEventListener("click", () => document.getElementById("more").removeAttribute("open"));
   }
@@ -123,8 +124,20 @@ async function search(query) {
     renderResults(results.length > 0 ? "Recently added to your library" : "Type at least 2 characters to search your library.", false);
     return;
   }
+  showSearching();
   results = await fetchJson(`/api/search?q=${encodeURIComponent(text)}`);
   renderResults(results.length > 0 ? "" : "No matching references.", true);
+}
+
+// While the library answers: the ring at the top of the list (it appears after 0.3 s, so a quick
+// answer doesn't flash it).
+function showSearching() {
+  const list = document.getElementById("results");
+  list.querySelector(".results-caption")?.remove();
+  const note = document.createElement("li");
+  note.className = "results-caption";
+  note.append(spinner(), "Searching your library…");
+  list.prepend(note);
 }
 
 // Enter adds the highlighted entry. With an empty search box and references already picked, Enter
@@ -516,6 +529,7 @@ async function refreshDocument() {
     await convertLegacyCitations(context);
     await convertLegacyBibliographies(context);
     const { citations, bibliographies } = await readOurFields(context);
+    if (citations.length > 0) setStatus(`Refreshing ${citations.length === 1 ? "1 citation" : `${citations.length} citations`}${bibliographies.length ? " and the bibliography" : ""}…`, false, true);
     for (const { field } of [...citations, ...bibliographies]) field.result.load("text");
     await context.sync();
 
@@ -923,12 +937,38 @@ function saveSettings() {
 }
 
 // `action` may return a status message that replaces `successMessage`.
-async function run(action, successMessage) {
+// The buttons that change the document: one action at a time.
+const ACTION_BUTTONS = ["commit", "refresh", "insert-bibliography", "convert-markers", "plain-copy", "change-style"];
+let working = false;
+
+// Runs a button's action: the buttons wait meanwhile, the pressed one (`button`, an id) shows the
+// ring, and the status line says what is being done (`busy`), then the outcome (the action's own
+// message, else `done`).
+async function run(action, { button = null, busy = "", done = "" } = {}) {
+  if (working) return;
+  working = true;
+  const buttons = ACTION_BUTTONS.map((id) => document.getElementById(id)).filter(Boolean);
+  for (const element of buttons) element.disabled = true;
+  const pressed = button ? document.getElementById(button) : null;
+  const label = pressed ? Array.from(pressed.childNodes) : null;
+  if (pressed) {
+    pressed.classList.add("is-busy");
+    pressed.prepend(spinner());
+  }
+  if (busy) setStatus(busy, false, true);
   try {
     const message = await action();
-    setStatus(message || successMessage || "Done");
+    setStatus(message || done || "Done");
   } catch (error) {
     showError(error);
+  } finally {
+    if (pressed) {
+      pressed.classList.remove("is-busy");
+      pressed.replaceChildren(...label);
+    }
+    for (const element of buttons) element.disabled = false;
+    working = false;
+    renderComposer();
   }
 }
 
@@ -952,8 +992,17 @@ async function fetchText(url) {
   return textCache.get(url);
 }
 
-function setStatus(text, isError = false) {
+// The turning ring (.rca-spinner in taskpane.css), before work in progress.
+function spinner() {
+  const ring = document.createElement("span");
+  ring.className = "rca-spinner";
+  ring.setAttribute("aria-hidden", "true");
+  return ring;
+}
+
+function setStatus(text, isError = false, isWorking = false) {
   const status = document.getElementById("status");
-  status.textContent = text;
+  if (isWorking) status.replaceChildren(spinner(), text);
+  else status.textContent = text;
   status.classList.toggle("is-error", isError);
 }

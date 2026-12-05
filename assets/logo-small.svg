@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The logo for 32 px (the browser's extension menu, Word's add-in list): logo-color.svg's page,
+       larger in its tile and drawn thicker, with solid quotation marks, so they don't vanish. -->
+  <rect width="32" height="32" rx="7" fill="#185FA5"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18.5 4.5H10A1.75 1.75 0 0 0 8.25 6.25V25.75A1.75 1.75 0 0 0 10 27.5H22A1.75 1.75 0 0 0 23.75 25.75V9.75Z"/>
+    <path d="M18.5 4.5V9.75H23.75"/>
+  </g>
+  <g fill="#FFFFFF">
+    <rect x="11" y="16.5" width="4" height="4.5" rx="0.75"/>
+    <rect x="17" y="16.5" width="4" height="4.5" rx="0.75"/>
+  </g>
+  <g fill="none" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="round">
+    <path d="M11.9 17.2C11.9 15.3 12.8 14.1 14.4 13.6"/>
+    <path d="M17.9 17.2C17.9 15.3 18.8 14.1 20.4 13.6"/>
+  </g>
+</svg>

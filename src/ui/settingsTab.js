@@ -1,35 +1,37 @@
 import { PluginSettingTab, Setting, setIcon } from "obsidian";
-import { MODULES, activeFeatures, isFeatureOn, isModuleOn, switchModule } from "../modules.js";
-import { renderAiSettings } from "./settings/ai.js";
+import { MODULES, activeFeatures, isFeatureOn, isModuleOn, switchFeature } from "../modules.js";
+import { renderAiSettings, renderModelSettings } from "./settings/ai.js";
 import { renderCodexSettings } from "./settings/codex.js";
-import { renderFulltextSettings } from "./settings/fulltext.js";
+import { renderConnectorSettings } from "./settings/connector.js";
+import { renderFulltextOptions, renderFulltextSettings } from "./settings/fulltext.js";
 import { renderLibrarySettings } from "./settings/library.js";
 import { renderReaderSettings } from "./settings/reader.js";
+import { createChecks, renderStatus } from "./settings/status.js";
 import { renderWordSettings } from "./settings/word.js";
 
-// The settings sections of each group, in order. Each section lives with its feature under
-// ui/settings/, starts with its own heading and gets { app, plugin, refresh } (refresh: redraw the
-// page). `feature`: shown only while that feature's switch is on. `titled`: the section's heading is
-// the group's own, so it is dropped; the others keep theirs as a subheading.
-const SECTIONS = {
-  library: [
-    { render: renderLibrarySettings, titled: true },
-    { render: renderReaderSettings }
-  ],
-  fulltext: [
-    { render: renderFulltextSettings, titled: true }
-  ],
-  ai: [{ render: renderAiSettings, titled: true }],
-  integrations: [
-    { feature: "word", render: renderWordSettings },
-    { feature: "codex", render: renderCodexSettings }
-  ]
-};
+// What each feature needs set up, in the order shown: one short section each, for the features that
+// are on (in this session: switches take effect on reload). Each section lives with its feature
+// under ui/settings/, starts with its own heading and gets { app, plugin, refresh, checks }
+// (refresh: redraw the page; checks: status.js).
+const SETUP = [
+  { feature: "ai", render: renderAiSettings },
+  { feature: "fulltext", render: renderFulltextSettings },
+  { feature: "word", render: renderWordSettings },
+  { feature: "browser", render: renderConnectorSettings },
+  { feature: "codex", render: renderCodexSettings }
+];
 
-// The settings page: one folding group for the reference library (always on) and one per module
-// (modules.js), with the module's switch in the group's title row and its options at the top of the
-// group. A switched-off module's group doesn't open. Switches take effect when the plugin reloads;
-// until then a notice at the top offers to reload.
+// What is rarely changed, under Advanced.
+const ADVANCED = [
+  { feature: "ai", render: renderModelSettings },
+  { feature: "fulltext", render: renderFulltextOptions },
+  { render: renderLibrarySettings }
+];
+
+// The settings page, from what needs attention to what is rarely changed:
+//   the reload notice (after a feature was switched), the status of each feature that is on,
+//   each feature's setup, Reading (the PDF viewer and highlight colours), the feature switches,
+//   and Advanced (folded).
 export class RcaSettingTab extends PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
@@ -41,72 +43,68 @@ export class RcaSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("rca-settings");
     this.renderReloadNotice(containerEl);
-    const context = { app: this.app, plugin, refresh: () => this.display() };
-    const switches = () => plugin.settings.modules;
+    const context = { app: this.app, plugin, refresh: () => this.display(), checks: createChecks(plugin) };
 
+    const sections = new Map();
+    renderStatus(containerEl, context, (feature) => sections.get(feature));
+    for (const section of SETUP) {
+      if (!plugin.isEnabled(section.feature)) continue;
+      const el = containerEl.createDiv({ cls: "rca-settings-section" });
+      sections.set(section.feature, el);
+      section.render(el, context);
+    }
+    renderReaderSettings(containerEl.createDiv({ cls: "rca-settings-section" }), context);
+    this.renderFeatures(containerEl.createDiv({ cls: "rca-settings-section" }));
     this.group(containerEl, {
-      id: "library",
-      name: "Reference library",
-      description: "References, collections and the PDF reader.",
-      control: (setting) => setting.controlEl.createSpan({ cls: "rca-settings-core", text: "Always on" }),
-      body: (body) => this.renderSections(body, SECTIONS.library, context)
-    });
-
-    for (const module of MODULES) {
-      const on = isModuleOn(switches(), module.id);
-      this.group(containerEl, {
-        id: module.id,
-        name: module.name,
-        description: module.description,
-        off: !on,
-        control: (setting) => setting.addToggle((toggle) => toggle
-          .setValue(on)
-          .onChange((value) => void this.setSwitch(module.id, value))),
-        body: (body) => {
-          for (const option of module.options) {
-            new Setting(body)
-              .setName(option.name)
-              .setDesc(option.description)
-              .setClass("rca-settings-option")
-              .addToggle((toggle) => toggle
-                .setValue(isFeatureOn(switches(), option.id))
-                .onChange((value) => void this.setSwitch(option.id, value)));
-          }
-          this.renderSections(body, SECTIONS[module.id] || [], context);
+      id: "advanced",
+      name: "Advanced",
+      description: "Models, conversion options, metadata lookups and title case.",
+      body: (body) => {
+        for (const section of ADVANCED) {
+          if (section.feature && !plugin.isEnabled(section.feature)) continue;
+          section.render(body.createDiv({ cls: "rca-settings-section" }), context);
         }
-      });
+      }
+    });
+  }
+
+  // The feature switches, one list: a module with a base feature (Full text, AI) is one switch; the
+  // options of Integrations are listed on their own.
+  renderFeatures(containerEl) {
+    const switches = this.plugin.settings.modules;
+    new Setting(containerEl)
+      .setName("Features")
+      .setDesc("Switch off what you don't use: its buttons, commands and settings go away. Takes effect after a reload.")
+      .setHeading();
+    const row = (feature, on, note = "") => new Setting(containerEl)
+      .setName(feature.name)
+      .setDesc(note ? `${feature.description} ${note}` : feature.description)
+      .addToggle((toggle) => toggle.setValue(on).onChange((value) => void this.setSwitch(feature.id, value)));
+    const fulltextOn = isFeatureOn(switches, "fulltext");
+    for (const module of MODULES) {
+      if (module.base) {
+        const on = isModuleOn(switches, module.id);
+        row(module, on, on && module.usesFulltext && !fulltextOn ? "With Full text off, it reads only papers already converted." : "");
+      }
+      for (const option of module.options) row(option, isFeatureOn(switches, option.id));
     }
   }
 
   async setSwitch(id, on) {
-    this.plugin.settings.modules = switchModule(this.plugin.settings.modules, id, on);
+    this.plugin.settings.modules = switchFeature(this.plugin.settings.modules, id, on);
     await this.plugin.saveSettings();
     this.display();
   }
 
-  renderSections(body, sections, context) {
-    for (const section of sections) {
-      if (section.feature && !isFeatureOn(this.plugin.settings.modules, section.feature)) continue;
-      const el = body.createDiv({ cls: "rca-settings-section" });
-      section.render(el, context);
-      if (section.titled) el.querySelector(":scope > .setting-item-heading")?.remove();
-    }
-  }
-
-  // A folding group: a title row (chevron, name, description, control) and a body drawn when it
-  // opens. Which groups are open is kept on the plugin, so it survives redraws and reopening the
-  // settings (until Obsidian restarts).
-  group(containerEl, { id, name, description, off = false, control, body }) {
+  // A folding group: a title row (chevron, name, description) and a body drawn when it opens.
+  // Whether it is open is kept on the plugin, so it survives redraws and reopening the settings
+  // (until Obsidian restarts).
+  group(containerEl, { id, name, description, body }) {
     const open = (this.plugin.openSettingsGroups ??= new Set());
     const group = containerEl.createDiv({ cls: "rca-settings-group" });
     const head = group.createDiv({ cls: "rca-settings-head" });
     const chevron = head.createSpan({ cls: "rca-settings-chevron" });
-    const setting = new Setting(head).setName(name).setDesc(description);
-    control(setting);
-    if (off) {
-      group.addClass("is-off");
-      return;
-    }
+    new Setting(head).setName(name).setDesc(description);
     setIcon(chevron, "chevron-right");
     head.setAttribute("role", "button");
     head.setAttribute("tabindex", "0");
@@ -127,10 +125,7 @@ export class RcaSettingTab extends PluginSettingTab {
       else open.delete(id);
       show(isOpen);
     };
-    head.addEventListener("click", (event) => {
-      if (event.target.closest(".setting-item-control")) return;
-      toggle();
-    });
+    head.addEventListener("click", toggle);
     head.addEventListener("keydown", (event) => {
       if (event.target !== head || (event.key !== "Enter" && event.key !== " ")) return;
       event.preventDefault();
@@ -139,7 +134,7 @@ export class RcaSettingTab extends PluginSettingTab {
     show(open.has(id));
   }
 
-  // After a switch is changed, a notice above the groups offers to reload.
+  // After a switch is changed, a notice above everything offers to reload.
   renderReloadNotice(containerEl) {
     const { plugin } = this;
     const wanted = activeFeatures(plugin.settings.modules);
@@ -147,7 +142,7 @@ export class RcaSettingTab extends PluginSettingTab {
     if (!changed) return;
     new Setting(containerEl)
       .setName("Reload to apply")
-      .setDesc("The switches you changed take effect when Read Cite + Agents reloads. Your references, notes and files are kept.")
+      .setDesc("The features you switched take effect when Read Cite + Agents reloads. Your references, notes and files are kept.")
       .setClass("rca-modules-reload")
       .addButton((button) => button.setCta().setButtonText("Reload Read Cite + Agents").onClick(() => void plugin.reloadPlugin()));
   }

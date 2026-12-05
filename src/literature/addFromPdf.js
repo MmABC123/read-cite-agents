@@ -7,6 +7,7 @@ import { aiText, checkRecord, cluesText, findSamePdf, identifyFromClues, inPdf, 
 import { referenceAi } from "./referenceAiEnv.js";
 import { toSentenceCase } from "./titleCase.js";
 import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
+import { busyButton, showBusy } from "../ui/busy.js";
 
 // Add from PDF: each PDF is identified (pdfIdentify.js) and listed with what was found:
 //
@@ -148,7 +149,7 @@ export class AddFromPdfModal extends Modal {
     setIcon(name.createSpan({ cls: "rca-pdf-add-file-icon" }), "file-text");
     name.createSpan({ text: row.file.name });
     if (row.state === "reading") {
-      name.createSpan({ cls: "rca-lib-muted", text: " — reading and looking up…" });
+      showBusy(name.createSpan({ cls: "rca-lib-muted rca-row-busy" }), "Reading and looking up…");
       return;
     }
     const status = STATUS[row.state];
@@ -306,7 +307,7 @@ export class AddFromPdfModal extends Modal {
 
   async add() {
     const chosen = this.chosen();
-    this.addButton.disabled = true;
+    const done = busyButton(this.addButton, chosen.length > 1 ? `Adding ${chosen.length} references…` : "Adding…");
     const learned = this.learnedWords();
     const files = [];
     for (const row of chosen) {
@@ -319,6 +320,8 @@ export class AddFromPdfModal extends Modal {
     }
     if (learned.length > 0) await this.plugin.learnKeepCapitalized(learned);
     if (files.length > 0) new Notice(`Added ${files.length} reference${files.length > 1 ? "s" : ""} with their PDFs.`);
+    done();
+    this.updateAddButton();
     this.afterAdding(files);
     // Close once nothing is left to decide.
     if (!this.rows.some((row) => ["reading", "verified", "review", "unidentified", "no-text"].includes(row.state) && !row.existing)) this.close();

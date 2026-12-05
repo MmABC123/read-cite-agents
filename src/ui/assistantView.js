@@ -1,4 +1,5 @@
 import { ItemView, MarkdownRenderer, MarkdownView, Notice, setIcon } from "obsidian";
+import { elapsed, showBusy } from "./busy.js";
 import { VIEW_TYPE_AGENT } from "../constants.js";
 import { hasProfile } from "../literature/searchProfile.js";
 import { CITE_LINK, linkCitations } from "../agent/researchAgent.js";
@@ -10,7 +11,7 @@ import { webSearchToggle } from "./webToggle.js";
 import { HistoryModal } from "./historyModal.js";
 import { renderUsageLine } from "./usageLine.js";
 import { newConversation } from "../history.js";
-import { askLibrary } from "../agent/recall.js";
+import { agentHistory, askLibrary } from "../agent/recall.js";
 
 // The assistant is the Agent: it screens the whole library for the question, reads the candidate
 // papers and answers from them (agent/recall.js askLibrary). Single-paper questions are the reference
@@ -77,7 +78,7 @@ export class AssistantView extends ItemView {
     const header = contentEl.createDiv({ cls: "rca-header" });
     const brand = header.createDiv({ cls: "rca-brand" });
     const brandIcon = brand.createSpan({ cls: "rca-brand-icon" });
-    setIcon(brandIcon, "sparkles");
+    setIcon(brandIcon, "bot-message-square");
     brand.createEl("h3", { text: "Read Cite + Agents" });
     const headerActions = header.createDiv({ cls: "rca-header-actions" });
     const newChatButton = headerActions.createEl("button", { cls: "rca-icon-button" });
@@ -167,7 +168,7 @@ export class AssistantView extends ItemView {
     if (scoped.length === 0) {
       const empty = this.outputEl.createDiv({ cls: "rca-empty" });
       const emptyIcon = empty.createSpan({ cls: "rca-empty-icon" });
-      setIcon(emptyIcon, "bot");
+      setIcon(emptyIcon, "bot-message-square");
       empty.createDiv({ text: "The AI searches and reads your documents to answer" });
       return;
     }
@@ -192,7 +193,7 @@ export class AssistantView extends ItemView {
       if (message.cited && message.cited.length > 0) this.renderCited(item, message);
       if (message.memory && (message.memory.plan.length || message.memory.findings.length || message.memory.questions.length)) this.renderMemory(item, message);
       if (message.steps && message.steps.length > 0) this.renderSteps(item, message);
-      if (message.usage && message.usage.calls > 0) renderUsageLine(item, message.usage, this.plugin.settings.aiContextWindow);
+      if (message.usage && message.usage.calls > 0) renderUsageLine(item, message.usage);
     }
     this.outputEl.scrollTop = this.outputEl.scrollHeight;
   }
@@ -201,6 +202,13 @@ export class AssistantView extends ItemView {
     if (message.role !== "assistant") {
       container.addClass("is-plain");
       container.setText(message.content);
+      return;
+    }
+    // At work: the ring, the current step and the time taken (ticked by submit).
+    if (message.working || message.pending) {
+      const line = container.createDiv({ cls: "rca-working" });
+      showBusy(line, message.content);
+      if (message.startedAt) line.createSpan({ cls: "rca-elapsed", attr: { "data-started": String(message.startedAt) }, text: ` · ${elapsed(message.startedAt)}` });
       return;
     }
 
@@ -325,15 +333,15 @@ export class AssistantView extends ItemView {
     const signal = this.submitController.signal;
     this.updateSendButton();
     const conversation = this.current();
-    const history = conversation.messages
-      .filter((message) => message.role === "user" || message.role === "assistant")
-      .slice(-16)
-      .map((message) => ({ role: message.role, content: message.content }));
+    const history = agentHistory(conversation.messages);
     this.inputEl.value = "";
     conversation.messages.push({ mode: "agent", role: "user", content: input });
-    const pending = { mode: "agent", role: "assistant", content: "Thinking...", pending: true };
+    const pending = { mode: "agent", role: "assistant", content: "Thinking…", pending: true, startedAt: Date.now() };
     conversation.messages.push(pending);
     this.renderMessages();
+    const tick = window.setInterval(() => {
+      for (const el of this.outputEl.querySelectorAll(".rca-elapsed")) el.setText(` · ${elapsed(Number(el.dataset.started))}`);
+    }, 1000);
 
     try {
       const web = this.web?.isOn() ?? false;
@@ -365,12 +373,16 @@ export class AssistantView extends ItemView {
         // Stopped: the passages read so far stay in the progress panel, with the steps.
         const found = pending.memory?.findings?.length;
         pending.content = found ? "Stopped. The passages read so far are listed below." : "Stopped.";
+        pending.stopped = true;
       } else {
         pending.content = `Error: ${error.message}`;
+        pending.failed = true;
       }
       pending.working = false;
     } finally {
+      window.clearInterval(tick);
       delete pending.pending;
+      delete pending.startedAt;
       this.isSubmitting = false;
       this.submitController = null;
       this.updateSendButton();

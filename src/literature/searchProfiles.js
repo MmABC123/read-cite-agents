@@ -3,6 +3,7 @@ import { parseStructuredOutput, runAiCli } from "../ai/cli.js";
 import { providerConfig } from "../ai/providers.js";
 import { applyHeadingLevels, headingLevels, headingList, markTidied, sameText, splitNote, tidyByRules } from "./tidyFulltext.js";
 import { PROFILE_PREFIX, PROFILE_SCHEMA, buildProfilePrompt, profileProperties, normalizeProfile, placeProfileSection, renderProfile } from "./searchProfile.js";
+import { workNotice } from "../ui/busy.js";
 
 // How many profiles are made at once. Each is one CLI call that mostly waits on the model, so a few
 // at a time cut a library's wait several times over without running into rate limits.
@@ -94,19 +95,9 @@ export class SearchProfiles {
   // The progress notice, with a Stop button.
   say() {
     if (!this.batch) return;
-    this.batch.notice ??= new Notice("", 0);
+    this.batch.notice ??= workNotice(() => this.stop());
     const making = [...this.current.keys()];
-    const fragment = document.createDocumentFragment();
-    fragment.append(`Read Cite + Agents: making the AI search profile${making.length === 1 ? "" : "s"} for ${making.join(", ")}${this.queue.length ? ` (${this.queue.length} more queued)` : ""}…\n`);
-    const stop = document.createElement("a");
-    stop.textContent = "Stop";
-    stop.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.stop();
-    });
-    fragment.append(stop);
-    this.batch.notice.setMessage(fragment);
+    this.batch.notice.set(`Read Cite + Agents: making the AI search profile${making.length === 1 ? "" : "s"} for ${making.join(", ")}${this.queue.length ? ` (${this.queue.length} more queued)` : ""}…`);
   }
 
   finish() {

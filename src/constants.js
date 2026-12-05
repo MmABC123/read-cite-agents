@@ -21,6 +21,8 @@ export const DEFAULT_SETTINGS = {
   chatgptFastEffort: "medium",
   // Whether the one-time "You're using your ChatGPT plan" notice was shown.
   chatgptWelcomed: false,
+  // The browser extension's pairing code (connector/server.js); its server runs only once there is one.
+  connectorToken: "",
   // Web-search switches of the three chats (the reference editor's AI looks things up by default).
   webSearchReference: true,
   webSearchKnowledge: false,
@@ -41,9 +43,6 @@ export const DEFAULT_SETTINGS = {
   contactEmail: "",
   // Words title conversions keep capitalized, on top of titleCase.js DEFAULT_KEEP_CAPITALIZED.
   keepCapitalizedWords: [],
-  // The AI's context window in tokens, for the usage shown under answers when the AI doesn't
-  // report it (Claude Code does).
-  aiContextWindow: 200000,
   // SHA-256 fingerprint of the Word certificate the user last trusted, so startup can tell them when
   // it needs trusting again. Empty until they trust one.
   wordCertificateFingerprint: ""
@@ -59,6 +58,10 @@ export const VIEW_TYPE_REFERENCE_PANEL = "rca-reference-panel";
 // Word add-in backend, next to Zotero's 23119. Word only loads add-ins over HTTPS, so the server
 // uses the localhost certificate from word/certificate.js.
 export const CITATION_SERVER_PORT = 23121;
+// The browser extension's server (connector/server.js), on 127.0.0.1 only.
+export const CONNECTOR_PORT = 23122;
+// Where the browser extension (rca-browser.zip) and the Claude Desktop extension (rca.mcpb) are.
+export const RELEASES_URL = "https://github.com/MmABC123/read-cite-agents/releases/latest";
 
 // Read Cite + Agents keeps everything it manages under one vault folder:
 //   References/ the reference library: Items/ (one note per reference, the hub for its PDF,
@@ -75,11 +78,12 @@ export const COLLECTIONS_PATH = `${REFERENCES_FOLDER}/collections.json`;
 export const CONVERTER_SCRIPT_FILENAME = "converter.bundled.py";
 
 // Settings of removed features, dropped from the saved settings on load (main.js loadSettings):
-// Semantic search's embeddings, index and knowledge libraries, and renaming PDFs by AI.
+// Semantic search's embeddings, index and knowledge libraries, renaming PDFs by AI, and the AI's
+// context window (now assumed in ai/usage.js when the AI doesn't report it).
 export const OBSOLETE_SETTINGS = [
   "pdfAutoRenameEnabled",
   "embeddingProvider", "embeddingModel", "embeddingEndpoint", "embeddingApiKey", "ollamaEmbeddingModel",
   "ollamaEmbeddingEndpoint", "embeddingDimensions", "chunkSize", "chunkOverlap", "contextExpansion", "topK",
   "hybridSearchEnabled", "rerankEnabled", "rerankPoolSize", "registeredLibraries", "collectionLibraries",
-  "temporaryLibraries"
+  "temporaryLibraries", "aiContextWindow"
 ];

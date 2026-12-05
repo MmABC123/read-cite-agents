@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "eslint src tests integrations/word/citations.js integrations/word/taskpane.js --quiet && node esbuild.config.mjs && node integrations/claude/build.mjs",
+    "build": "eslint src tests integrations/word/citations.js integrations/word/taskpane.js integrations/browser/extension --quiet && node esbuild.config.mjs && node integrations/claude/build.mjs && node integrations/browser/build.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "test": "node tests/run.mjs",
     "lint": "eslint src tests integrations/word/citations.js integrations/word/taskpane.js",
-    "build:mcp": "node integrations/claude/build.mjs",
-    "release": "node scripts/release.mjs"
+    "build:mcp": "node integrations/claude/build.mjs && node integrations/browser/build.mjs",
+    "release": "node scripts/release.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {
     "@xmldom/xmldom": "^0.9.12",

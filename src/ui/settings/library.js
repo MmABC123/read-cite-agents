@@ -1,11 +1,11 @@
 import { Setting } from "obsidian";
 
-// The reference library's settings (the core: always shown).
+// The reference library's options (under Advanced).
 export function renderLibrarySettings(containerEl, { plugin }) {
   new Setting(containerEl).setName("Reference library").setHeading();
   new Setting(containerEl)
-    .setName("Contact email for metadata lookups")
-    .setDesc("Optional. Sent to OpenAlex with DOI lookups, which gives faster and more reliable abstract lookups. Leave empty to send nothing.")
+    .setName("Email for metadata lookups")
+    .setDesc("Optional. Sent to OpenAlex with DOI lookups, which makes them faster and more reliable.")
     .addText((text) => text
       .setPlaceholder("you@example.com")
       .setValue(plugin.settings.contactEmail || "")
@@ -15,7 +15,7 @@ export function renderLibrarySettings(containerEl, { plugin }) {
       }));
   new Setting(containerEl)
     .setName("Keep capitalized in titles")
-    .setDesc(`Names and other words that converting a title to sentence case must not lowercase, one per line or separated by commas. Words you switch back to capitalized when reviewing a conversion are added here. Always kept: acronyms (PTSD), words with inner capitals or digits (iPhone, COVID-19), and common place, language and month names.`)
+    .setDesc("Words that sentence case must not lowercase, one per line. Acronyms, words like iPhone or COVID-19, and common place, language and month names are always kept.")
     .addTextArea((area) => {
       area.inputEl.rows = 5;
       area

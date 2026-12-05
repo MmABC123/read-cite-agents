@@ -8,6 +8,7 @@ import { formatCreatorsShort } from "./entries.js";
 import { findDuplicates } from "./importFormats.js";
 import { keepSet, toSentenceCase } from "./titleCase.js";
 import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
+import { busyButton, showBusy, showDone } from "../ui/busy.js";
 
 // Create or edit a reference: the form on the left and, when `ai` is given, a chat with Claude on
 // the right (see aiChatPanel.js) that fills the form. `onSubmit({ data, fields, abstract })`
@@ -308,12 +309,12 @@ export class ItemEditorModal extends Modal {
       this.fillStatus.setText("Enter a DOI (10.xxxx/…) or a valid ISBN.");
       return;
     }
-    button.disabled = true;
-    this.fillStatus.setText(`Looking up ${identifier.value}…`);
+    const done = busyButton(button, "Fill");
+    showBusy(this.fillStatus, `Looking up ${identifier.value}…`);
     const result = await lookupIdentifier(identifier, { email: this.email });
-    button.disabled = false;
+    done();
     if (!result.ok) {
-      this.fillStatus.setText(result.error);
+      showDone(this.fillStatus, result.error);
       return;
     }
     // Found values replace the form's; fields the lookup did not return keep what was typed.
@@ -323,7 +324,7 @@ export class ItemEditorModal extends Modal {
     }
     if (result.abstract && !this.abstract.trim()) this.abstract = result.abstract;
     this.renderAll();
-    this.fillStatus.setText(result.note || `Filled from ${result.source}${result.abstractSource ? `, abstract from ${result.abstractSource}` : ""}. Check the fields, then ${this.mode === "create" ? "create" : "save"}.`);
+    showDone(this.fillStatus, result.note || `Filled from ${result.source}${result.abstractSource ? `, abstract from ${result.abstractSource}` : ""}. Check the fields, then ${this.mode === "create" ? "create" : "save"}.`);
   }
 
   formData() {

@@ -11,6 +11,7 @@ import { PROFILE_HEADING, hasCurrentProfile, hasProfile } from "./searchProfile.
 import { isInsideFolder } from "../paths.js";
 import { ConfirmModal, TextPromptModal } from "../ui/prompts.js";
 import { RCA_ICON } from "../ui/logo.js";
+import { showBusy } from "../ui/busy.js";
 
 const ITEMS_MIME = "application/x-rca-items";
 const COLLECTION_MIME = "application/x-rca-collection";
@@ -337,7 +338,7 @@ export class LiteratureLibraryView extends ItemView {
     event.preventDefault();
     const menu = new Menu();
     const run = (action) => () => void action().catch((error) => new Notice(`Read Cite + Agents: ${error.message}`, 10000));
-    if (this.plugin.isEnabled("agent")) menu.addItem((item) => item.setTitle("Ask this collection").setIcon("bot").onClick(run(() => this.plugin.agent.askCollection(collection.id))));
+    if (this.plugin.isEnabled("agent")) menu.addItem((item) => item.setTitle("Ask this collection").setIcon("bot-message-square").onClick(run(() => this.plugin.agent.askCollection(collection.id))));
     menu.addSeparator();
     menu.addItem((item) => item.setTitle("New subcollection…").setIcon("folder-plus").onClick(() => void this.createCollection(collection.id)));
     menu.addItem((item) => item.setTitle("Rename…").setIcon("pencil").onClick(() => void this.renameCollection(collection)));
@@ -610,7 +611,10 @@ export class LiteratureLibraryView extends ItemView {
       tag("is-docx", "DOCX", `Open in Word\n${names}`, () => this.actions.openAttachment(first));
     }
     if (status === "queued" || status === "converting") {
-      files.createSpan({ cls: "rca-lib-file is-busy", text: status === "queued" ? "queued" : "converting…" });
+      // Queued stays still; the ring turns only while the work is being done.
+      const busy = files.createSpan({ cls: "rca-lib-file is-busy", attr: { "aria-label": status === "queued" ? "Queued for conversion to Markdown" : "Converting to Markdown" } });
+      if (status === "queued") busy.setText("MD queued");
+      else showBusy(busy, "MD");
     } else if (status === "failed") {
       files.createSpan({ cls: "rca-lib-file is-failed", text: "failed", attr: { "aria-label": "Conversion failed; right-click to try again" } });
     } else if (entry.fulltext) {
@@ -629,7 +633,9 @@ export class LiteratureLibraryView extends ItemView {
     if (!this.plugin.isEnabled("searchProfiles")) return;
     const making = this.plugin.searchProfiles.statusOf(entry.citekey);
     if (making === "queued" || making === "making") {
-      files.createSpan({ cls: "rca-lib-file is-busy", text: "AI…", attr: { "aria-label": making === "queued" ? "AI search profile queued" : "Making the AI search profile" } });
+      const busy = files.createSpan({ cls: "rca-lib-file is-busy", attr: { "aria-label": making === "queued" ? "AI search profile queued" : "Making the AI search profile" } });
+      if (making === "queued") busy.setText("AI queued");
+      else showBusy(busy, "AI");
       return;
     }
     const frontmatter = this.app.metadataCache.getFileCache(entry.file)?.frontmatter;

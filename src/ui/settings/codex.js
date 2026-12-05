@@ -1,11 +1,18 @@
 import { Notice, Setting } from "obsidian";
-import { codexStatus, connectCodex, disconnectCodex, serverPath } from "../../mcp/codex.js";
+import { RELEASES_URL } from "../../constants.js";
+import { connectCodex, disconnectCodex, serverPath } from "../../mcp/codex.js";
 
-// The Codex module: adds Read Cite + Agents' MCP server to Codex's settings (src/mcp/codex.js), so
-// the Codex app, CLI and IDE extension can read the library.
-export function renderCodexSettings(containerEl, { plugin, refresh }) {
-  new Setting(containerEl).setName("Codex").setHeading();
-  const setting = new Setting(containerEl).setName("Connection").setDesc("Checking Codex's settings...");
+// The AI apps section: Claude Desktop (its own extension, rca.mcpb), Codex (Connect adds Read Cite +
+// Agents' MCP server to Codex's settings, src/mcp/codex.js) and other apps, which run the same
+// server file.
+export function renderCodexSettings(containerEl, { plugin, refresh, checks }) {
+  new Setting(containerEl).setName("AI apps (MCP)").setHeading();
+  new Setting(containerEl)
+    .setName("Claude Desktop")
+    .setDesc("Open rca.mcpb from the latest release, and choose this vault's folder when Claude asks.")
+    .addButton((button) => button.setButtonText("Open releases").onClick(() => window.open(RELEASES_URL)));
+
+  const setting = new Setting(containerEl).setName("Codex").setDesc("Checking…");
   const run = (button, label, action, done) => button.setButtonText(label).onClick(async () => {
     button.setDisabled(true);
     try {
@@ -17,18 +24,24 @@ export function renderCodexSettings(containerEl, { plugin, refresh }) {
     refresh();
   });
   const connected = "Connected to Codex. Restart Codex if it is open, then ask about your references there.";
-  void codexStatus(plugin).then(({ configPath, entry, current }) => {
+  const others = new Setting(containerEl).setName("Other apps").setDesc("Gemini and other apps run the server file that Connect writes; see the README.");
+  void checks.codex().then(({ configPath, entry, current }) => {
     if (!entry) {
-      setting.setDesc(`Lets Codex (the app, the command line and the IDE extension) read your library: references, full texts, and your notes when asked. Connect adds Read Cite + Agents to Codex's settings (${configPath}) and writes the server file that Gemini and other apps can run too (see the README). Needs Node.js 18 or later.`);
+      setting.setDesc(`Adds Read Cite + Agents to Codex's settings (${configPath}). Needs Node.js 18 or later.`);
       setting.addButton((button) => run(button.setCta(), "Connect", () => connectCodex(plugin), connected));
       return;
     }
     if (!current) {
-      setting.setDesc(`Codex is set up with another copy of Read Cite + Agents or another vault (${configPath}). Connect to point it at this vault.`);
+      setting.setDesc("Codex is set up with another vault or copy of Read Cite + Agents. Connect points it here.");
       setting.addButton((button) => run(button.setCta(), "Connect", () => connectCodex(plugin), connected));
     } else {
-      setting.setDesc(`Connected. In Codex, ask about your references; type /mcp there to check that rca is listed. Restart Codex after connecting. Gemini and other apps can run the same server: ${serverPath(plugin)} (see the README).`);
+      setting.setDesc("Connected. In Codex, type /mcp to check that rca is listed.");
       setting.addButton((button) => run(button, "Reconnect", () => connectCodex(plugin), connected));
+      others.setDesc(`Gemini and other apps can run the same server file (see the README): ${serverPath(plugin)}`);
+      others.addButton((button) => button.setButtonText("Copy path").onClick(async () => {
+        await navigator.clipboard.writeText(serverPath(plugin));
+        new Notice("Server path copied.");
+      }));
     }
     setting.addButton((button) => run(button, "Disconnect", () => disconnectCodex(), "Disconnected from Codex. Restart Codex if it is open."));
   }).catch((error) => setting.setDesc(`Could not read Codex's settings: ${error.message}`));

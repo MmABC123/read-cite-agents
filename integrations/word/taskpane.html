@@ -38,14 +38,14 @@
   <section class="commit-bar">
     <button id="commit" class="primary" type="button">Insert citation</button>
     <p class="hint">↑↓ and Enter pick a reference; Enter in an empty search box inserts the citation. The style decides the order of references in a citation.</p>
-    <div id="status" class="status">Connecting to Obsidian…</div>
+    <div id="status" class="status"><span class="rca-spinner" aria-hidden="true"></span>Connecting to Obsidian…</div>
   </section>
   <footer class="footer">
     <div class="tools">
       <button id="refresh" type="button">Refresh</button>
       <button id="insert-bibliography" type="button">Bibliography</button>
       <details id="more" class="more">
-        <summary>More</summary>
+        <summary id="more-toggle">More</summary>
         <div class="menu">
           <button id="convert-markers" type="button" title="Turn [@citekey] markers in the text (for example pasted from Obsidian) into citations">Convert [@citekey] markers</button>
           <button id="plain-copy" type="button" title="Open a copy with every citation turned into plain text; this document is not changed">Plain-text copy</button>

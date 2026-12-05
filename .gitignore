@@ -12,6 +12,7 @@ converter.bundled.py
 integrations/claude/manifest.json
 integrations/claude/server/
 integrations/claude/rca.mcpb
+integrations/browser/rca-browser.zip
 
 # System files
 .DS_Store

@@ -3,6 +3,7 @@ import { formatCreatorsShort } from "./entries.js";
 import { lookupIdentifier, parseIdentifiers } from "./lookup.js";
 import { keepSet, toSentenceCase } from "./titleCase.js";
 import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
+import { busyButton, showBusy } from "../ui/busy.js";
 
 // Paste DOIs / ISBNs (one or many, links and hyphens are fine) → look them up → review → add.
 // References already in the library (same DOI or ISBN) are shown but not added again. Titles in
@@ -61,7 +62,7 @@ export class AddByIdentifierModal extends Modal {
       return;
     }
     const entries = this.library.entries();
-    this.lookButton.disabled = true;
+    const looked = busyButton(this.lookButton, "Looking up…");
     this.rows = identifiers.map((identifier) => ({ identifier, state: "loading", selected: true, element: this.resultsEl.createDiv({ cls: "rca-identifier-row" }) }));
     this.rows.forEach((row) => this.renderRow(row));
     // A few at a time: polite to the metadata services and still quick for a pasted list.
@@ -83,7 +84,7 @@ export class AddByIdentifierModal extends Modal {
       }
     };
     await Promise.all([worker(), worker(), worker()]);
-    this.lookButton.disabled = false;
+    looked();
   }
 
   renderRow(row) {
@@ -92,7 +93,7 @@ export class AddByIdentifierModal extends Modal {
     el.className = `rca-identifier-row is-${row.state}`;
     const label = `${row.identifier.kind.toUpperCase()} ${row.identifier.value}`;
     if (row.state === "loading") {
-      el.createDiv({ cls: "rca-lib-muted", text: `${label} — looking up…` });
+      showBusy(el.createDiv({ cls: "rca-lib-muted" }), `${label}: looking up…`);
       return;
     }
     if (row.state === "failed") {
@@ -142,7 +143,7 @@ export class AddByIdentifierModal extends Modal {
 
   async add() {
     const chosen = this.rows.filter((row) => row.state === "found" && row.selected);
-    this.addButton.disabled = true;
+    busyButton(this.addButton, chosen.length > 1 ? `Adding ${chosen.length} references…` : "Adding…");
     const created = [];
     const learned = this.learnedWords();
     for (const row of chosen) {

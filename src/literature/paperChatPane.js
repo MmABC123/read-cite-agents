@@ -163,7 +163,7 @@ export class PaperChatPane {
     }
     this.renderAnswer(content, message.content, entry, { check: true });
     if (message.note) el.createDiv({ cls: "rca-lib-muted", text: message.note });
-    if (message.usage) renderUsageLine(el, message.usage, this.plugin.settings.aiContextWindow);
+    if (message.usage) renderUsageLine(el, message.usage);
     const actions = el.createDiv({ cls: "rca-paper-chat-actions" });
     this.toolButton(actions, "copy", "Copy answer", () => {
       void navigator.clipboard.writeText(linkPageCitations(message.content, entry.citekey)).then(() => new Notice("Answer copied."));

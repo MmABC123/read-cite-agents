@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { providerConfig } from "../src/ai/providers.js";
 import { profileScreeningText } from "../src/literature/searchProfile.js";
 import {
-  READ_LIMIT, askLibrary, buildAnswerPrompt, buildReadPrompt, buildScreenPrompt, catalogEntry, checkedPassages, mergeScreens, repairQuotes, safetyNet, verbatimRun
+  READ_LIMIT, agentHistory, askLibrary, buildAnswerPrompt, buildReadPrompt, buildScreenPrompt, catalogEntry, checkedPassages, libraryCatalog, libraryOverview, mergeScreens, repairQuotes, safetyNet, verbatimRun
 } from "../src/agent/recall.js";
 
 const CARD = [
@@ -116,10 +116,12 @@ test("the Agent reads each paper with the fast model, and screens and answers wi
 });
 
 // A plugin over these references, for askLibrary.
-function fakePlugin(references) {
-  const entries = references.map(({ citekey, fulltext, note }) => ({ citekey, title: `Title of ${citekey}`, authors: ["Lee, Ann"], year: 2020, collections: [], file: { path: `Items/${citekey}.md`, note }, fulltext: fulltext ? { path: `Fulltext/${citekey}.md`, text: fulltext } : null }));
+function fakePlugin(references, collections = []) {
+  const entries = references.map(({ citekey, fulltext, note, ...extra }) => ({ citekey, title: `Title of ${citekey}`, authors: ["Lee, Ann"], year: 2020, collections: [], file: { path: `Items/${citekey}.md`, note }, fulltext: fulltext ? { path: `Fulltext/${citekey}.md`, text: fulltext } : null, ...extra }));
   return {
     settings: {},
+    collections: { collections },
+    collectionsReady: Promise.resolve(),
     references: { entries: () => entries },
     app: {
       vault: { cachedRead: async (file) => file.text ?? file.note, adapter: { basePath: "/vault" } },
@@ -215,4 +217,83 @@ test("a quote keeps only the paper's own words: an added or changed word is cut"
   const { answer, corrected } = repairQuotes("[bar2014, p. 14, \"there was no evidence for socialization in the vocational\"]", [{ document, passages: [] }]);
   assert.equal(answer, "[bar2014, p. 14, \"no evidence for socialization in the vocational\"]");
   assert.equal(corrected, 1);
+});
+
+test("screening routes the question: any run wanting papers wins; the list is added when a run saw a library question", () => {
+  const known = ["a", "b"];
+  assert.deepEqual([mergeScreens([{ route: "library", papers: [] }, { route: "library", papers: [] }], known)].map(({ route, withCatalog }) => ({ route, withCatalog })), [{ route: "library", withCatalog: true }]);
+  assert.equal(mergeScreens([{ route: "library", papers: [] }, { route: "papers", papers: [{ id: "a" }] }], known).route, "papers");
+  assert.equal(mergeScreens([{ route: "library", papers: [] }, { route: "papers", papers: [{ id: "a" }] }], known).withCatalog, true);
+  assert.equal(mergeScreens([{ route: "none", papers: [] }, { route: "none", papers: [] }], known).route, "none");
+  assert.equal(mergeScreens([{ route: "none", papers: [{ id: "b" }] }, { route: "none", papers: [] }], known).route, "papers", "a picked paper is read");
+  assert.equal(mergeScreens([null, null], known).route, "papers", "failed runs keep the full pipeline");
+});
+
+test("the library overview counts references, texts, PDFs, profiles, years, types and collections", () => {
+  const documents = [
+    doc("a2019", { body: "text", hasPdf: true, profile: "card", year: 2019, type: "article-journal", collections: ["Values/Change"] }),
+    doc("b2021", { abstract: "An abstract.", year: 2021, type: "article-journal", collections: ["Values"] }),
+    doc("c2024", { year: 2024, type: "book" })
+  ];
+  const collections = [{ id: "1", name: "Values" }, { id: "2", name: "Change", parent: "1" }, { id: "3", name: "Empty" }];
+  const overview = libraryOverview(documents, collections);
+  assert.match(overview, /^3 references: 1 with a full text, 1 with only an abstract, 1 with metadata only\. 1 have a PDF; 1 have an AI search profile\./);
+  assert.match(overview, /Years: 2019 to 2024\./);
+  assert.match(overview, /Types: article-journal 2, book 1\./);
+  assert.match(overview, /1 in none\):\nEmpty \(0\)\nValues \(2\)\n {2}Change \(1\)$/);
+});
+
+test("the library list gives each reference's metadata, the most recently added first", () => {
+  const lines = libraryCatalog([
+    doc("old", { authors: ["Ann Lee"], year: 2010, dateAdded: "2026-01-02T10:00:00", container: "JPSP", type: "article-journal" }),
+    doc("new", { authors: ["A", "B", "C", "D"], dateAdded: "2026-11-30T09:00:00", hasPdf: true, body: "x", collections: ["Values"] })
+  ]).split("\n");
+  assert.equal(lines[0], "- [new] A; B; C et al. (n.d.). Title of new | unknown type | collections: Values | added 2026-11-30 | PDF, full text");
+  assert.equal(lines[1], "- [old] Ann Lee (2010). Title of old. JPSP | article-journal | collections: none | added 2026-01-02 | no PDF, metadata only");
+});
+
+test("the Agent's history leaves out turns that failed or were stopped, with their question", () => {
+  assert.deepEqual(agentHistory([
+    { role: "user", content: "How many?" },
+    { role: "assistant", content: "Error: Failed to fetch" },
+    { role: "user", content: "Try again" },
+    { role: "assistant", content: "Something", failed: true },
+    { role: "user", content: "Values?" },
+    { role: "assistant", content: "Stopped.", stopped: true },
+    { role: "system", content: "x" },
+    { role: "user", content: "Perceived values?" },
+    { role: "assistant", content: "They differ." }
+  ]), [{ role: "user", content: "Perceived values?" }, { role: "assistant", content: "They differ." }]);
+});
+
+test("askLibrary answers a question about the library from its overview and list, reading no papers", async () => {
+  const plugin = fakePlugin([
+    { citekey: "a2020", fulltext: "<!-- page 1 -->\nText.", note: "## Abstract\n\nX.", collections: ["Values"], dateAdded: "2026-11-01T08:00:00" },
+    { citekey: "b2021", fulltext: null, note: "", dateAdded: "2026-11-20T08:00:00" }
+  ], [{ id: "1", name: "Values" }]);
+  const calls = [];
+  const run = async (prompt, settings, schema, cwd, options) => {
+    calls.push({ schema, prompt, role: options.role });
+    if (schema?.properties?.papers) return { structured_output: { route: "library", standalone: "How many references are in the library?", concepts: [], papers: [] } };
+    return { result: "There are 2 references; the latest is [b2021]." };
+  };
+  const response = await askLibrary(plugin, "库里有多少文献？", [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello." }], { run });
+  assert.equal(calls.length, 3, "two screens and the answer");
+  const answerPrompt = calls.at(-1).prompt;
+  assert.match(answerPrompt, /about their reference library/);
+  assert.match(answerPrompt, /## The library now\n2 references: 1 with a full text/);
+  assert.match(answerPrompt, /Values \(1\)/);
+  assert.match(answerPrompt, /## Every reference in the library \(most recently added first\)\n- \[b2021\][^\n]*\n- \[a2020\]/);
+  assert.match(answerPrompt, /## Conversation so far\nResearcher: Hi/);
+  assert.equal(response.answer, "There are 2 references; the latest is [b2021].");
+  assert.deepEqual(response.cited.map((source) => source.id), ["b2021"]);
+  assert.deepEqual(response.memory.plan.map((task) => task.status), ["done", "done", "done", "done"]);
+  assert.ok(response.steps.some((step) => step.text === "Answering from the library's list of references"));
+});
+
+test("a research answer gets the library overview as context, without the list", () => {
+  const prompt = buildAnswerPrompt({ question: "Q", read: [], abstracts: [], overview: "5 references: …" });
+  assert.match(prompt, /## The library now\n5 references/);
+  assert.ok(!prompt.includes("## Every reference"));
+  assert.match(buildAnswerPrompt({ question: "Q", read: [], abstracts: [], overview: "o", catalog: "- [a] x" }), /## Every reference in the library[^\n]*\n- \[a\] x/);
 });
