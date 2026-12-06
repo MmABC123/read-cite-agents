@@ -36,6 +36,10 @@ export class ItemView {
     this.leaf = leaf;
   }
   registerEvent() {}
+  getState() {
+    return {};
+  }
+  async setState() {}
 }
 export class Modal {
   constructor(app) {

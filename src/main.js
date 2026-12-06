@@ -178,10 +178,13 @@ export default class RcaPlugin extends Plugin {
       leaf = workspace.getRightLeaf(false);
       if (!leaf) return null;
       await leaf.setViewState({ type: VIEW_TYPE_REFERENCE_PANEL, active: false, state: tab ? { tab } : {} });
-    } else if (tab) {
-      leaf.view.showTab?.(tab);
     }
     if (reveal) await workspace.revealLeaf(leaf);
+    // A panel not shown since Obsidian started is a placeholder until it loads (Obsidian 1.7.2+).
+    if (tab) {
+      await leaf.loadIfDeferred?.();
+      leaf.view.showTab?.(tab);
+    }
     return leaf.view;
   }
 

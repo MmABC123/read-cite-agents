@@ -51,9 +51,11 @@ export class ReferencePanelView extends ItemView {
     return { ...super.getState(), tab: this.tab };
   }
 
+  // The saved tab, unless one was chosen meanwhile: a sidebar tab not shown since Obsidian started
+  // loads when revealed, and its saved state can arrive after "Ask about this passage" chose Ask.
   async setState(state, result) {
     await super.setState(state, result);
-    if (TABS.some((tab) => tab.id === state?.tab)) this.tab = state.tab;
+    if (!this.tabChosen && TABS.some((tab) => tab.id === state?.tab)) this.tab = state.tab;
     this.render();
   }
 
@@ -83,7 +85,10 @@ export class ReferencePanelView extends ItemView {
   }
 
   showTab(tab) {
-    if (this.tabs().some((candidate) => candidate.id === tab)) this.tab = tab;
+    if (this.tabs().some((candidate) => candidate.id === tab)) {
+      this.tab = tab;
+      this.tabChosen = true;
+    }
     this.render();
     if (tab === "ask") this.chat.focus();
   }
