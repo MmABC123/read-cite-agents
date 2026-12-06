@@ -12,7 +12,7 @@ import { NOTICES_PATH, noticesComment } from "../../notices.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pluginDir = path.resolve(here, "../..");
-const version = "1.3.0";
+const version = "1.3.1";
 
 await esbuild.build({
   entryPoints: [path.join(pluginDir, "src/mcp/server.js")],

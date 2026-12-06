@@ -117,6 +117,7 @@ test("check_citations reports what is missing or has no full text, and gives eac
   assert.match(report, /### lee2019 \(Lee 2019 · Testing the theory\)\nNo full text\. Abstract:/);
   assert.match(report, /### \(Smith et al\., 2017\): cannot check here/);
   assert.match(report, /Overclaimed \(the paper says less/);
+  assert.match(report, /Judge from the researcher's copies[^\n]*Don't search the web or go by memory unless the researcher asked you to[^\n]*tell the researcher it isn't in their library/, "the library first; the web only when asked");
   assert.match(await text({ text: "No citations here." }), /^No in-text citations found/);
 
   const { prompts } = (await ask("prompts/list")).result;

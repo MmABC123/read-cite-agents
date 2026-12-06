@@ -12,7 +12,7 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 // integrations/claude/build.mjs). For Codex, main.js carries it and writes it to the plugin folder
 // (codex.js).
 
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 function argument(name) {
