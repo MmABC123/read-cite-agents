@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { checkRecord, findPdfIdentifiers, identifyFromClues, inPdf, recordSources, textLines, titleCandidates } from "../src/literature/pdfIdentify.js";
 
 const line = (text, size = 10) => ({ text, size });
+const cluesTextOf = (clues) => clues.pages.flatMap((page) => page.lines.map((entry) => entry.text)).join("\n");
 const BODY = line("Participants completed questionnaires about their routines, their goals and the values they hold most dear, and reported on their daily activities every evening for two weeks.", 9);
 const ARTICLE = {
   title: "",
@@ -56,6 +57,13 @@ test("a record fits when its title and an author are in the PDF", () => {
   assert.ok(!checkRecord({ ...RECORD, authors: ["Brown, Kim"] }, ARTICLE).fits, "the right title by other authors is another work");
   assert.match(checkRecord({ ...RECORD, year: 2015 }, ARTICLE).notes[0], /page 1 shows 2021/);
   assert.match(checkRecord({ ...RECORD, year: 2020 }, ARTICLE).notes[0], /online-first/);
+});
+
+test("affiliation marks glued to names don't hide the authors", () => {
+  const clues = { metadata: [], pages: [{ lines: [line("How Daily Routines Shape Value Priorities Over Time", 18), line("Jane Doe1,3, Wei Zhang2 & Ana Ruiz3*", 11), BODY] }] };
+  assert.ok(checkRecord(RECORD, clues).fits);
+  assert.ok(inPdf("authors", ["Doe, Jane", "Zhang, Wei"], cluesTextOf(clues)));
+  assert.ok(!checkRecord({ ...RECORD, authors: ["Brown, Kim"] }, clues).fits);
 });
 
 test("Chinese titles and names are matched as characters", () => {

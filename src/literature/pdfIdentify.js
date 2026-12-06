@@ -210,6 +210,12 @@ export function titleCoverage(title, haystack) {
   return needles.filter((word) => text.includes(` ${word} `)).length / needles.length;
 }
 
+// The first pages as words for finding people: a byline glues affiliation marks to the names
+// ("Ya Doe1,3", Nature and Springer PDFs), so a letter followed by a digit is split there.
+function nameText(haystack) {
+  return evidenceText([haystack]).replace(/(\p{L})(?=\p{N})/gu, "$1 ");
+}
+
 function familyName(name) {
   const text = String(name || "").trim();
   return text.includes(",") ? text.split(",")[0].trim() : /[㐀-鿿]/.test(text) ? text : text.split(/\s+/).pop();
@@ -223,7 +229,7 @@ export function checkRecord(record, clues) {
   const main = title.split(/[:?：？]\s*/)[0];
   const titleScore = Math.max(titleCoverage(title, haystack), main.length >= 15 ? titleCoverage(main, haystack) : 0);
   const people = [...(record.authors || []), ...(record.editors || [])].slice(0, 3);
-  const text = evidenceText([haystack]);
+  const text = nameText(haystack);
   const compact = haystack.replace(/\s+/g, "");
   const authorFound = people.length === 0 ? null : people.some((person) => {
     const family = familyName(person);
@@ -257,10 +263,11 @@ export function checkRecord(record, clues) {
 export function inPdf(field, value, haystack) {
   const values = (Array.isArray(value) ? value : [value]).map(String).filter((item) => item.trim());
   if (values.length === 0) return false;
-  const text = evidenceText([haystack]);
+  const person = ["authors", "editors", "translators"].includes(field);
+  const text = person ? nameText(haystack) : evidenceText([haystack]);
   const compact = haystack.replace(/\s+/g, "");
   return values.every((item) => {
-    const needle = ["authors", "editors", "translators"].includes(field) ? familyName(item) : item;
+    const needle = person ? familyName(item) : item;
     if (/[㐀-鿿]/.test(needle)) return compact.includes(needle.replace(/\s+/g, ""));
     const normalized = evidenceText([needle]);
     return normalized.trim() !== "" && text.includes(normalized);
