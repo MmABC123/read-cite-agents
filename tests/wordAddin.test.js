@@ -7,6 +7,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { unzipSync, zipSync } from "fflate";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
+import { cslLanguage, literatureToCsl } from "../src/literature/csl.js";
 
 // The task pane scripts are plain browser scripts; run them in a sandbox to reach their helpers.
 function loadCitations() {
@@ -161,6 +162,28 @@ test("same first author and year: APA adds names (all of them when et al. would 
   const bibliography = gbt.makeBibliography()[1].map((entry) => entry.trim());
   assert.ok(bibliography.some((entry) => entry.startsWith("王伟, 陈刚, 赵敏, 2020a.")), "the year in the reference list carries the same letter");
   assert.ok(bibliography.some((entry) => entry.startsWith("KAPOOR A, BLOOM B, ZUCKER C, 等, 2020b.")));
+});
+
+// GB/T 7714 (8.1.2, 10.2.2): "et al." after a work in English, 等 after one in Chinese, by the
+// language literatureToCsl gives each reference.
+test("GB/T 7714 writes et al. for works in English and 等 for works in Chinese", () => {
+  assert.equal(cslLanguage("en", "Alpha"), "en");
+  assert.equal(cslLanguage("English", "Alpha"), "en", "a language's name becomes its code");
+  assert.equal(cslLanguage("", "Sleep and memory"), "en");
+  assert.equal(cslLanguage(undefined, "睡眠与记忆"), "zh");
+  assert.equal(cslLanguage("de-DE", "Schlaf"), "de-DE");
+  const note = (citekey, authors, title, language) => ({ citekey, type: "article-journal", title, authors, year: 2020, "container-title": "J", language });
+  const refs = Object.fromEntries([
+    note("doe2020", ["Doe, Jane", "Roe, Rick", "Poe, Pat", "Moe, Max"], "Sleep and memory", "English"),
+    note("wang2020", ["王伟", "李明", "张华", "赵敏"], "睡眠与记忆")
+  ].map((frontmatter) => [frontmatter.citekey, literatureToCsl(frontmatter)]));
+  const gbt = engine("china-national-standard-gb-t-7714-2015-author-date.csl", "zh-CN", refs);
+  const render = (key) => citations.renderCitation(gbt, { form: "normal", cites: [{ key }] }, refs);
+  assert.equal(render("doe2020"), "(Doe et al., 2020)");
+  assert.equal(render("wang2020"), "(王伟等, 2020)");
+  const bibliography = gbt.makeBibliography()[1].map((entry) => entry.trim());
+  assert.ok(bibliography.some((entry) => entry.startsWith("DOE J, ROE R, POE P, et al., 2020.")), bibliography.join("\n"));
+  assert.ok(bibliography.some((entry) => entry.startsWith("王伟, 李明, 张华, 等, 2020.")), bibliography.join("\n"));
 });
 
 test("the bibliography is one field spanning a paragraph per entry, with citeproc's formatting", () => {

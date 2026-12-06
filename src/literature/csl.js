@@ -4,6 +4,22 @@ import { parseDate } from "./itemTypes.js";
 // Reference types stored under a name CSL doesn't have (Zotero does the same for preprints).
 const CSL_TYPES = { preprint: "article" };
 
+// Language names a reference may carry instead of a code.
+const LANGUAGE_CODES = {
+  english: "en", chinese: "zh", japanese: "ja", korean: "ko", german: "de", french: "fr", spanish: "es",
+  "英文": "en", "英语": "en", "中文": "zh", "汉语": "zh", "日文": "ja", "日语": "ja"
+};
+
+// The language citeproc picks a style's terms by: GB/T 7714 writes "et al." for a work in English
+// and 等 for one in Chinese. A code stays as it is, a language's name becomes its code, and a
+// reference without one is taken to be in Chinese when its title is in Chinese characters and in
+// English otherwise.
+export function cslLanguage(language, title) {
+  const value = String(language ?? "").trim();
+  if (value) return LANGUAGE_CODES[value.toLowerCase()] || value;
+  return /[\u3400-\u9fff]/.test(String(title ?? "")) ? "zh" : "en";
+}
+
 // Flat literature-note frontmatter → CSL-JSON for citeproc. "Family, Given" names become
 // structured names; names without a comma (institutions) stay literal. Chinese names are cited in
 // full ("林晓雨"), and the URL is dropped when a DOI already identifies the work.
@@ -30,7 +46,7 @@ export function literatureToCsl(frontmatter) {
     publisher: text(frontmatter.publisher),
     "publisher-place": text(frontmatter.place),
     ISBN: text(frontmatter.isbn),
-    language: text(frontmatter.language),
+    language: cslLanguage(frontmatter.language, frontmatter.title),
     edition: text(frontmatter.edition),
     "volume-title": text(frontmatter["volume-title"]),
     "number-of-volumes": text(frontmatter["number-of-volumes"]),

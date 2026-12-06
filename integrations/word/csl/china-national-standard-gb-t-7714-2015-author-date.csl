@@ -446,9 +446,9 @@
        for one author's works of the same year: (王伟等, 2020a), (王伟等, 2020b). Listing co-authors
        in the citation, as upstream does, is not part of the standard. -->
   <citation et-al-min="2" et-al-use-first="1" disambiguate-add-year-suffix="true" disambiguate-add-names="false" disambiguate-add-givenname="true" givenname-disambiguation-rule="primary-name-with-initials" collapse="year">
-    <!-- 取消这部分注释可以开启 CSL-M 的多语言功能：按照文献的语言输出“et al.”等术语 -->
-    <!-- <layout prefix="(" suffix=")" delimiter="; " locale="en"><group delimiter=", "><text macro="author-intext"/><text macro="issued-year"/></group></layout>
-    -->
+    <!-- Read Cite + Agents: the layouts for works in English are on (upstream: commented out), so
+         such works read "et al." where the standard (8.1.2, 10.2.2) asks for it rather than 等. -->
+    <layout prefix="(" suffix=")" delimiter="; " locale="en"><group delimiter=", "><text macro="author-intext"/><text macro="issued-year"/></group></layout>
     <layout prefix="(" suffix=")" delimiter="; ">
       <group delimiter=", ">
         <text macro="author-intext"/>
@@ -461,9 +461,7 @@
       <key macro="author"/>
       <key macro="issued-year"/>
     </sort>
-    <!-- 取消这部分注释可以开启 CSL-M 的多语言功能：按照文献的语言输出“et al.”等术语 -->
-    <!-- <layout suffix="." locale="en"><text macro="entry-layout"/></layout>
-    -->
+    <layout suffix="." locale="en"><text macro="entry-layout"/></layout>
     <layout suffix=".">
       <text macro="entry-layout"/>
     </layout>
