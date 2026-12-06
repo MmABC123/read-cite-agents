@@ -13,7 +13,8 @@ export class Setting {
   constructor(containerEl) {
     let name = "";
     const setting = new Proxy(this, {
-      get: (target, key) => (key === "then" ? undefined : (...args) => {
+      // descEl: the container itself, so text added to a description is recorded with the rest.
+      get: (target, key) => (key === "then" ? undefined : key === "descEl" ? containerEl : (...args) => {
         if (key === "setName") name = String(args[0] ?? "");
         if (key === "setHeading" && Array.isArray(containerEl?.texts)) containerEl.texts.push(name);
         for (const arg of args) if (typeof arg === "function") arg(chain());

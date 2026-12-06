@@ -14,7 +14,7 @@ Desktop only (macOS, Windows, Linux).
 - **PDF reader**: highlights, notes and pen annotations, kept with the reference.
 - **Full text and search** (optional): converts PDFs and Word files to Markdown with [Docling](https://github.com/docling-project/docling), so you and the AI can search and read them page by page.
 - **AI** (optional): an Agent for research questions over your whole library (and questions about the library itself, such as what a collection holds), "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`.
-- **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714), and read-only access to the library over MCP from Claude, Codex, Gemini and other apps that run local MCP servers.
+- **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714 built in, or any CSL style you add), and read-only access to the library over MCP from Claude, Codex, Gemini and other apps that run local MCP servers.
 
 Every optional feature can be switched off under Features in Settings → Read Cite + Agents. The top of the settings shows what each feature that is on still needs.
 
@@ -55,6 +55,8 @@ Turn on Word citations, trust the certificate in the settings, then sideload the
 - Windows: put it in a shared folder and add that folder as a trusted add-in catalog (File → Options → Trust Center → Trusted Add-in Catalogs).
 
 The add-in appears under Home → Add-ins. Obsidian must be running while you cite.
+
+APA 7th edition and GB/T 7714-2015 (author-date) are built in. Other styles are managed in Obsidian: download a style's `.csl` file from the [CSL style repository](https://www.zotero.org/styles) and add it under Settings → Word citations → Citation styles (it goes in `ReadCiteAgents/Styles` in your vault), which also lists what any style lacks and removes styles. The add-in only picks among them, under Style → Change…, with a preview from your references. A journal's style there often only names a parent style (such as APA); the parent must be built in or added too. A style in another language than English or Chinese needs that language's `locales-xx-XX.xml` from the [CSL locales repository](https://github.com/citation-style-language/locales), added the same way, or it falls back to English. Footnote styles aren't supported. A document keeps a copy of its style, so it still formats after the style is removed, or in a vault that doesn't have it.
 
 ### Browser extension (Chrome, Edge)
 

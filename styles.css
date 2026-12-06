@@ -4016,3 +4016,30 @@ button.rca-panel-pill-button:hover {
   font-weight: var(--font-semibold);
   margin-left: -4px;
 }
+
+/* Settings → Word citations → Citation styles: the files of the vault's Styles folder. */
+.rca-style-list {
+  list-style: none;
+  margin: var(--size-4-2) 0 0;
+  padding-left: 0;
+}
+
+.rca-style-list .rca-style-note {
+  color: var(--text-faint);
+}
+
+.rca-style-list .is-unusable {
+  color: var(--text-error);
+}
+
+.rca-style-list li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--size-4-1);
+}
+
+.rca-style-list .rca-style-remove {
+  margin-left: auto;
+  padding: var(--size-2-1);
+}

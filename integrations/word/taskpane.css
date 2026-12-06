@@ -617,3 +617,31 @@ button.is-busy {
     opacity: 1;
   }
 }
+
+/* The citation style dialog: the heading over the Styles folder's styles (or how to add one), and
+   the preview of the picked style. */
+.dialog-group {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  margin-top: var(--space-l);
+}
+
+.style-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  font-size: var(--font-s);
+  margin-top: var(--space-l);
+  padding: var(--space-s) var(--space-m);
+}
+
+.style-preview p {
+  margin: 0 0 var(--space-xs);
+}
+
+.style-preview p:first-child {
+  font-weight: 600;
+}
+
+.style-preview.is-error {
+  color: var(--delete);
+}

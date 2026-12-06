@@ -7,6 +7,7 @@ import { addedTime, filterLiteratureEntries, formatCreatorsShort } from "../lite
 import { isInsideFolder } from "../paths.js";
 import { RENEW_WITHIN_DAYS, ensureCertificate, isCertificateTrusted, trustCertificate, untrustCertificate } from "./certificate.js";
 import { contentTypeFor, sendJson } from "./http.js";
+import { builtInStyles, collectStyles, readStyleFiles } from "./styles.js";
 
 // The https://localhost server the Word add-in talks to, and the certificate it needs trusted.
 export class WordServer {
@@ -77,6 +78,11 @@ export class WordServer {
     await this.plugin.saveSettings();
   }
 
+  // The citation styles in the vault's Styles folder, each usable or with its problem (styles.js).
+  async vaultStyles(files = addinFiles) {
+    return collectStyles(await readStyleFiles(this.plugin.app.vault), builtInStyles(files));
+  }
+
   // The Word task pane's API: GET only. No response has CORS headers, so other web pages can't read
   // anything from it. The task pane's own files come from main.js (esbuild.word.mjs), not the plugin
   // folder: a plugin installed from the community list has only main.js, manifest.json and styles.css.
@@ -123,6 +129,16 @@ export class WordServer {
         .filter((frontmatter) => frontmatter && keys.has(String(frontmatter.citekey)))
         .map(literatureToCsl);
       return sendJson(response, 200, items);
+    }
+    // The styles in the vault's Styles folder that the task pane can use (styles.js), and one of
+    // them ready to render: a dependent style comes with its parent's XML.
+    if (url.pathname === "/api/styles" || url.pathname === "/api/style") {
+      const usable = (await this.vaultStyles(files)).filter((style) => style.problems.length === 0);
+      if (url.pathname === "/api/styles") return sendJson(response, 200, usable.map(({ id, label, locale }) => ({ id, label, locale })));
+      const style = usable.find((candidate) => candidate.id === url.searchParams.get("id"));
+      if (!style) return sendJson(response, 404, { error: "No such style in the Styles folder" });
+      const { id, label, locale, apa, xml, localeXml } = style;
+      return sendJson(response, 200, { id, label, locale, apa, xml, localeXml });
     }
     const relative = url.pathname === "/" ? "taskpane.html" : decodeURIComponent(url.pathname.slice(1));
     if (!Object.hasOwn(files, relative)) return sendJson(response, 404, { error: "Not found" });

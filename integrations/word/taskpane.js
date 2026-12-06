@@ -24,6 +24,8 @@ const LEGACY_BIB_TAGS = ["mmscholar-bib", "mmrag-bib"];
 const LEGACY_CITE_TAG = "mmrag-cite:";
 const SETTINGS_LEGACY_CITATIONS = "mmragCitations";
 const SETTINGS_STYLE = "rcaStyle";
+// The document's copy of a style from the Styles folder in Obsidian (loadStyle).
+const SETTINGS_STYLE_COPY = "rcaStyleCopy";
 const SETTINGS_LEGACY_STYLES = ["mmscholarStyle", "mmragStyle"];
 const STYLES = {
   // apa: APA rules citeproc doesn't apply by itself (citations.js: spellOutLoneEtAl, narrativeAnd).
@@ -66,7 +68,7 @@ Office.onReady(({ host }) => {
     setStatus("This version of Word is too old: citations use Word fields, which need Word 16.70 or later.", true);
     return;
   }
-  document.getElementById("style-name").textContent = STYLES[currentStyleId()].label;
+  document.getElementById("style-name").textContent = styleLabel(currentStyleId());
   // The style's dialog waits for a choice first; refreshing then shows its own progress.
   document.getElementById("change-style").onclick = () => void run(changeStyle);
   const searchBox = document.getElementById("search");
@@ -426,7 +428,7 @@ async function insertCitation() {
 // The text a new citation gets when rendered on its own. Refresh renders it again among the rest
 // of the document, which only differs for disambiguation (2012a) or numbering.
 async function previewCitationText(cites, form, items) {
-  const style = STYLES[currentStyleId()];
+  const style = await loadStyle(currentStyleId());
   const keys = Array.from(new Set(cites.map(({ key }) => key)));
   const engine = await createEngine(style, items);
   engine.updateItems(keys);
@@ -463,11 +465,24 @@ async function updateCitation() {
   return message || (keys.length === 0 ? "Citation deleted" : "Citation updated");
 }
 
-// Picks the citation style in a dialog and, after confirmation, reformats the whole document.
+// Picks the citation style in a dialog and, after confirmation, reformats the whole document. The
+// built-in styles come first, then those in the Styles folder of the vault (Obsidian's styles.js);
+// the picked one is previewed with references from the document, or the newest in the library.
 async function changeStyle() {
-  const count = await Word.run(async (context) => (await readOurFields(context)).citations.length);
+  const cited = await Word.run(async (context) => (await readOurFields(context)).citations);
+  const count = cited.length;
   const now = currentStyleId();
-  const choices = Object.entries(STYLES).map(([id, style]) => {
+  let folder = [];
+  try {
+    folder = await fetchJson("/api/styles");
+  } catch {
+    folder = [];
+  }
+  const builtIn = Object.entries(STYLES).map(([id, style]) => ({ id, label: style.label }));
+  const fromFolder = folder.map(({ id, label }) => ({ id, label }));
+  const copy = savedCopy(now);
+  if (copy && !fromFolder.some(({ id }) => id === now)) fromFolder.push({ id: now, label: `${copy.label} (saved in this document)` });
+  const choices = [...builtIn, ...fromFolder].map(({ id, label: text }) => {
     const input = document.createElement("input");
     input.type = "radio";
     input.name = "style-choice";
@@ -476,25 +491,97 @@ async function changeStyle() {
     const row = document.createElement("li");
     const label = document.createElement("label");
     label.className = "dialog-check";
-    label.append(input, document.createTextNode(style.label));
+    label.append(input, document.createTextNode(text));
     row.append(label);
     return { row, input };
   });
+  const rows = choices.map(({ row }) => row);
+  const note = document.createElement("li");
+  note.className = "dialog-group";
+  if (fromFolder.length > 0) {
+    note.textContent = "Added in Obsidian";
+    rows.splice(builtIn.length, 0, note);
+  } else {
+    note.textContent = "Add other styles in Obsidian: Settings → Read Cite + Agents → Citation styles.";
+    rows.push(note);
+  }
+  const preview = document.createElement("li");
+  preview.className = "style-preview";
+  rows.push(preview);
+  const sample = await previewSample(cited);
+  let shown = 0;
+  const showPreview = async () => {
+    const picked = (choices.find(({ input }) => input.checked) || {}).input;
+    const ticket = ++shown;
+    if (!picked || !sample) {
+      preview.hidden = true;
+      return;
+    }
+    let lines;
+    try {
+      lines = await renderPreview(await loadStyle(picked.value, { keep: false }), sample);
+    } catch (error) {
+      lines = { error: `This style can't be used here: ${error.message || error}` };
+    }
+    if (ticket !== shown) return;
+    preview.hidden = false;
+    preview.classList.toggle("is-error", Boolean(lines.error));
+    preview.replaceChildren(...(lines.error ? [lines.error] : [lines.citation, ...lines.entries]).map((line) => {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = line;
+      return paragraph;
+    }));
+  };
+  for (const { input } of choices) input.addEventListener("change", () => void showPreview());
+  void showPreview();
   const answer = await showDialog({
     title: "Citation style",
     text: count === 0
       ? "This document has no citations yet; new ones will use the style you pick."
       : `Changing the style reformats ${count === 1 ? "the 1 citation" : `all ${count} citations`} and the bibliography in this document. Citations you chose to keep as edited by hand stay as they are.`,
-    rows: choices.map(({ row }) => row),
+    rows,
     buttons: [{ label: "Cancel", value: false }, { label: "Reformat", value: true, primary: true }]
   });
   const picked = (choices.find(({ input }) => input.checked) || {}).input;
   if (!answer || !picked || picked.value === now) return "Citation style unchanged";
-  Office.context.document.settings.set(SETTINGS_STYLE, picked.value);
+  // Before anything is saved: a folder style that can't be had leaves the document as it was.
+  const style = await loadStyle(picked.value, { keep: false });
+  const settings = Office.context.document.settings;
+  if (STYLES[picked.value]) settings.remove(SETTINGS_STYLE_COPY);
+  else settings.set(SETTINGS_STYLE_COPY, style);
+  settings.set(SETTINGS_STYLE, picked.value);
   await saveSettings();
-  document.getElementById("style-name").textContent = STYLES[picked.value].label;
+  document.getElementById("style-name").textContent = style.label;
   const message = await refreshDocument();
-  return message || `Reformatted as ${STYLES[picked.value].label}`;
+  return message || `Reformatted as ${style.label}`;
+}
+
+// Up to two references to preview styles with: the document's first ones, else the newest in the
+// library. Null when there are none (an empty document with Obsidian closed).
+async function previewSample(cited) {
+  let keys = Array.from(new Set(cited.flatMap(({ data }) => data.keys))).slice(0, 2);
+  const embedded = Object.assign({}, ...cited.map(({ data }) => data.items));
+  if (keys.length === 0) {
+    try {
+      keys = (await fetchJson("/api/recent?limit=2")).map(({ citekey }) => citekey);
+    } catch {
+      keys = [];
+    }
+  }
+  const byId = { ...embedded, ...((keys.length > 0 && await fetchItems(keys)) || {}) };
+  keys = keys.filter((key) => byId[key]);
+  return keys.length > 0 ? { keys, byId } : null;
+}
+
+// A citation of the sample references and their bibliography entries, as plain text.
+async function renderPreview(style, { keys, byId }) {
+  const engine = await createEngine(style, byId);
+  engine.updateItems(keys);
+  if (style.apa) spellOutLoneEtAl(engine, keys, byId);
+  engine.setOutputFormat("text");
+  const citation = renderCitation(engine, { cites: keys.map((key) => ({ key })), form: "normal" }, byId, { apa: style.apa });
+  const bibliography = engine.makeBibliography();
+  return { citation, entries: bibliography ? bibliography[1].map((entry) => entry.trim()) : [] };
 }
 
 // The bibliography goes in a new paragraph after the selection, under a "References" heading.
@@ -519,7 +606,7 @@ async function insertBibliography() {
 // Re-renders every citation and the bibliography. Reference data comes from the library when
 // Obsidian is reachable (and is then saved into the fields), otherwise from the fields themselves.
 async function refreshDocument() {
-  const style = STYLES[currentStyleId()];
+  const style = await loadStyle(currentStyleId());
   let offline = false;
   let missing = [];
   let orphaned = [];
@@ -856,13 +943,48 @@ function matchFont(range, font) {
 
 // --- helpers --------------------------------------------------------------------------------
 
+// The style to render with: a built-in one, or one from the Styles folder in Obsidian, by its CSL
+// id. A document keeps a copy of its folder style, so it still renders with Obsidian closed, on
+// another computer, or after the file left the folder; the copy follows the folder's file whenever
+// Obsidian has it (keep: false only reads). Never falls back to another style: that would
+// reformat the document without asking.
+async function loadStyle(id, { keep = true } = {}) {
+  if (STYLES[id]) return STYLES[id];
+  let fresh = null;
+  try {
+    fresh = await fetchJson(`/api/style?id=${encodeURIComponent(id)}`);
+  } catch {
+    fresh = null;
+  }
+  const copy = savedCopy(id);
+  if (!fresh) {
+    if (copy) return copy;
+    throw new Error(`The citation style ${id} isn't among the styles of Read Cite + Agents, or Obsidian isn't running. Add it in Obsidian (Settings → Read Cite + Agents → Citation styles), or pick another style.`);
+  }
+  if (keep && JSON.stringify(copy) !== JSON.stringify(fresh)) {
+    Office.context.document.settings.set(SETTINGS_STYLE_COPY, fresh);
+    await saveSettings();
+  }
+  return fresh;
+}
+
+function savedCopy(id) {
+  const copy = Office.context.document.settings.get(SETTINGS_STYLE_COPY);
+  return copy && copy.id === id && copy.xml ? copy : null;
+}
+
+function styleLabel(id) {
+  return STYLES[id]?.label || savedCopy(id)?.label || "Citation style";
+}
+
 async function createEngine(style, itemsById) {
   const [styleXml] = await Promise.all([
-    fetchText(style.file),
+    style.xml || fetchText(style.file),
     ...Object.values(LOCALE_FILES).map(fetchText)
   ]);
   const sys = {
-    retrieveLocale: (lang) => textCache.get(LOCALE_FILES[lang]) || textCache.get(LOCALE_FILES["en-US"]),
+    // A folder style's language may come with it from the folder (locales-xx-XX.xml).
+    retrieveLocale: (lang) => (lang === style.locale && style.localeXml) || textCache.get(LOCALE_FILES[lang]) || textCache.get(LOCALE_FILES["en-US"]),
     retrieveItem: (id) => itemsById[id]
   };
   return new CSL.Engine(sys, styleXml, style.locale, true);
@@ -924,7 +1046,9 @@ function toBase64(bytes) {
 
 function currentStyleId() {
   const saved = [SETTINGS_STYLE, ...SETTINGS_LEGACY_STYLES].map((name) => Office.context.document.settings.get(name)).find(Boolean);
-  return STYLES[saved] ? saved : "apa";
+  if (STYLES[saved]) return saved;
+  // A style from the Styles folder, by its CSL id (a URL).
+  return typeof saved === "string" && /^https?:\/\//.test(saved) ? saved : "apa";
 }
 
 function saveSettings() {

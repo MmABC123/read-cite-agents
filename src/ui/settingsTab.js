@@ -43,7 +43,7 @@ export class RcaSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("rca-settings");
     this.renderReloadNotice(containerEl);
-    const context = { app: this.app, plugin, refresh: () => this.display(), checks: createChecks(plugin) };
+    const context = { app: this.app, plugin, refresh: () => this.redraw(), checks: createChecks(plugin) };
 
     const sections = new Map();
     renderStatus(containerEl, context, (feature) => sections.get(feature));
@@ -66,6 +66,15 @@ export class RcaSettingTab extends PluginSettingTab {
         }
       }
     });
+  }
+
+  // Draws the page again after a change made on it, where it was rather than back at the top. The
+  // page scrolls in its own element or in the one around it, depending on the Obsidian version.
+  redraw() {
+    const scrollers = [this.containerEl, this.containerEl.parentElement].filter(Boolean);
+    const tops = scrollers.map((el) => el.scrollTop);
+    this.display();
+    scrollers.forEach((el, index) => { el.scrollTop = tops[index]; });
   }
 
   // The feature switches, one list: a module with a base feature (Full text, AI) is one switch; the
@@ -93,7 +102,7 @@ export class RcaSettingTab extends PluginSettingTab {
   async setSwitch(id, on) {
     this.plugin.settings.modules = switchFeature(this.plugin.settings.modules, id, on);
     await this.plugin.saveSettings();
-    this.display();
+    this.redraw();
   }
 
   // A folding group: a title row (chevron, name, description) and a body drawn when it opens.
