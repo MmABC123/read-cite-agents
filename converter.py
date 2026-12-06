@@ -40,6 +40,12 @@ SCAN_MIN_COVERAGE = 0.8
 # figure has fewer, and Docling rightly leaves out the words inside figures).
 LOST_SHARE = 0.3
 LOST_MIN_CHARACTERS = 800
+# Characters Docling misreads where pypdfium2 reads them right: digits as Greek-block characters
+# (0-7 as U+0376-U+037D, 9 as U+037F) in Springer Nature PDFs ("ͷͼͶ adolescents" for "160"), and
+# ligatures as their glyph names ("signi /uniFB01 cant"). Past this many more than the PDF's own text
+# has, the page is read again with pypdfium2.
+MISREAD = re.compile("[\u0376-\u037d\u037f]|/uni[0-9A-Fa-f]{4}")
+MISREAD_MIN = 1
 DISPLAY_FORMULA = re.compile(r"\$\$(.+?)\$\$", re.S)
 UNDECODED_FORMULA = "<!-- formula-not-decoded -->"
 # Docling's formula model (CodeFormulaV2) may write up to 8192 tokens for each formula, on the CPU,
@@ -267,6 +273,7 @@ def text_quality(text: str) -> dict:
     han = len(re.findall("[%s]" % HAN, characters))
     unmapped = sum(1 for char in characters if char == "�" or 0xE000 <= ord(char) <= 0xF8FF)
     return {
+        "misread": len(MISREAD.findall(characters)),
         "characters": len(characters),
         "all_characters": all_characters,
         "han": han,
@@ -310,6 +317,7 @@ def survey_pages(input_path: Path):
                 "characters": quality["all_characters"],
                 "han": quality["han"],
                 "quote_garble": quality["quote_garble"],
+                "misread": quality["misread"],
                 "scan": quality["all_characters"] < SCAN_MAX_CHARACTERS and coverage >= SCAN_MIN_COVERAGE,
                 "garbled": is_garbled(quality),
             })
@@ -322,14 +330,16 @@ def survey_pages(input_path: Path):
 
 def page_problem(text: str, survey: dict) -> bool:
     """Whether Docling's text of a page is garbled (with far more quotes or slashes between Chinese
-    characters than the PDF's own text has), or lost much of the text the PDF has."""
+    characters, or misread digits and ligatures, than the PDF's own text has), or lost
+    much of the text the PDF has."""
     quality = text_quality(text)
     if is_garbled(quality):
         return True
     if not survey:
         return False
     quotes = quality["han"] >= MIN_HAN and quality["quote_garble"] > max(2 * survey["quote_garble"], survey["quote_garble"] + GARBLED_CJK)
-    return quotes or (survey["characters"] >= LOST_MIN_CHARACTERS and quality["all_characters"] < LOST_SHARE * survey["characters"])
+    misread = quality["misread"] >= survey.get("misread", 0) + MISREAD_MIN
+    return quotes or misread or (survey["characters"] >= LOST_MIN_CHARACTERS and quality["all_characters"] < LOST_SHARE * survey["characters"])
 
 
 def ocr_failed(text: str, survey: dict) -> bool:
