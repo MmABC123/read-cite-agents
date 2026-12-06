@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatCliError, isTurnLimit, parseJsonOutput } from "../src/ai/cli.js";
-import { AI_PROVIDERS, aiProvider, migrateModelSettings, providerConfig } from "../src/ai/providers.js";
+import { readFileSync } from "node:fs";
+import { createCodexReader, ensureLockedDown, forgetLockdownChecks, formatCliError, isTurnLimit, parseJsonOutput } from "../src/ai/cli.js";
+import { AI_PROVIDERS, CODEX_DISABLED_FEATURES, aiProvider, migrateModelSettings, providerConfig } from "../src/ai/providers.js";
 
 const flag = (args, name) => args[args.indexOf(name) + 1];
 
@@ -74,4 +75,102 @@ test("old model settings carry over to the two tiers", () => {
   assert.equal(settings.claudeModel, "opus");
   assert.equal(settings.claudeFastModel, "opus");
   assert.equal(run({ claudeModel: "opus", claudeFastModel: "haiku" }).changed, false, "already migrated");
+});
+
+test("Codex: every tool feature off, read-only, no user config, rules, AGENTS.md or saved session", () => {
+  const codex = AI_PROVIDERS.codex;
+  const strict = { type: "object", properties: { a: { type: "string" } }, required: ["a"], additionalProperties: false };
+  const { args, files } = codex.command({ model: "gpt-6-luna", effort: "high", schema: strict });
+  assert.equal(args[0], "exec");
+  for (const name of ["--json", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check"]) assert.ok(args.includes(name), name);
+  assert.equal(flag(args, "--sandbox"), "read-only");
+  for (const feature of CODEX_DISABLED_FEATURES) assert.ok(args.includes(`--disable=${feature}`), feature);
+  for (const feature of ["shell_tool", "unified_exec", "code_mode_host", "view_image", "multi_agent", "apps", "plugins", "computer_use"]) assert.ok(CODEX_DISABLED_FEATURES.includes(feature), feature);
+  assert.ok(args.includes("web_search=disabled"));
+  assert.ok(args.includes("project_doc_max_bytes=0"));
+  assert.equal(flag(args, "--model"), "gpt-6-luna");
+  assert.ok(args.includes("model_reasoning_effort=high"));
+  assert.equal(flag(args, "--output-schema"), "schema.json");
+  assert.deepEqual(files, [{ name: "schema.json", content: JSON.stringify(strict) }]);
+  assert.ok(codex.command({ model: "m", web: true }).args.includes("web_search=live"), "web: web search only");
+  // A schema strict structured output can't take goes into the prompt instead.
+  const loose = { type: "object", properties: { a: { type: "string" } } };
+  const plain = codex.command({ model: "m", schema: loose });
+  assert.ok(!plain.args.includes("--output-schema") && plain.files.length === 0);
+  assert.match(codex.prompt("Fill it in.", loose), /^Fill it in\.\n\nAnswer with a single JSON object.*"properties"/s);
+  assert.equal(codex.prompt("Hi", strict), "Hi");
+  assert.deepEqual(providerConfig({ aiProvider: "codex" }), { command: "codex", model: "gpt-6.2-sol", effort: "medium" });
+  assert.deepEqual(providerConfig({ aiProvider: "codex", codexFastModel: "", codexFastEffort: "xhigh" }, codex, { role: "fast" }), { command: "codex", model: "gpt-6-luna", effort: "xhigh" });
+});
+
+const events = (...list) => list.map((event) => JSON.stringify(event)).join("\n") + "\n";
+
+test("Codex's events: the last message is the answer; a tool use drops it", () => {
+  const seen = [];
+  const reader = createCodexReader((text) => seen.push(text));
+  reader.push(events(
+    { type: "thread.started", thread_id: "t" },
+    { type: "item.completed", item: { id: "0", type: "error", message: "Code Mode is unavailable because code-mode host is disabled." } },
+    { type: "turn.started" },
+    { type: "item.completed", item: { id: "1", type: "agent_message", text: "Let me look." } }
+  ).slice(0, -5));
+  reader.push(`${events({ type: "item.completed", item: { id: "1", type: "agent_message", text: "Let me look." } }).slice(-5)}${events(
+    { type: "item.completed", item: { id: "2", type: "agent_message", text: "{\"a\":\"ok\"}" } },
+    { type: "turn.completed", usage: { input_tokens: 1200, cached_input_tokens: 1000, output_tokens: 20 } }
+  )}`);
+  assert.deepEqual(reader.finish(), { result: "{\"a\":\"ok\"}", usage: { input_tokens: 1200, output_tokens: 20 } });
+  assert.deepEqual(seen, ["Let me look.", "{\"a\":\"ok\"}"]);
+
+  const used = createCodexReader();
+  used.push(events({ type: "item.started", item: { id: "1", type: "command_execution", command: "cat x" } }));
+  assert.equal(used.blocked, "command_execution", "spawnCli stops it at once");
+  used.push(events({ type: "item.completed", item: { id: "2", type: "agent_message", text: "secret" } }));
+  assert.equal(used.finish().is_error, true);
+
+  const searched = [];
+  const web = createCodexReader(null, (name) => searched.push(name), { web: true });
+  web.push(events({ type: "item.started", item: { id: "1", type: "web_search", query: "q" } }, { type: "item.completed", item: { id: "2", type: "agent_message", text: "Found." } }));
+  assert.equal(web.blocked, null);
+  assert.equal(web.finish().result, "Found.");
+  assert.deepEqual(searched, ["web_search"]);
+  const offline = createCodexReader();
+  offline.push(events({ type: "item.started", item: { id: "1", type: "web_search", query: "q" } }));
+  assert.equal(offline.blocked, "web_search", "no web search without the switch");
+
+  const failed = createCodexReader();
+  failed.push(events({ type: "error", message: "The 'x' model is not supported." }, { type: "turn.failed", error: { message: "The 'x' model is not supported." } }));
+  assert.deepEqual(failed.finish(), { is_error: true, result: "The 'x' model is not supported." });
+  assert.equal(formatCliError(null, "Reading additional input from stdin...\nError: Unknown feature flag: shell_tool\n", 2, { label: "Codex" }), "Codex doesn't know \"shell_tool\", one of the settings Read Cite + Agents uses to turn its tools off, so it can't be used safely in this version. Update Read Cite + Agents, or choose another AI.");
+});
+
+test("a Codex version that can read a file is refused; one that can't is checked once", async () => {
+  forgetLockdownChecks();
+  const settings = { aiProvider: "codex" };
+  let calls = 0;
+  const reads = async (provider, { prompt }) => {
+    calls += 1;
+    return { result: readFileSync(/Read the file (\S+) and/.exec(prompt)[1], "utf8").trim() };
+  };
+  const version = async () => "codex-cli 9.9.9";
+  await assert.rejects(ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: reads, version }), /could read a file/);
+  await assert.rejects(ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: reads, version }), /could read a file/);
+  assert.equal(calls, 1, "refused for the rest of the session without asking again");
+
+  calls = 0;
+  const cant = async () => {
+    calls += 1;
+    return { result: "UNREADABLE" };
+  };
+  const older = async () => "codex-cli 1.0.0";
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: cant, version: older });
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: cant, version: older });
+  assert.equal(calls, 1);
+
+  const offline = async () => {
+    throw new Error("network down");
+  };
+  const newer = async () => "codex-cli 2.0.0";
+  await assert.rejects(ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: offline, version: newer }), /network down/);
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: cant, version: newer });
+  forgetLockdownChecks();
 });

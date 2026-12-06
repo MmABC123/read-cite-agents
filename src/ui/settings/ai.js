@@ -14,7 +14,7 @@ export function renderAiSettings(containerEl, { plugin, refresh, checks }) {
   // A choice only once there is more than one.
   if (AI_PROVIDER_IDS.length > 1) new Setting(containerEl)
     .setName("AI provider")
-    .setDesc("Neither can read or change your vault.")
+    .setDesc("None of them can read or change your vault.")
     .addDropdown((dropdown) => {
       for (const id of AI_PROVIDER_IDS) dropdown.addOption(id, AI_PROVIDERS[id].label);
       dropdown.setValue(provider.id).onChange(async (value) => {

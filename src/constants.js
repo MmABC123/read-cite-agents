@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS = {
   // Which viewer opens reference PDFs: "reader" (Read Cite + Agents) or "obsidian".
   pdfViewer: "reader",
   // The AI for chat, paper Q&A and structured tasks (see src/ai/providers.js): ChatGPT (the user's
-  // ChatGPT plan, after Continue with ChatGPT) by default, or Claude Code.
+  // ChatGPT plan, after Continue with ChatGPT) by default, Claude Code or Codex.
   aiProvider: "chatgpt",
   claudeCliPath: "claude",
   // Two tiers (providers.js providerConfig): the main model for what needs judgement, the fast one
@@ -14,6 +14,12 @@ export const DEFAULT_SETTINGS = {
   claudeEffort: "medium",
   claudeFastModel: "haiku",
   claudeFastEffort: "medium",
+  // Codex (providers.js): the CLI and its models, empty for the defaults.
+  codexCliPath: "codex",
+  codexModel: "",
+  codexEffort: "medium",
+  codexFastModel: "",
+  codexFastEffort: "medium",
   // ChatGPT (chatgpt.js): its models, empty for the defaults. The sign-in itself is in the keychain.
   chatgptModel: "",
   chatgptEffort: "medium",

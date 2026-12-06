@@ -1,20 +1,36 @@
 import * as os from "os";
 import * as path from "path";
+import { isStrictSchema } from "./chatgpt.js";
 
-// The AIs Read Cite + Agents can call: Claude Code (a command-line tool) and ChatGPT (the user's
-// ChatGPT plan through "Sign in with ChatGPT", chatgpt.js). Each provider turns one
+// The AIs Read Cite + Agents can call: Claude Code and Codex (command-line tools) and ChatGPT (the
+// user's ChatGPT plan through "Sign in with ChatGPT", chatgpt.js). Each provider turns one
 // request (a prompt, an optional JSON schema, whether to stream) into a command line, and its output
 // back into the shape the rest of the plugin uses: { result, structured_output, session_id }.
 //
 // The tool must never read or change the vault or run commands. By default it has no tools at all;
 // with `web` (a chat's web-search switch) it may search the web and read web pages, nothing else.
 // Claude Code honours `--tools` (only the listed built-in tools exist); `--strict-mcp-config` keeps
-// the claude.ai account's connectors out.
+// the claude.ai account's connectors out. Codex has no such switch: its tools are turned off one by
+// one (CODEX_DISABLED_FEATURES), its answers are dropped if it uses a tool anyway (cli.js
+// createCodexReader), and each Codex version is first checked to be unable to read a file (cli.js
+// ensureLockedDown).
 //
 // Searching and reading pages takes turns, so `web` adds WEB_TURNS to the caller's turn limit.
 
 export const WEB_TURNS = 8;
 const CLAUDE_WEB_TOOLS = "WebSearch,WebFetch";
+
+// Codex features that give the model a way to run code, read files or reach other apps. With these
+// off (checked with codex-cli 0.166), its one remaining file tool fails closed ("code-mode host is
+// disabled"), also for helper agents it starts. A name Codex doesn't know makes it refuse to run,
+// so a renamed feature stops the plugin instead of leaving a tool on.
+export const CODEX_DISABLED_FEATURES = [
+  "shell_tool", "unified_exec", "unified_exec_tty", "code_mode_host", "code_mode_interrupt", "view_image",
+  "apps", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "computer_use",
+  "image_generation", "multi_agent", "collaboration_modes", "plugins", "remote_plugin", "skill_search",
+  "skill_mcp_dependency_install", "tool_search_always_defer_mcp_tools", "tool_suggest", "in_app_browser",
+  "hooks", "goals", "sleep_tool", "workspace_dependencies", "worktrees", "mentions_v2"
+];
 
 export const AI_PROVIDERS = {
   claude: {
@@ -50,6 +66,49 @@ export const AI_PROVIDERS = {
       return payload;
     }
   },
+  // OpenAI's Codex, signed in with the user's ChatGPT account. It runs in an empty folder of its own
+  // (cli.js), with the user's Codex settings, rules and AGENTS.md files left out, a read-only
+  // sandbox, and no session saved.
+  codex: {
+    id: "codex",
+    label: "Codex",
+    defaultCommand: "codex",
+    defaultModel: "gpt-6.2-sol",
+    defaultFastModel: "gpt-6-luna",
+    modelPlaceholder: "gpt-6.2-sol",
+    modelHelp: "A model your ChatGPT plan includes in Codex.",
+    efforts: ["low", "medium", "high", "xhigh"],
+    defaultEffort: "medium",
+    candidates: () => ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", path.join(os.homedir(), ".local/bin/codex")],
+    loginHelp: "Run \"codex login status\" in Terminal, then \"codex login\" if needed.",
+    settingsKeys: { command: "codexCliPath", model: "codexModel", effort: "codexEffort", fastModel: "codexFastModel", fastEffort: "codexFastEffort" },
+    lockedDown: true,
+    // → { args, files }: `files` ([{ name, content }]) are written to the run's own folder first;
+    // the prompt goes on stdin. A schema OpenAI's strict structured output can't take goes into the
+    // prompt as a guide instead (prompt below), and the answer is read leniently.
+    command({ model, effort = "", schema, web = false }) {
+      const strict = schema && isStrictSchema(schema);
+      const args = [
+        "exec", "--json",
+        "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check",
+        "--sandbox", "read-only",
+        ...CODEX_DISABLED_FEATURES.map((feature) => `--disable=${feature}`),
+        "-c", `web_search=${web ? "live" : "disabled"}`,
+        "-c", "project_doc_max_bytes=0",
+        ...(model ? ["--model", model] : []),
+        ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []),
+        ...(strict ? ["--output-schema", "schema.json"] : [])
+      ];
+      return { args, files: strict ? [{ name: "schema.json", content: JSON.stringify(schema) }] : [] };
+    },
+    prompt(prompt, schema) {
+      if (!schema || isStrictSchema(schema)) return prompt;
+      return `${prompt}\n\nAnswer with a single JSON object, and nothing else, that follows this JSON schema:\n${JSON.stringify(schema)}`;
+    },
+    normalize(payload) {
+      return payload;
+    }
+  },
   // No command: requests go to OpenAI's Responses API on the signed-in ChatGPT account (chatgpt.js).
   chatgpt: {
     id: "chatgpt",
@@ -66,7 +125,7 @@ export const AI_PROVIDERS = {
 };
 
 // In the order the settings list them; the first is the default.
-export const AI_PROVIDER_IDS = ["chatgpt", "claude"];
+export const AI_PROVIDER_IDS = ["chatgpt", "claude", "codex"];
 
 export function aiProvider(settings) {
   return AI_PROVIDERS[settings?.aiProvider] || AI_PROVIDERS[AI_PROVIDER_IDS[0]];
