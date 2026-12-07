@@ -6,12 +6,46 @@ A reference library inside Obsidian: collect papers, read and annotate their PDF
 
 Desktop only (macOS, Windows, Linux).
 
+## See it work
+
+**Ask the Agent a research question.** It searches and reads your papers, and every claim cites a paper and page. Click a citation and the PDF opens on the quoted sentence.
+
+![The Agent answers a question about sleep and memory from the library, and a citation opens the PDF on the quoted sentence](assets/demo/agent-question.gif)
+
+**Ask about a passage while you read.** Select it in the PDF, choose Ask, and get a plain-words answer with page citations, including what the paper does not establish.
+
+![A passage selected in the PDF is asked about on the paper's Ask tab, and a page citation opens its source](assets/demo/ask-about-passage.gif)
+
+**Check a paragraph's citations from another AI app.** Here Codex reads the cited papers through the MCP server and gives each citation a verdict, with page, quote and suggested wording.
+
+![Codex checks three citations in a paragraph against the papers in the library](assets/demo/check-citations.gif)
+
+**Cite in Word.** Search the library from Word, insert citations, add the bibliography, and change the style.
+
+![Citations and a bibliography are inserted in Word from the library, then reformatted in GB/T 7714](assets/demo/word-citations.gif)
+
+**Add papers from their PDFs.** Drop PDFs on the library: each is identified by its DOI or title and checked against its own text before it is added, and its full text is converted for search and the AI.
+
+![Three PDFs dropped on the library are identified, verified and added with their full text](assets/demo/add-from-pdf.gif)
+
+**Save the paper you're reading in the browser.** Click the extension on a paper's page: it confirms the reference with the DOI registry, checks the PDF is this paper, and saves both to your library.
+
+![The browser extension confirms a PLoS ONE paper with the registry, checks its PDF and saves it, and the reference opens in Obsidian](assets/demo/save-from-browser.gif)
+
+**Add a reference from a loose citation.** Tell the AI help what you know. It searches Crossref and OpenAlex, checks the DOI and your library, and fills the form. Nothing is saved until you click Create.
+
+![The AI help turns "Walker and Stickgold 2004, the Neuron review" into a filled reference form, which is then created](assets/demo/ai-reference.gif)
+
+**Highlight and comment as you read.** Highlight or underline in four colours, add a comment, and find every annotation in the reference's Annotations tab.
+
+![Passages in a PDF are highlighted, one with a comment, and the annotations are listed and filtered in the Annotations tab](assets/demo/pdf-annotations.gif)
+
 ## Features
 
 - **Reference library**: references as notes in your vault (`ReadCiteAgents/References`), with collections, a library table, and import from DOI, ISBN, arXiv, BibTeX, RIS and other formats. Metadata is looked up online.
 - **Save from the browser**: a Chrome or Edge extension saves the paper you're reading, with its PDF when you have access, the way Add from PDF does: it counts as verified only when the registry record agrees with the page.
 - **Add from PDF**: drop PDFs on the library and each is identified by its DOI or title. A reference counts as verified only when the PDF's own text agrees with the registry record. The PDF is copied into the library and linked.
-- **PDF reader**: highlights, notes and pen annotations, kept with the reference.
+- **PDF reader**: highlight or underline passages in four colours and comment on them, saved in the reference's note.
 - **Full text and search** (optional): converts PDFs and Word files to Markdown with [Docling](https://github.com/docling-project/docling), so you and the AI can search and read them page by page.
 - **AI** (optional): an Agent for research questions over your whole library (and questions about the library itself, such as what a collection holds), "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`.
 - **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714 built in, or any CSL style you add), and read-only access to the library over MCP from Claude, Codex, Gemini and other apps that run local MCP servers.
