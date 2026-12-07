@@ -6,7 +6,7 @@
 // A line break joins words with a space, except in CJK text and after a hyphen that splits a word
 // across lines ("exam-" + "ple" finds "example").
 
-const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
+const CJK = /[\u3000-\u303F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
 
 export function normalizeQuery(query) {
   return String(query || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();

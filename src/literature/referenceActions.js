@@ -493,7 +493,7 @@ const WORD_TYPES = ".docx,application/vnd.openxmlformats-officedocument.wordproc
 // unless `accept` says otherwise), or null.
 function pickFile(accept = `.pdf,application/pdf,${WORD_TYPES}`) {
   return new Promise((resolve) => {
-    const input = document.createElement("input");
+    const input = activeDocument.createElement("input");
     input.type = "file";
     input.accept = accept;
     input.onchange = async () => {

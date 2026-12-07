@@ -21,7 +21,7 @@ export const MODULES = [
   {
     id: "ai",
     name: "AI",
-    description: "The Agent, Ask this paper, Reference AI help and AI search profiles, on your ChatGPT plan or Claude Code.",
+    description: "The Agent, Ask this paper, Reference AI help and AI search profiles, on your ChatGPT plan, Claude Code or Codex.",
     base: "ai",
     // Reads the full texts: with Full text off, only those already converted.
     usesFulltext: true,

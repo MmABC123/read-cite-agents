@@ -346,7 +346,7 @@ export class AddFromPdfModal extends Modal {
 // Resolves with [{ name, data }] for the PDFs chosen in the system file dialog (empty if none).
 export function pickPdfFiles() {
   return new Promise((resolve) => {
-    const input = document.createElement("input");
+    const input = activeDocument.createElement("input");
     input.type = "file";
     input.accept = ".pdf,application/pdf";
     input.multiple = true;

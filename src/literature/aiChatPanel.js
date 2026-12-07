@@ -42,7 +42,7 @@ export class AiChatPanel {
         : "Tell the AI about the work: paste its citation, a DOI or a link, or just authors and a year (Todd & Tamir, 2024), and add what it should know (the version you used, what kind of work it is). The AI looks things up, lets you choose when several works fit, checks your library and fills the form. Fields you typed are kept. Nothing is saved until you click Create."
     });
     const composer = container.createDiv({ cls: "rca-ai-chat-composer" });
-    this.input = composer.createEl("textarea", { placeholder: this.editing ? "e.g. check the pages against the DOI" : "e.g. 我要引 WVS 第七轮的数据，官网推荐的引用是… 我用的是 v6.0" });
+    this.input = composer.createEl("textarea", { placeholder: this.editing ? "e.g. check the pages against the DOI" : "e.g. the World Values Survey wave 7 data, version 6.0, as its website asks to cite it" });
     this.input.rows = 3;
     this.sendButton = composer.createEl("button", { cls: "mod-cta rca-ai-chat-send", text: "Send" });
     this.sendButton.onclick = () => (this.controller ? this.controller.abort() : void this.send());

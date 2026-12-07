@@ -500,7 +500,7 @@ export class LiteratureLibraryView extends ItemView {
   // instead of the whole row. The browser copies it when the drag starts, so it is removed at once.
   showDragChip(event, entries) {
     // The library may be in its own window: the chip goes into that window's page.
-    const chip = (event.target?.ownerDocument || document).body.createDiv({ cls: "rca-drag-chip" });
+    const chip = (event.target?.ownerDocument || activeDocument).body.createDiv({ cls: "rca-drag-chip" });
     setIcon(chip.createSpan({ cls: "rca-drag-chip-icon" }), entries.length > 1 ? "files" : "file-text");
     chip.createSpan({ cls: "rca-drag-chip-label", text: entries.length > 1 ? `${entries.length} references` : entries[0]?.title || entries[0]?.citekey || "Reference" });
     event.dataTransfer.setDragImage(chip, -12, -6);

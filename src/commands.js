@@ -101,7 +101,7 @@ export function registerCommands(plugin) {
     });
     if (on("agent")) plugin.addCommand({
       id: "open-assistant",
-      name: "Open Read Cite + Agents",
+      name: "Open the Agent",
       callback: () => plugin.agent.open()
     });
 }

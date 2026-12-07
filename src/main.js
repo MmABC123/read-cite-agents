@@ -43,6 +43,8 @@ export default class RcaPlugin extends Plugin {
     this.activeFeatures = activeFeatures(this.settings.modules);
     await this.createServices();
     this.applyAnnotationPalette(false);
+    // A window opened later gets the highlight colours too.
+    this.registerEvent(this.app.workspace.on("window-open", (win) => this.setPaletteVariables(win.doc)));
     this.registerViews();
     registerCommands(this);
     registerEvents(this);
@@ -188,7 +190,6 @@ export default class RcaPlugin extends Plugin {
     return leaf.view;
   }
 
-  // Deletes a conversation from the history, and from the views showing it.
   // Deletes conversations from the history (to the system trash) and closes them where they are open.
   async deleteConversations(ids) {
     for (const id of ids) {
@@ -237,10 +238,7 @@ export default class RcaPlugin extends Plugin {
   // the [!highlight|…] callouts in notes (through CSS variables on the body).
   applyAnnotationPalette(refresh = true) {
     setAnnotationPalette(this.settings.annotationColors);
-    for (const color of ANNOTATION_COLORS) {
-      const rgb = [1, 3, 5].map((at) => parseInt(color.hex.slice(at, at + 2), 16)).join(", ");
-      document.body.setCssProps({ [`--rca-hl-${color.id}`]: rgb });
-    }
+    for (const doc of this.windowDocuments()) this.setPaletteVariables(doc);
     if (!refresh) return;
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_PDF_READER)) {
       for (const page of leaf.view.pages || []) leaf.view.renderHighlights(page);
@@ -249,8 +247,26 @@ export default class RcaPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_REFERENCE_PANEL)) leaf.view.render?.();
   }
 
+  // The documents of the main window and of every popout window (a reader or the library opened in
+  // a window of its own): each has its own body, so each needs the colour variables.
+  windowDocuments() {
+    const docs = new Set([this.app.workspace.containerEl.ownerDocument]);
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const doc = leaf.view?.containerEl?.ownerDocument;
+      if (doc) docs.add(doc);
+    });
+    return docs;
+  }
+
+  setPaletteVariables(doc) {
+    for (const color of ANNOTATION_COLORS) {
+      const rgb = [1, 3, 5].map((at) => parseInt(color.hex.slice(at, at + 2), 16)).join(", ");
+      doc.body.setCssProps({ [`--rca-hl-${color.id}`]: rgb });
+    }
+  }
+
   onunload() {
-    for (const color of ANNOTATION_COLORS) document.body.style.removeProperty(`--rca-hl-${color.id}`);
+    for (const doc of this.windowDocuments()) for (const color of ANNOTATION_COLORS) doc.body.style.removeProperty(`--rca-hl-${color.id}`);
     this.wordServer?.stop();
     this.connectorServer?.stop();
     // A conversion still running would otherwise keep its Python process going.

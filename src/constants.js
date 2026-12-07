@@ -58,7 +58,7 @@ export const VIEW_TYPE_AGENT = "rca-assistant-view";
 
 export const VIEW_TYPE_LITERATURE = "rca-literature-library";
 export const VIEW_TYPE_PDF_READER = "rca-pdf-reader";
-// The Ask panel before it became a tab of the reference panel; its leaves are closed on load.
+// The reference panel in the right sidebar, with the selected reference's tabs (Ask among them).
 export const VIEW_TYPE_REFERENCE_PANEL = "rca-reference-panel";
 
 // Word add-in backend, next to Zotero's 23119. Word only loads add-ins over HTTPS, so the server

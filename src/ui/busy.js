@@ -47,14 +47,14 @@ export function elapsed(started, now = Date.now()) {
 // → { set(text), hide() }.
 export function workNotice(onStop = null) {
   const notice = new Notice("", 0);
-  const fragment = document.createDocumentFragment();
-  const ring = document.createElement("span");
+  const fragment = activeDocument.createDocumentFragment();
+  const ring = activeDocument.createElement("span");
   ring.className = "rca-spinner";
   ring.setAttribute("aria-hidden", "true");
-  const text = document.createElement("span");
+  const text = activeDocument.createElement("span");
   fragment.append(ring, text);
   if (onStop) {
-    const stop = document.createElement("a");
+    const stop = activeDocument.createElement("a");
     stop.textContent = "Stop";
     stop.addEventListener("click", (event) => {
       event.preventDefault();

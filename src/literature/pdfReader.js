@@ -196,7 +196,7 @@ export class PdfReaderView extends ItemView {
         this.colorMenu?.hide();
       }
     });
-    this.registerDomEvent(document, "mousedown", (event) => {
+    this.registerDomEvent(this.containerEl.ownerDocument, "mousedown", (event) => {
       if (this.colorMenu?.isShown() && !this.colorMenu.contains(event.target) && !this.colorButton.contains(event.target)) this.colorMenu.hide();
     });
     this.registerEvent(this.app.metadataCache.on("changed", (file) => {
@@ -955,7 +955,7 @@ export class PdfReaderView extends ItemView {
   }
 
   updatePageInput() {
-    if (!this.pageInput || document.activeElement === this.pageInput) return;
+    if (!this.pageInput || this.pageInput.ownerDocument.activeElement === this.pageInput) return;
     const middle = this.scroller.scrollTop + this.scroller.clientHeight / 3;
     let current = this.pages[0];
     for (const page of this.pages) {

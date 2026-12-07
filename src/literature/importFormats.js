@@ -34,7 +34,7 @@ export function detectFormat(fileName, text) {
   if (extension === "json") return "csljson";
   if (extension === "enw") return "enw";
   if (extension === "nbib" || extension === "medline") return "nbib";
-  const start = String(text || "").replace(/^﻿/, "").trimStart();
+  const start = String(text || "").replace(/^\uFEFF/, "").trimStart();
   if (/^[[{]/.test(start)) return "csljson";
   if (/^TY {2}- /m.test(start)) return "ris";
   if (/^%0 /m.test(start)) return "enw";
@@ -44,7 +44,7 @@ export function detectFormat(fileName, text) {
 }
 
 export function parseReferenceFile(format, text) {
-  const source = String(text || "").replace(/^﻿/, "");
+  const source = String(text || "").replace(/^\uFEFF/, "");
   if (format === "ris") return parseRis(source);
   if (format === "bibtex") return parseBibtex(source);
   if (format === "csljson") return parseCslJson(source);
@@ -205,7 +205,7 @@ export function parseRis(text) {
   let tags = null;
   let last = null;
   for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^([A-Z][A-Z0-9])  -(?: (.*))?$/);
+    const match = line.match(/^([A-Z][A-Z0-9]) {2}-(?: (.*))?$/);
     if (!match) {
       // A wrapped line continues the previous tag.
       if (tags && last && line.trim()) tags[last][tags[last].length - 1] += ` ${line.trim()}`;
@@ -579,7 +579,7 @@ function readFields(reader, close, strings) {
         parts.push(text.slice(reader.pos + 1, end));
         reader.pos = end + 1;
       } else {
-        const bare = text.slice(reader.pos).match(/^[^\s,#}\)]+/);
+        const bare = text.slice(reader.pos).match(/^[^\s,#})]+/);
         const word = bare ? bare[0] : "";
         parts.push(strings[word.toLowerCase()] ?? word);
         reader.pos += word.length || 1;
