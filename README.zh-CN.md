@@ -6,6 +6,8 @@
   <img src="https://img.shields.io/badge/Obsidian-plugin-7C3AED?logo=obsidian&logoColor=white" alt="Obsidian 插件">
   <img src="https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-185FA5" alt="桌面端：macOS、Windows、Linux">
   <img src="https://img.shields.io/badge/license-MIT-2E7D32" alt="MIT 许可证">
+  <a href="https://afdian.com/a/mmstudio"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-support-946CE6?logo=afdian&logoColor=white" alt="爱发电赞助"></a>
+  <a href="https://buymeacoffee.com/maxmininal"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee 赞助"></a>
 </p>
 
 <p align="center">
@@ -181,6 +183,10 @@ npm run build   # lint、main.js 和 integrations/claude/rca.mcpb
 如果你在自己日常使用的 vault 里开发，`npm run hooks` 会开启一项检查，拒绝包含以下内容的提交和推送：你的设置（`data.json`）、AI 对话（`history/`）、密钥，以及你自己的信息，即你在仓库之外保存的配置（`~/.config/rca/privacy.json`）里的姓名和词语，还有你 vault 里由你撰写的文献的 citekey、标题、DOI 和合作者。`npm run privacy` 检查当前 git 将要提交的文件，`npm run release` 会先检查所有提交。配置格式写在 `scripts/privacy-check.mjs` 开头。
 
 </details>
+
+## 支持这个项目
+
+Read Cite + Agents 免费使用，没有自己的账号或付费。如果它对你的研究有帮助，欢迎在[爱发电](https://afdian.com/a/mmstudio)或 [Buy Me a Coffee](https://buymeacoffee.com/maxmininal) 支持它的开发。
 
 ## 许可
 

@@ -5,5 +5,9 @@
   "minAppVersion": "1.6.6",
   "description": "Read, cite and ask: a reference library with a PDF reader for highlights and notes, Word citations, and an AI agent (also in Claude via MCP) that searches and reads your papers.",
   "author": "Mm",
-  "isDesktopOnly": true
+  "isDesktopOnly": true,
+  "fundingUrl": {
+    "Buy Me a Coffee": "https://buymeacoffee.com/maxmininal",
+    "爱发电 Afdian": "https://afdian.com/a/mmstudio"
+  }
 }

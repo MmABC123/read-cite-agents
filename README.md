@@ -6,6 +6,8 @@
   <img src="https://img.shields.io/badge/Obsidian-plugin-7C3AED?logo=obsidian&logoColor=white" alt="Obsidian plugin">
   <img src="https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-185FA5" alt="Desktop: macOS, Windows, Linux">
   <img src="https://img.shields.io/badge/license-MIT-2E7D32" alt="MIT License">
+  <a href="https://buymeacoffee.com/maxmininal"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
+  <a href="https://afdian.com/a/mmstudio"><img src="https://img.shields.io/badge/Afdian-support-946CE6?logo=afdian&logoColor=white" alt="Afdian"></a>
 </p>
 
 <p align="center">
@@ -181,6 +183,10 @@ Releases are built from version tags (`npm run release -- x.y.z`), so whatever i
 If you develop in the vault you use, `npm run hooks` turns on a check that refuses commits and pushes carrying your settings (`data.json`), AI conversations (`history/`), secrets, or your own words: the names and terms in a config you keep outside the repository (`~/.config/rca/privacy.json`), and the citekeys, titles, DOIs and co-authors of the references in your vault that you wrote. `npm run privacy` checks the files git would commit now, and `npm run release` checks every commit first. The format is at the top of `scripts/privacy-check.mjs`.
 
 </details>
+
+## Support
+
+Read Cite + Agents is free, and it has no account or payment of its own. If it helps your research, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/maxmininal) or [Afdian](https://afdian.com/a/mmstudio) (爱发电).
 
 ## Licenses
 
