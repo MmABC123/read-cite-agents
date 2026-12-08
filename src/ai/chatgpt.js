@@ -18,6 +18,11 @@ import * as path from "path";
 // The credentials are secrets: they are kept in Obsidian's keychain (app.secretStorage, encrypted by
 // the system) or, without one, in a file only the user can read, outside the vault. Never in the
 // plugin's settings, which sync with the vault.
+//
+// An API key (ApiKeyAccount, below) is the other way to the same kind of request: paid per use on
+// the user's OpenAI or OpenRouter account instead of their ChatGPT plan. OpenRouter serves OpenAI's
+// Responses API too (openrouter.ai/docs/api_reference/responses), so requests are the same but for
+// the address and the web search tool. The key is kept the same way as the sign-in.
 
 export const CHATGPT_AUTH = "https://auth.openai.com/api/accounts/authorize";
 export const CHATGPT_TOKEN = "https://auth.openai.com/api/accounts/oauth/token";
@@ -26,6 +31,7 @@ export const CHATGPT_JWKS = "https://auth.openai.com/.well-known/jwks.json";
 export const CHATGPT_ISSUER = "https://auth.openai.com";
 export const OPENAI_API = "https://api.openai.com/v1";
 export const MANAGE_USAGE_URL = "https://chatgpt.com/settings/usage";
+export const OPENROUTER_API = "https://openrouter.ai/api/v1";
 export const PLAN_SCOPE = "chatgpt.tokens.use.direct";
 const SCOPES = `openid profile email offline_access resource.invoke ${PLAN_SCOPE}`;
 const APP_NAME = "Read Cite + Agents";
@@ -34,18 +40,49 @@ const PREFERRED_PORT = 1455;
 const SIGN_IN_TIMEOUT = 10 * 60 * 1000;
 const SECRET_ID = "rca-chatgpt";
 
+// The services an API key can be for: where requests go, the web search tool there, and the pages
+// to make a key, see usage and add credit.
+export const API_KEY_SERVICES = {
+  openai: {
+    label: "OpenAI",
+    apiBase: OPENAI_API,
+    webTool: { type: "web_search" },
+    // Its text models (the list also has embeddings, speech, images and moderation); a key is needed.
+    usableModel: (model) => /^(gpt-|o\d|chatgpt-)/.test(model.id) && !/(audio|realtime|transcribe|tts|image|search|embedding)/.test(model.id),
+    secretId: "rca-openai-api-key",
+    file: "openai.json",
+    keysUrl: "https://platform.openai.com/api-keys",
+    usageUrl: "https://platform.openai.com/usage",
+    billingUrl: "https://platform.openai.com/settings/organization/billing"
+  },
+  openrouter: {
+    label: "OpenRouter",
+    apiBase: OPENROUTER_API,
+    webTool: { type: "openrouter:web_search" },
+    // The models that take a JSON schema, which the Agent needs; the list is public.
+    usableModel: (model) => (model.supported_parameters || []).includes("structured_outputs") && !model.id.endsWith(":batch"),
+    publicModels: true,
+    secretId: "rca-openrouter-api-key",
+    file: "openrouter.json",
+    keysUrl: "https://openrouter.ai/settings/keys",
+    usageUrl: "https://openrouter.ai/activity",
+    billingUrl: "https://openrouter.ai/settings/credits"
+  }
+};
+
 const base64url = (buffer) => Buffer.from(buffer).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomToken = (bytes = 32) => base64url(randomBytes(bytes));
 const form = (fields) => new URLSearchParams(Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null)));
 
-// The account the plugin set up on load (main.js), for runAiCli.
-let currentAccount = null;
-export function setChatGptAccount(account) {
-  currentAccount = account;
+// The accounts the plugin set up on load (main.js), by provider id ("chatgpt", "openai"), for runAiCli.
+const accounts = new Map();
+export function setAiAccount(id, account) {
+  accounts.set(id, account);
 }
-export function chatGptAccount() {
-  if (!currentAccount) throw new Error("ChatGPT isn't set up.");
-  return currentAccount;
+export function aiAccount(id) {
+  const account = accounts.get(id);
+  if (!account) throw new Error(`${API_KEY_SERVICES[id]?.label || "ChatGPT"} isn't set up.`);
+  return account;
 }
 
 // --- storage -------------------------------------------------------------------------------------
@@ -53,21 +90,22 @@ export function chatGptAccount() {
 // The record: { hostId, clientId, account: { email, subject }, session: { idToken, accessToken,
 // refreshToken, expiresAt, scopes } }. Signing out removes the session only: the host id and the
 // issued client id stay for the next sign-in, as OpenAI asks.
-export function keychainStore(secretStorage) {
+// The API key's record is { apiKey }, under its own id or file name.
+export function keychainStore(secretStorage, id = SECRET_ID) {
   return {
     kind: "keychain",
     async load() {
-      const text = secretStorage.getSecret(SECRET_ID);
+      const text = secretStorage.getSecret(id);
       return text ? JSON.parse(text) : null;
     },
     async save(record) {
-      secretStorage.setSecret(SECRET_ID, JSON.stringify(record));
+      secretStorage.setSecret(id, JSON.stringify(record));
     }
   };
 }
 
-export function fileStore(directory) {
-  const file = path.join(directory, "chatgpt.json");
+export function fileStore(directory, name = "chatgpt.json") {
+  const file = path.join(directory, name);
   return {
     kind: "file",
     async load() {
@@ -295,6 +333,62 @@ export class ChatGptAccount {
   }
 }
 
+// An API key for OpenAI or OpenRouter (API_KEY_SERVICES): the same requests as the ChatGPT plan,
+// paid per use on the user's account there.
+export class ApiKeyAccount {
+  // service: an API_KEY_SERVICES entry. fetchImpl: the fallback for a streamed request that fails
+  // (chatGptRespond).
+  constructor({ service, store, fetchImpl = null }) {
+    this.service = service;
+    this.label = service.label;
+    this.apiBase = service.apiBase;
+    this.webTool = service.webTool;
+    this.store = store;
+    this.fetch = fetchImpl;
+  }
+
+  async key() {
+    return String((await this.store.load())?.apiKey || "");
+  }
+
+  // → { keyEnd } (the key's last four characters) once a key is saved, else null.
+  async status() {
+    const key = await this.key();
+    return key ? { keyEnd: key.slice(-4) } : null;
+  }
+
+  // Keeps a key, after a light check of its shape (OpenAI's and OpenRouter's keys start with "sk-").
+  async setKey(value) {
+    const key = String(value || "").trim();
+    if (!/^sk-[A-Za-z0-9_-]{8,}$/.test(key)) throw new Error(`That doesn't look like an ${this.label} API key. Keys start with "sk-"; create one at ${this.service.keysUrl.replace(/^https:\/\//, "")}.`);
+    await this.store.save({ apiKey: key });
+  }
+
+  async removeKey() {
+    await this.store.save({});
+  }
+
+  // The models this service offers that the plugin can use, by ID: [{ id, name }]. Empty without a
+  // key where the list needs one.
+  async models() {
+    const key = await this.key();
+    if (!this.fetch || (!key && !this.service.publicModels)) return [];
+    const response = await this.fetch(`${this.apiBase}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw await responseError(response, data, this.label);
+    return (data.data || [])
+      .filter(this.service.usableModel)
+      .map((model) => ({ id: model.id, name: model.name || model.id }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  async accessToken() {
+    const key = await this.key();
+    if (!key) throw chatGptError(`No ${this.label} API key yet. Enter one in Settings → Read Cite + Agents → AI.`, "no_api_key");
+    return key;
+  }
+}
+
 // Listens on 127.0.0.1 (1455 when free, else any port) for the browser's return.
 function listen() {
   return new Promise((resolve, reject) => {
@@ -342,9 +436,22 @@ function chatGptError(message, code) {
   return error;
 }
 
-// What OpenAI's error codes for plan usage mean to the user.
-export function describeChatGptError(code, detail = "") {
+// What OpenAI's error codes for plan usage, and for API keys, mean to the user. `label` names the
+// AI in the words: "ChatGPT" (the plan) or "OpenAI" (an API key).
+export function describeChatGptError(code, detail = "", label = "ChatGPT") {
+  const service = Object.values(API_KEY_SERVICES).find((entry) => entry.label === label) || API_KEY_SERVICES.openai;
   switch (code) {
+    case "invalid_api_key":
+    case 401:
+      return `${service.label} didn't accept the API key. Check it in Settings → Read Cite + Agents → AI.`;
+    case "insufficient_quota":
+    case 402:
+      return `Your ${service.label} account is out of credit or over its spending limit. Billing: ${service.billingUrl}`;
+    case "rate_limit_exceeded":
+    case 429:
+      return `${service.label}'s rate limit for your account was reached. Try again in a minute.`;
+    case "model_not_found":
+      return `${label}: ${detail || "this model isn't available"}. Choose another model under Advanced → Models.`;
     case "subscription_sharing_usage_limit_exceeded":
       return `You've reached your ChatGPT plan's limit for Read Cite + Agents. Manage usage: ${MANAGE_USAGE_URL}`;
     case "subscription_sharing_user_not_eligible":
@@ -357,7 +464,7 @@ export function describeChatGptError(code, detail = "") {
     case "subscription_sharing_unsupported_capability":
       return `ChatGPT plan usage doesn't support part of this request${detail ? ` (${detail})` : ""}. Choose another model in the settings.`;
     default:
-      return detail ? `ChatGPT: ${detail}` : "ChatGPT failed.";
+      return detail ? `${label}: ${detail}` : `${label} failed.`;
   }
 }
 
@@ -367,17 +474,19 @@ function errorDetail(error, fallback = "") {
   return error?.param && !String(message).includes(error.param) ? `${message} (${error.param})` : message;
 }
 
-async function responseError(response, data = null) {
+async function responseError(response, data = null, label = "ChatGPT") {
   const body = data || (await response.json().catch(() => ({})));
   const error = body.error || {};
   const detail = error.message || body.detail || `HTTP ${response.status}`;
+  // OpenRouter's error codes are the HTTP status, as numbers.
+  if (label !== "ChatGPT" && [401, 402].includes(response.status)) return chatGptError(describeChatGptError(response.status, detail, label), response.status === 401 ? "unauthorized" : "no_credit");
   if (response.status === 401 && !error.code) return chatGptError("ChatGPT didn't accept the sign-in. Sign out and continue with ChatGPT again in the settings.", "unauthorized");
-  return chatGptError(describeChatGptError(error.code, errorDetail(error, detail)), error.code || `http_${response.status}`);
+  return chatGptError(describeChatGptError(error.code, errorDetail(error, detail), label), error.code || `http_${response.status}`);
 }
 
 // Server-sent events → { result, usage, error }, calling onText with the text so far and onTool when
 // a web search starts (the text before it is dropped, as with Claude Code's stream).
-export function createEventReader({ onText = null, onTool = null } = {}) {
+export function createEventReader({ onText = null, onTool = null, label = "ChatGPT" } = {}) {
   let buffer = "";
   let text = "";
   let usage = null;
@@ -395,9 +504,9 @@ export function createEventReader({ onText = null, onTool = null } = {}) {
       usage = event.response?.usage || null;
     } else if (event.type === "response.failed" || event.type === "error") {
       const failure = event.response?.error || event.error || event;
-      error = chatGptError(describeChatGptError(failure.code, errorDetail(failure)), failure.code || "failed");
+      error = chatGptError(describeChatGptError(failure.code, errorDetail(failure), label), failure.code || "failed");
     } else if (event.type === "response.incomplete") {
-      error = chatGptError(`ChatGPT stopped before it finished its answer (${event.response?.incomplete_details?.reason || "incomplete"}). Try again.`, "incomplete");
+      error = chatGptError(`${label} stopped before it finished its answer (${event.response?.incomplete_details?.reason || "incomplete"}). Try again.`, "incomplete");
     }
   };
   return {
@@ -418,7 +527,7 @@ export function createEventReader({ onText = null, onTool = null } = {}) {
     },
     finish() {
       if (error) throw error;
-      if (!completed) throw chatGptError("The connection to ChatGPT ended before the answer was complete. Try again.", "interrupted");
+      if (!completed) throw chatGptError(`The connection to ${label} ended before the answer was complete. Try again.`, "interrupted");
       return { result: text, usage };
     }
   };
@@ -440,7 +549,8 @@ export function isStrictSchema(schema) {
   return Object.entries(schema).every(([key, value]) => key === "enum" || key === "required" || isStrictSchema(value));
 }
 
-// One request on the user's ChatGPT plan → { result, structured_output, usage } like the CLIs give.
+// One request on the user's ChatGPT plan, or with their API key (ApiKeyAccount) → { result,
+// structured_output, usage } like the CLIs give.
 export async function chatGptRespond(account, { prompt, model, effort = "", schema = null, web = false, onText = null, onTool = null, signal = null, fetchImpl = fetch }) {
   const body = {
     model,
@@ -449,11 +559,12 @@ export async function chatGptRespond(account, { prompt, model, effort = "", sche
     input: [{ role: "user", content: prompt }],
     ...(effort ? { reasoning: { effort } } : {}),
     ...(schema ? { text: { format: { type: "json_schema", name: "answer", strict: isStrictSchema(schema), schema } } } : {}),
-    ...(web ? { tools: [{ type: "web_search" }] } : {})
+    ...(web ? { tools: [account.webTool || { type: "web_search" }] } : {})
   };
-  const url = `${OPENAI_API}/responses`;
+  const url = `${account.apiBase || OPENAI_API}/responses`;
   const request = { method: "POST", headers: { Authorization: `Bearer ${await account.accessToken()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const reader = createEventReader({ onText, onTool });
+  const label = account.label || "ChatGPT";
+  const reader = createEventReader({ onText, onTool, label });
   let response;
   try {
     response = await fetchImpl(url, { ...request, signal });
@@ -462,19 +573,19 @@ export async function chatGptRespond(account, { prompt, model, effort = "", sche
     // Obsidian's browser fetch can fail ("Failed to fetch") where the account's own fetch
     // (requestUrl, main.js) gets through. Ask again that way: the answer then comes whole at the
     // end instead of as it is written.
-    console.warn("Read Cite + Agents: the streamed ChatGPT request failed; asking again without streaming.", error);
+    console.warn(`Read Cite + Agents: the streamed ${label} request failed; asking again without streaming.`, error);
     let whole;
     try {
       whole = await account.fetch(url, request);
     } catch (again) {
-      throw chatGptError(`Could not reach ChatGPT (${again?.message || again}; streamed: ${error?.message || error}). Check your internet connection or proxy.`, "network");
+      throw chatGptError(`Could not reach ${label} (${again?.message || again}; streamed: ${error?.message || error}). Check your internet connection or proxy.`, "network");
     }
     if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
-    if (!whole.ok) throw await responseError(whole);
+    if (!whole.ok) throw await responseError(whole, null, label);
     reader.push(`${await whole.text()}\n\n`);
   }
   if (response) {
-    if (!response.ok) throw await responseError(response);
+    if (!response.ok) throw await responseError(response, null, label);
     const decoder = new TextDecoder();
     for await (const chunk of response.body) reader.push(decoder.decode(chunk, { stream: true }));
   }

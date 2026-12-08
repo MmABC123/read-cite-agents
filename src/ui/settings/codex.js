@@ -1,48 +1,39 @@
 import { Notice, Setting } from "obsidian";
 import { RELEASES_URL } from "../../constants.js";
-import { connectCodex, disconnectCodex, serverPath } from "../../mcp/codex.js";
+import { writeServerFile } from "../../mcp/codex.js";
 
-// The AI apps section: Claude Desktop (its own extension, rca.mcpb), Codex (Connect adds Read Cite +
-// Agents' MCP server to Codex's settings, src/mcp/codex.js) and other apps, which run the same
-// server file.
-export function renderCodexSettings(containerEl, { plugin, refresh, checks }) {
+// The AI apps section: Claude Desktop (its own extension, rca.mcpb), Codex and other apps, which run
+// the server file in the plugin's folder (src/mcp/codex.js). For Codex and the others the plugin gives
+// what to paste; it never changes their settings itself.
+export function renderCodexSettings(containerEl, { plugin, checks }) {
   new Setting(containerEl).setName("AI apps (MCP)").setHeading();
   new Setting(containerEl)
     .setName("Claude Desktop")
     .setDesc("Open rca.mcpb from the latest release, and choose this vault's folder when Claude asks.")
     .addButton((button) => button.setButtonText("Open releases").onClick(() => window.open(RELEASES_URL)));
 
-  const setting = new Setting(containerEl).setName("Codex").setDesc("Checking…");
-  const run = (button, label, action, done) => button.setButtonText(label).onClick(async () => {
-    button.setDisabled(true);
+  const codex = new Setting(containerEl).setName("Codex").setDesc("Checking…");
+  const others = new Setting(containerEl).setName("Gemini and other apps").setDesc("Checking…");
+  // Writes the server file (kept current after updates from then on), then copies the text.
+  const copy = (button, label, text, done) => button.setButtonText(label).onClick(async () => {
     try {
-      await action();
-      new Notice(done, 8000);
+      await writeServerFile(plugin);
+      await navigator.clipboard.writeText(text());
+      new Notice(done, 10000);
     } catch (error) {
       new Notice(`Read Cite + Agents: ${error.message}`, 10000);
     }
-    refresh();
   });
-  const connected = "Connected to Codex. Restart Codex if it is open, then ask about your references there.";
-  const others = new Setting(containerEl).setName("Other apps").setDesc("Gemini and other apps run the server file that Connect writes; see the README.");
-  void checks.codex().then(({ configPath, entry, current }) => {
-    if (!entry) {
-      setting.setDesc(`Adds Read Cite + Agents to Codex's settings (${configPath}). Needs Node.js 18 or later.`);
-      setting.addButton((button) => run(button.setCta(), "Connect", () => connectCodex(plugin), connected));
-      return;
-    }
-    if (!current) {
-      setting.setDesc("Codex is set up with another vault or copy of Read Cite + Agents. Connect points it here.");
-      setting.addButton((button) => run(button.setCta(), "Connect", () => connectCodex(plugin), connected));
-    } else {
-      setting.setDesc("Connected. In Codex, type /mcp to check that rca is listed.");
-      setting.addButton((button) => run(button, "Reconnect", () => connectCodex(plugin), connected));
-      others.setDesc(`Gemini and other apps can run the same server file (see the README): ${serverPath(plugin)}`);
-      others.addButton((button) => button.setButtonText("Copy path").onClick(async () => {
-        await navigator.clipboard.writeText(serverPath(plugin));
-        new Notice("Server path copied.");
-      }));
-    }
-    setting.addButton((button) => run(button, "Disconnect", () => disconnectCodex(), "Disconnected from Codex. Restart Codex if it is open."));
-  }).catch((error) => setting.setDesc(`Could not read Codex's settings: ${error.message}`));
+  void checks.codex().then(({ configPath, entry, current, node, toml, command }) => {
+    const needsNode = node ? "" : " Node.js 18 or later wasn't found: install it, or put its full path in place of node.";
+    if (!entry) codex.setDesc(`Copy the settings and paste them at the end of Codex's config file, ${configPath}, then restart Codex.${needsNode}`);
+    else if (!current) codex.setDesc(`Codex runs Read Cite + Agents for another vault or copy of the plugin. Copy the settings and put them in place of the [mcp_servers.rca] table in ${configPath}, then restart Codex.${needsNode}`);
+    else codex.setDesc(`Set up. In Codex, type /mcp to check that rca is listed. To remove it, delete the [mcp_servers.rca] table from ${configPath}.`);
+    codex.addButton((button) => {
+      copy(button, "Copy settings", () => toml, `Copied. Paste it into ${configPath} and restart Codex.`);
+      if (!current) button.setCta();
+    });
+    others.setDesc(`Add a local MCP server with this command in the app (see the README for Gemini).${needsNode}`);
+    others.addButton((button) => copy(button, "Copy command", () => command, "Command copied. Add it as a local MCP server in the app."));
+  }).catch((error) => codex.setDesc(`Could not read Codex's config: ${error.message}`));
 }

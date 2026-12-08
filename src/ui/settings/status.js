@@ -1,7 +1,7 @@
 import { existsSync } from "fs";
 import { detectCli } from "../../ai/cli.js";
 import { aiProvider, providerConfig } from "../../ai/providers.js";
-import { codexStatus } from "../../mcp/codex.js";
+import { mcpSetup } from "../../mcp/codex.js";
 import { RENEW_WITHIN_DAYS, isCertificateTrusted } from "../../word/certificate.js";
 import { spinner } from "../busy.js";
 
@@ -14,12 +14,20 @@ export function createChecks(plugin) {
   };
   return {
     chatgpt: once(() => plugin.chatgpt.status().catch(() => null)),
+    apiModels: once(() => {
+      const provider = aiProvider(plugin.settings);
+      return provider.apiKey ? plugin.apiKeys[provider.id].models().catch(() => []) : [];
+    }),
+    apiKey: once(() => {
+      const provider = aiProvider(plugin.settings);
+      return provider.apiKey ? plugin.apiKeys[provider.id].status().catch(() => null) : null;
+    }),
     cli: once(() => {
       const provider = aiProvider(plugin.settings);
       return detectCli(provider, providerConfig(plugin.settings, provider).command);
     }),
     wordTrust: once(() => (plugin.wordServer?.certificate ? isCertificateTrusted(plugin.wordServer.certificate) : null)),
-    codex: once(() => codexStatus(plugin))
+    codex: once(() => mcpSetup(plugin))
   };
 }
 
@@ -30,6 +38,10 @@ const STATUS = [
     name: "AI",
     async check(plugin, checks) {
       const provider = aiProvider(plugin.settings);
+      if (provider.apiKey) {
+        const status = await checks.apiKey();
+        return status ? { state: "ok", text: `${provider.label} · key …${status.keyEnd}` } : { state: "warn", text: `No ${provider.label} API key` };
+      }
       if (provider.account) {
         const status = await checks.chatgpt();
         if (!status) return { state: "warn", text: "Not signed in to ChatGPT" };
@@ -79,9 +91,9 @@ const STATUS = [
     name: "AI apps (MCP)",
     async check(plugin, checks) {
       const { entry, current } = await checks.codex();
-      if (!entry) return { state: "idle", text: "Not connected to Codex" };
+      if (!entry) return { state: "idle", text: "Not set up in Codex" };
       if (!current) return { state: "warn", text: "Codex reads another vault" };
-      return { state: "ok", text: "Connected to Codex" };
+      return { state: "ok", text: "Set up in Codex" };
     }
   }
 ];

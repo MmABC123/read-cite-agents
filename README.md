@@ -2,9 +2,15 @@
 
 # Read Cite + Agents
 
+English | [简体中文](README.zh-CN.md)
+
 A reference library inside Obsidian: collect papers, read and annotate their PDFs, cite them in Word, and ask an AI agent questions that it answers from the papers themselves, with page citations.
 
 Desktop only (macOS, Windows, Linux).
+
+Everything works right away except two things you set up yourself: Docling, for the full text of your papers, and an AI of your own. [Getting started](docs/getting-started.md) explains why each is needed, what you get, and how to set it up.
+
+[![Two things to set up yourself: install Docling for full text, and connect your own AI (a ChatGPT plan, an API key, or a command-line tool)](assets/setup-en.png)](docs/getting-started.md)
 
 ## See it work
 
@@ -59,7 +65,7 @@ The core library and reader need nothing else. The optional modules need softwar
 | Module | Needs |
 |---|---|
 | Full text and search | Python 3 with `docling` installed (`pip install docling`); set its Python path in the settings |
-| AI | A ChatGPT plan that other apps may use (Plus or Pro), through Continue with ChatGPT in the settings (the default), the [Claude Code](https://docs.anthropic.com/en/docs/claude-code) command-line tool, signed in with your own Anthropic account or subscription, or the [Codex](https://developers.openai.com/codex/cli) command-line tool, signed in with your ChatGPT account |
+| AI | One of: a ChatGPT plan that other apps may use (Plus or Pro), through Continue with ChatGPT in the settings (the default); an API key, paid per use, from [OpenAI](https://platform.openai.com/api-keys) or [OpenRouter](https://openrouter.ai/settings/keys); or a command-line tool: the [Claude Code](https://docs.anthropic.com/en/docs/claude-code) command-line tool, signed in with your own Anthropic account or subscription, or the [Codex](https://developers.openai.com/codex/cli) command-line tool, signed in with your ChatGPT account |
 | Claude Desktop (MCP) | Claude Desktop, and Node.js 18 or later |
 | Codex (MCP) | Codex, and Node.js 18 or later |
 | Gemini or another app (MCP) | An app that runs local MCP servers, Node.js 18 or later, and the AI apps (MCP) feature turned on (see below) |
@@ -70,16 +76,18 @@ The core library and reader need nothing else. The optional modules need softwar
 
 Read Cite + Agents does more than a typical plugin, so here is everything it does outside your vault or over the network:
 
-- **Network.** Looking up a reference's metadata contacts `api.crossref.org`, `api.openalex.org`, `doi.org`, `openlibrary.org`, `www.googleapis.com` (Google Books) and `arxiv.org`. Adding from a PDF sends the DOIs and the title read from its first pages to these services, not the PDF. If you enter a contact email in the settings, it is sent to Crossref and OpenAlex, as they ask. The reference AI help can open a web page you give it, and when you turn on web search in an AI chat, Claude Code or Codex may search the web and open pages for that answer. With ChatGPT as the AI, the plugin contacts `auth.openai.com` to sign in and `api.openai.com` for answers. Nothing is sent anywhere else, and there is no telemetry.
-- **AI and accounts.** The AI features use the AI you choose in the settings: your ChatGPT plan (the default), or Claude Code or Codex, command-line tools on your computer. Your questions and the passages they need go to Anthropic (Claude Code), to OpenAI through Codex, or to OpenAI's API at `api.openai.com` (ChatGPT), under your own account (when the AI fills in a reference for a PDF that couldn't be identified otherwise, that includes the text of the PDF's first two pages); the plugin has no account or payment of its own. With ChatGPT, you sign in at `auth.openai.com` in your browser, and the first sign-in registers this installation with OpenAI under a random ID made on your computer; the sign-in is kept in Obsidian's keychain, encrypted by your system (or, in Obsidian versions without one, in a file only you can read in the folder named under Certificate), never in the vault or the plugin's settings. Sign out in the settings to revoke it; you can also disconnect the plugin in ChatGPT's settings, where you can limit its usage too.
-- **External programs.** The plugin runs programs you installed: `claude` (AI, when you choose Claude Code), `codex` (AI, when you choose Codex; it runs in an empty temporary folder, read-only, with its tools turned off and without your Codex settings, and each Codex version is first checked to be unable to read a file), your Python with Docling (conversion; the plugin writes its converter script, `converter.bundled.py`, to its own folder), and `node` (the Codex MCP server).
+- **Network.** Looking up a reference's metadata contacts `api.crossref.org`, `api.openalex.org`, `doi.org`, `openlibrary.org`, `www.googleapis.com` (Google Books) and `arxiv.org`. Adding from a PDF sends the DOIs and the title read from its first pages to these services, not the PDF. If you enter a contact email in the settings, it is sent to Crossref and OpenAlex, as they ask. The reference AI help can open a web page you give it, and when you turn on web search in an AI chat, Claude Code or Codex may search the web and open pages for that answer. With ChatGPT as the AI, the plugin contacts `auth.openai.com` to sign in and `api.openai.com` for answers; with an API key, only `api.openai.com` (OpenAI) or `openrouter.ai` (OpenRouter). Nothing is sent anywhere else, and there is no telemetry.
+- **AI and accounts.** The AI features use the AI you choose in the settings: your ChatGPT plan (the default), your OpenAI or OpenRouter API key, or Claude Code or Codex, command-line tools on your computer. Your questions and the passages they need go to Anthropic (Claude Code), to OpenAI through Codex, to OpenAI's API at `api.openai.com` (ChatGPT or an OpenAI key), or to OpenRouter at `openrouter.ai`, which passes them to the company whose model you chose, under your own account (when the AI fills in a reference for a PDF that couldn't be identified otherwise, that includes the text of the PDF's first two pages); the plugin has no account or payment of its own. With ChatGPT, you sign in at `auth.openai.com` in your browser, and the first sign-in registers this installation with OpenAI under a random ID made on your computer; the sign-in is kept in Obsidian's keychain, encrypted by your system (or, in Obsidian versions without one, in a file only you can read in the folder named under Certificate), never in the vault or the plugin's settings. Sign out in the settings to revoke it; you can also disconnect the plugin in ChatGPT's settings, where you can limit its usage too. API keys are kept the same way, and Remove in the settings deletes one; their use is billed to your account by OpenAI or OpenRouter.
+- **External programs.** The plugin runs programs you installed: `claude` (AI, when you choose Claude Code), `codex` (AI, when you choose Codex; it runs in an empty temporary folder, read-only, with its tools turned off and without your Codex settings, and each Codex version is first checked to be unable to read a file), your Python with Docling (conversion; the plugin writes its converter script, `converter.bundled.py`, to its own folder), and `node` (the MCP server, run by Codex or another app; to give you its full path, the plugin asks your login shell where `node` is).
 - **Local servers.** While the Word citations option is on, the plugin serves the Word add-in and a read-only API for your library on `https://localhost:23121`. While the Browser extension option is on and you have made a pairing code, it listens on `http://127.0.0.1:23122` for the extension, which must send that code; web pages are refused. Both are reachable from this computer only.
 - **Browser extension.** It reads a page only when you click its button: the page's address, title, metadata tags and the start of its text, sent only to the plugin on this computer. While its popup is open it looks for the paper's PDF: it downloads the page's PDF link in that tab, with your access to the site, and the plugin may try that link and an open-access copy OpenAlex lists; a PDF is offered only once its text shows it is the same paper. It has no other permissions and sends nothing elsewhere.
 - **Certificate.** Word loads add-ins only over HTTPS, so the plugin makes a certificate valid for `localhost` only, stored in `~/Library/Application Support/ReadCiteAgents` (macOS), `%APPDATA%\ReadCiteAgents` (Windows) or `~/.config/rca` (Linux). You can trust it from the settings; your system asks you to confirm, and you can remove the trust there again.
-- **Files outside the vault.** Only when you click Connect for Codex, the plugin adds an `rca` entry to `~/.codex/config.toml` (keeping a copy as `config.toml.rca-backup`) and writes `mcp-server.cjs` to its own folder.
+- **Files outside the vault.** While AI apps (MCP) is on, the settings read `~/.codex/config.toml` to show whether Codex is set up; the plugin never changes it. When you copy Codex's settings or the command for another app, the plugin writes the MCP server, `mcp-server.cjs`, to its own folder.
 - **Your data.** References, PDFs, full texts and notes stay in your vault. AI conversations are kept in the plugin's folder (`history/`).
 
 ## Setting up the integrations
+
+What each integration is for, and why it needs these steps, is in [Getting started](docs/getting-started.md). The steps themselves:
 
 ### Word citations
 
@@ -107,13 +115,13 @@ The library is available to AI apps on your computer through a read-only MCP ser
 
 **Claude** (Claude Desktop, including its Cowork and Code tabs). Download `rca.mcpb` from the [latest release](../../releases/latest), open it, and choose your vault folder when Claude Desktop asks. Claude then uses the library when you mention it ("my references", "RCA"). Claude Code in a terminal doesn't use Claude Desktop's extensions; add the server there as for other apps below.
 
-**Codex** (the app, the command line and the IDE extension). Turn on AI apps (MCP) under Features in the settings, and click Connect next to Codex, then restart Codex. Connect adds an `rca` server to `~/.codex/config.toml`, which all three share, and writes the server file, `mcp-server.cjs`, to the plugin's folder. In Codex, type `/mcp` to check that `rca` is listed.
+**Codex** (the app, the command line and the IDE extension). Turn on AI apps (MCP) under Features in the settings and click Copy settings next to Codex. That writes the server file, `mcp-server.cjs`, to the plugin's folder and copies an `[mcp_servers.rca]` table with your paths. Paste it at the end of `~/.codex/config.toml`, which all three share (create the file if there is none), and restart Codex. In Codex, type `/mcp` to check that `rca` is listed; the settings say Set up once it points at this vault. To remove it, delete that table.
 
-**Gemini** (the Gemini desktop app) **and other apps.** These run the same `mcp-server.cjs`, so first turn on AI apps (MCP) and click Connect next to Codex once, even if you don't use Codex: that writes the file, and while the feature is on the plugin keeps it current after each update. Then add a local MCP server in the app. In Gemini, add a custom connected app:
+**Gemini** (the Gemini desktop app) **and other apps.** These run the same `mcp-server.cjs`. Turn on AI apps (MCP) and click Copy command next to Gemini and other apps: that writes the file, which the plugin then keeps current after each update, and copies the command with your paths. Then add a local MCP server in the app. In Gemini, add a custom connected app:
 
 - Name: `RCA`
 - Description: what it is and when to use it, since the app decides from this when to call it, for example: *Read-only access to my reference library in Read Cite + Agents (Obsidian): papers, abstracts, full texts and my notes. Use it when I mention RCA, my references or my papers.*
-- Command, with your own paths (`which node` in Terminal gives Node's):
+- Command: paste the one you copied. It looks like this:
 
   ```
   /opt/homebrew/bin/node /path/to/vault/.obsidian/plugins/rca/mcp-server.cjs --vault /path/to/vault

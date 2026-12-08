@@ -5,8 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  codexConfigPath, codexServerEntry, codexStatus, connectCodex, disconnectCodex, isCurrentEntry, nodeMajor, serverArgs,
-  withCodexServer, withoutCodexServer
+  codexConfigPath, codexServerEntry, codexTable, commandLine, isCurrentEntry, mcpSetup, nodeMajor, serverArgs, writeServerFile
 } from "../src/mcp/codex.js";
 
 const OTHER = [
@@ -33,22 +32,23 @@ const OTHER = [
   ""
 ].join("\n");
 
-test("the server's tables are replaced and everything else in Codex's config is kept", () => {
-  const without = withoutCodexServer(OTHER);
-  assert.ok(!without.includes("/old/node") && !without.includes('B = "2"'));
-  for (const kept of ['model = "gpt-5"', "[mcp_servers.node_repl]", "[mcp_servers.node_repl.env]", 'A = "1"', '[projects."/Users/me/Ob"]', 'trust_level = "trusted"']) assert.ok(without.includes(kept), kept);
-  assert.ok(without.includes('notes = """\n[mcp_servers.rca]\n"""'), "a header inside a multi-line string is text, not a table");
-
+test("Codex's entry is read from its config, and the table to paste reads back the same", () => {
+  assert.deepEqual(codexServerEntry(OTHER), { command: "/old/node", args: ["/old/server.js", "--vault", "/old/vault"] });
   const args = serverArgs("C:\\Obs\\plugins\\rca\\mcp-server.cjs", "/Users/me/My \"Vault\"");
-  const updated = withCodexServer(OTHER, { command: "/opt/homebrew/bin/node", args });
-  assert.equal(updated.match(/^\[mcp_servers\.rca\]$/gm).length, 2, "the new table, and the text in the multi-line string");
-  assert.ok(updated.endsWith(`[mcp_servers.rca]\ncommand = "/opt/homebrew/bin/node"\nargs = ${JSON.stringify(args).replace(/","/g, '", "')}\n`));
-  assert.deepEqual(codexServerEntry(updated), { command: "/opt/homebrew/bin/node", args });
-  assert.ok(isCurrentEntry(codexServerEntry(updated), args[0], args[2]));
+  const table = codexTable({ command: "/opt/homebrew/bin/node", args });
+  assert.ok(table.startsWith("[mcp_servers.rca]\ncommand = \"/opt/homebrew/bin/node\"\n"));
+  assert.deepEqual(codexServerEntry(`model = "gpt-5"\n\n${table}`), { command: "/opt/homebrew/bin/node", args });
+  assert.ok(isCurrentEntry(codexServerEntry(table), args[0], args[2]));
   assert.ok(!isCurrentEntry(codexServerEntry(OTHER), args[0], args[2]));
   assert.deepEqual(codexServerEntry('[mcp_servers."rca"]\ncommand = \'/lit\'\n'), { command: null, args: null });
   assert.equal(codexServerEntry('[mcp_servers.other]\ncommand = "x"\n'), null);
-  assert.equal(withCodexServer("", { command: "n", args: ["s"] }), '[mcp_servers.rca]\ncommand = "n"\nargs = ["s"]\n');
+  assert.equal(codexServerEntry('[projects.x]\nnotes = """\n[mcp_servers.rca]\ncommand = "y"\n"""\n'), null, "a header inside a multi-line string is text, not a table");
+  assert.equal(codexTable({ command: "n", args: ["s"] }), '[mcp_servers.rca]\ncommand = "n"\nargs = ["s"]\n');
+});
+
+test("the command line for other apps quotes only what needs it, and keeps Windows backslashes", () => {
+  assert.equal(commandLine("/usr/bin/node", ["/v/rca/mcp-server.cjs", "--vault", "/v"]), "/usr/bin/node /v/rca/mcp-server.cjs --vault /v");
+  assert.equal(commandLine("node", ["C:\\My Vault\\s.cjs", "--vault", 'a"b']), 'node "C:\\My Vault\\s.cjs" --vault "a\\"b"');
 });
 
 test("Node versions and the config's place", () => {
@@ -74,22 +74,25 @@ function startLikeCodex({ command, args }) {
   });
 }
 
-test("connecting writes the server and Codex's entry, which starts; disconnecting removes only the entry", async () => {
+test("the setup only reads Codex's config; what it gives to paste starts the server", async () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "rca-codex-"));
   const vault = mkdtempSync(path.join(os.tmpdir(), "rca-vault-"));
   const plugin = { pluginDirectory: mkdtempSync(path.join(os.tmpdir(), "rca-plugin-")), app: { vault: { adapter: { basePath: vault } } } };
   const saved = process.env.CODEX_HOME;
   process.env.CODEX_HOME = home;
   try {
-    writeFileSync(path.join(home, "config.toml"), 'model = "gpt-5"\n');
-    assert.equal((await codexStatus(plugin)).entry, null);
-    await connectCodex(plugin);
-    const status = await codexStatus(plugin);
-    assert.ok(status.current);
-    assert.equal(readFileSync(path.join(home, "config.toml.rca-backup"), "utf8"), 'model = "gpt-5"\n');
-    assert.equal(await startLikeCodex(status.entry), "rca");
-    await disconnectCodex();
-    assert.equal(readFileSync(path.join(home, "config.toml"), "utf8"), 'model = "gpt-5"\n');
+    const config = path.join(home, "config.toml");
+    writeFileSync(config, 'model = "gpt-5"\n');
+    const before = await mcpSetup(plugin);
+    assert.equal(before.entry, null);
+    assert.ok(!before.current);
+    await writeServerFile(plugin);
+    // The researcher pastes the table at the end of the config.
+    writeFileSync(config, `model = "gpt-5"\n\n${before.toml}`);
+    const after = await mcpSetup(plugin);
+    assert.ok(after.current);
+    assert.equal(readFileSync(config, "utf8"), `model = "gpt-5"\n\n${before.toml}`, "the config is never changed");
+    assert.equal(await startLikeCodex(after.entry), "rca");
   } finally {
     if (saved === undefined) delete process.env.CODEX_HOME;
     else process.env.CODEX_HOME = saved;

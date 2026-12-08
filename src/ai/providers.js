@@ -2,8 +2,9 @@ import * as os from "os";
 import * as path from "path";
 import { isStrictSchema } from "./chatgpt.js";
 
-// The AIs Read Cite + Agents can call: Claude Code and Codex (command-line tools) and ChatGPT (the
-// user's ChatGPT plan through "Sign in with ChatGPT", chatgpt.js). Each provider turns one
+// The AIs Read Cite + Agents can call: Claude Code and Codex (command-line tools), ChatGPT (the
+// user's ChatGPT plan through "Sign in with ChatGPT", chatgpt.js), and the OpenAI API and OpenRouter
+// (the user's API key, the same requests as ChatGPT). Each provider turns one
 // request (a prompt, an optional JSON schema, whether to stream) into a command line, and its output
 // back into the shape the rest of the plugin uses: { result, structured_output, session_id }.
 //
@@ -121,11 +122,52 @@ export const AI_PROVIDERS = {
     efforts: ["low", "medium", "high", "xhigh", "max"],
     defaultEffort: "medium",
     settingsKeys: { model: "chatgptModel", effort: "chatgptEffort", fastModel: "chatgptFastModel", fastEffort: "chatgptFastEffort" }
+  },
+  // The same Responses API with the user's OpenAI API key (chatgpt.js ApiKeyAccount), paid per use.
+  openai: {
+    id: "openai",
+    label: "OpenAI API",
+    account: true,
+    apiKey: true,
+    defaultModel: "gpt-6.2-sol",
+    defaultFastModel: "gpt-6-luna",
+    modelPlaceholder: "gpt-6.2-sol",
+    modelHelp: "A model your OpenAI API account can use.",
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    defaultEffort: "medium",
+    settingsKeys: { model: "openaiModel", effort: "openaiEffort", fastModel: "openaiFastModel", fastEffort: "openaiFastEffort" }
+  },
+  // OpenRouter's Responses API with the user's OpenRouter key: many companies' models, paid per use.
+  // The defaults are the ChatGPT ones, as OpenRouter names them.
+  openrouter: {
+    id: "openrouter",
+    label: "OpenRouter",
+    account: true,
+    apiKey: true,
+    defaultModel: "openai/gpt-6.2-sol",
+    defaultFastModel: "openai/gpt-6-luna",
+    modelPlaceholder: "openai/gpt-6.2-sol",
+    modelHelp: "An OpenRouter model ID, such as openai/gpt-6.2-sol, anthropic/claude-sonnet-5.5 or deepseek/deepseek-v4.1-flash. It must support structured outputs.",
+    efforts: ["low", "medium", "high"],
+    defaultEffort: "medium",
+    settingsKeys: { model: "openrouterModel", effort: "openrouterEffort", fastModel: "openrouterFastModel", fastEffort: "openrouterFastEffort" }
   }
 };
 
 // In the order the settings list them; the first is the default.
-export const AI_PROVIDER_IDS = ["chatgpt", "claude", "codex"];
+export const AI_PROVIDER_IDS = ["chatgpt", "openai", "openrouter", "claude", "codex"];
+
+// How the settings group the providers: a ChatGPT plan, an API key (OpenAI or OpenRouter), or a
+// command-line tool (Claude Code or Codex). The first provider of a kind is the one chosen with it.
+export const AI_KINDS = [
+  { id: "plan", label: "ChatGPT plan", providers: ["chatgpt"] },
+  { id: "key", label: "API key", choice: "Service", providers: ["openai", "openrouter"] },
+  { id: "cli", label: "Command-line tool", choice: "Tool", providers: ["claude", "codex"] }
+];
+
+export function aiKind(providerId) {
+  return AI_KINDS.find((kind) => kind.providers.includes(providerId)) || AI_KINDS[0];
+}
 
 export function aiProvider(settings) {
   return AI_PROVIDERS[settings?.aiProvider] || AI_PROVIDERS[AI_PROVIDER_IDS[0]];

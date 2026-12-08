@@ -4,7 +4,7 @@ export class PluginSettingTab {}
 // Every builder method returns the setting; the component callbacks get a component that does
 // the same, so the settings sections can be rendered (and only that) under Node.
 const chain = () => new Proxy(function () {}, {
-  get: (target, key) => (key === "then" ? undefined : key === "inputEl" ? {} : () => chain()),
+  get: (target, key) => (key === "then" ? undefined : key === "inputEl" ? { setAttribute() {} } : () => chain()),
   apply: () => chain()
 });
 // A heading (setName(…).setHeading()) is recorded in the container's `texts`, when it has one, as

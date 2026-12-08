@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { AI_PROVIDERS, aiProvider, providerConfig } from "../src/ai/providers.js";
-import { ChatGptAccount, PLAN_SCOPE, chatGptRespond, createEventReader, describeChatGptError, fetchVia, verifyIdToken } from "../src/ai/chatgpt.js";
+import { API_KEY_SERVICES, ApiKeyAccount, ChatGptAccount, PLAN_SCOPE, chatGptRespond, createEventReader, describeChatGptError, fetchVia, verifyIdToken } from "../src/ai/chatgpt.js";
 
 const memoryStore = (record = null) => ({ record, async load() { return this.record; }, async save(next) { this.record = next; } });
 const json = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
@@ -208,4 +208,96 @@ test("a first sign-in keeps the registration's client id even when the rest of i
   assert.equal(store.record.clientId, "oaiapp_new", "kept for the next sign-in");
   assert.equal(store.record.hostId, opened.searchParams.get("ext_agent_host_id"));
   assert.equal(await account.status(), null, "still signed out");
+});
+
+test("the OpenAI API is a provider of its own, with its own models", () => {
+  assert.equal(aiProvider({ aiProvider: "openai" }).id, "openai");
+  assert.deepEqual(providerConfig({ aiProvider: "openai" }), { command: "", model: "gpt-6.2-sol", effort: "medium" });
+  assert.equal(providerConfig({ aiProvider: "openai", openaiModel: "gpt-x", chatgptModel: "gpt-y" }).model, "gpt-x", "not ChatGPT's models");
+});
+
+test("an API key is checked for its shape, kept in the store, and shown by its last four characters", async () => {
+  const store = memoryStore();
+  const account = new ApiKeyAccount({ service: API_KEY_SERVICES.openai, store });
+  assert.equal(await account.status(), null);
+  await assert.rejects(account.accessToken(), /No OpenAI API key/);
+  await assert.rejects(account.setKey("my password"), /doesn't look like an OpenAI API key/);
+  await assert.rejects(account.setKey("sk-"), /doesn't look like/);
+  await account.setKey("  sk-proj-test0000abcd  ");
+  assert.deepEqual(store.record, { apiKey: "sk-proj-test0000abcd" });
+  assert.deepEqual(await account.status(), { keyEnd: "abcd" });
+  assert.equal(await account.accessToken(), "sk-proj-test0000abcd");
+  await account.removeKey();
+  assert.equal(await account.status(), null);
+});
+
+test("with an API key, the request is the same, sent with the key, and errors name OpenAI", async () => {
+  const account = new ApiKeyAccount({ service: API_KEY_SERVICES.openai, store: memoryStore({ apiKey: "sk-test-0000wxyz" }) });
+  let sent = null;
+  const done = [`data: ${JSON.stringify({ type: "response.output_text.delta", delta: "OK" })}\n\n`, `data: ${JSON.stringify({ type: "response.completed", response: { usage: { input_tokens: 9, output_tokens: 1 } } })}\n\n`].map((chunk) => new TextEncoder().encode(chunk));
+  const payload = await chatGptRespond(account, { prompt: "Say OK", model: "gpt-6.2-sol", fetchImpl: async (url, options) => {
+    sent = { url, headers: options.headers };
+    return { ok: true, status: 200, body: (async function* () { yield* done; })() };
+  } });
+  assert.equal(sent.url, "https://api.openai.com/v1/responses");
+  assert.equal(sent.headers.Authorization, "Bearer sk-test-0000wxyz");
+  assert.equal(payload.result, "OK");
+  const failing = (status, error) => async () => json(status, { error });
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(401, { message: "Incorrect API key provided", code: "invalid_api_key" }) }), /didn't accept the API key/);
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(401, { message: "no code" }) }), /didn't accept the API key/);
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(429, { message: "quota", code: "insufficient_quota" }) }), /out of credit/);
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(400, { message: "Something odd" }) }), /^Error: OpenAI: Something odd/);
+  assert.equal(describeChatGptError("", "Something odd"), "ChatGPT: Something odd", "the plan's errors still name ChatGPT");
+});
+
+test("OpenRouter: the same request at OpenRouter's address, with its web search tool and its errors", async () => {
+  assert.equal(aiProvider({ aiProvider: "openrouter" }).id, "openrouter");
+  assert.deepEqual(providerConfig({ aiProvider: "openrouter" }), { command: "", model: "openai/gpt-6.2-sol", effort: "medium" });
+  assert.equal(providerConfig({ aiProvider: "openrouter", openrouterEffort: "max" }).effort, "medium", "an effort OpenRouter isn't given falls back");
+  const account = new ApiKeyAccount({ service: API_KEY_SERVICES.openrouter, store: memoryStore() });
+  await assert.rejects(account.setKey("abc"), /OpenRouter API key.*openrouter\.ai\/settings\/keys/);
+  await account.setKey("sk-or-v1-test00000000");
+  let sent = null;
+  const done = [": OPENROUTER PROCESSING\n\n", `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "OK" })}\n\n`, `data: ${JSON.stringify({ type: "response.completed", response: {} })}\n\n`, "data: [DONE]\n\n"].map((chunk) => new TextEncoder().encode(chunk));
+  const payload = await chatGptRespond(account, { prompt: "Say OK", model: "anthropic/claude-sonnet-5.5", web: true, fetchImpl: async (url, options) => {
+    sent = { url, headers: options.headers, body: JSON.parse(options.body) };
+    return { ok: true, status: 200, body: (async function* () { yield* done; })() };
+  } });
+  assert.equal(sent.url, "https://openrouter.ai/api/v1/responses");
+  assert.equal(sent.headers.Authorization, "Bearer sk-or-v1-test00000000");
+  assert.deepEqual(sent.body.tools, [{ type: "openrouter:web_search" }]);
+  assert.equal(payload.result, "OK", "keep-alive comments are skipped");
+  const failing = (status, error) => async () => json(status, { error });
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(402, { code: 402, message: "Insufficient credits" }) }), /OpenRouter account is out of credit.*openrouter\.ai\/settings\/credits/);
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(401, { code: 401, message: "No auth" }) }), /OpenRouter didn't accept the API key/);
+  await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing(400, { code: 400, message: "Model x is not a valid model ID" }) }), /^Error: OpenRouter: Model x/);
+});
+
+test("the settings group the AIs into a ChatGPT plan, an API key and a command-line tool", async () => {
+  const { AI_KINDS, AI_PROVIDER_IDS, aiKind } = await import("../src/ai/providers.js");
+  assert.deepEqual(AI_KINDS.flatMap((kind) => kind.providers).sort(), [...AI_PROVIDER_IDS].sort(), "every provider in exactly one kind");
+  assert.equal(aiKind("openrouter").id, "key");
+  assert.equal(aiKind("codex").id, "cli");
+  assert.equal(aiKind("chatgpt").id, "plan");
+});
+
+test("an API key's models: OpenRouter's public list, only those that take a JSON schema; OpenAI's needs the key", async () => {
+  const list = { data: [
+    { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", supported_parameters: ["structured_outputs", "tools"] },
+    { id: "deepseek/deepseek-v4.1-flash:batch", supported_parameters: ["structured_outputs"] },
+    { id: "someone/old-model", supported_parameters: ["tools"] },
+    { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", supported_parameters: ["structured_outputs"] }
+  ] };
+  const asked = [];
+  const fetchImpl = async (url, options) => {
+    asked.push({ url, headers: options.headers });
+    return json(200, list);
+  };
+  const openrouter = new ApiKeyAccount({ service: API_KEY_SERVICES.openrouter, store: memoryStore(), fetchImpl });
+  assert.deepEqual(await openrouter.models(), [{ id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" }, { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" }]);
+  assert.deepEqual(asked[0], { url: "https://openrouter.ai/api/v1/models", headers: {} }, "no key needed");
+  const openai = new ApiKeyAccount({ service: API_KEY_SERVICES.openai, store: memoryStore(), fetchImpl: async () => json(200, { data: [{ id: "gpt-6.2-sol" }, { id: "text-embedding-4" }, { id: "gpt-6-realtime" }, { id: "o5-mini" }] }) });
+  assert.deepEqual(await openai.models(), [], "nothing without a key");
+  await openai.setKey("sk-test-00000000");
+  assert.deepEqual((await openai.models()).map((model) => model.id), ["gpt-6.2-sol", "o5-mini"]);
 });

@@ -30,13 +30,16 @@ test("every settings section renders on its own", () => {
     saveSettings: async () => {},
     wordServer: { certificate: null },
     connectorServer: { running: false },
-    chatgpt: { status: async () => null, models: async () => [] }
+    chatgpt: { status: async () => null, models: async () => [] },
+    apiKeys: { openai: { status: async () => null }, openrouter: { status: async () => null } }
   };
   const checks = {
     chatgpt: async () => null,
+    apiKey: async () => null,
+    apiModels: async () => [{ id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" }],
     cli: async () => null,
     wordTrust: async () => null,
-    codex: async () => ({ configPath: "~/.codex/config.toml", entry: null, current: false })
+    codex: async () => ({ configPath: "~/.codex/config.toml", entry: null, current: false, node: null, toml: "", command: "" })
   };
   const context = { app: {}, plugin, refresh: () => {}, checks };
   const headings = [];
@@ -46,12 +49,16 @@ test("every settings section renders on its own", () => {
     headings.push(el.texts[0]);
   }
   assert.deepEqual(headings, ["AI", "Full text (Docling)", "Word citations", "Browser extension", "AI apps (MCP)", "Reading", "Models", "Full text", "Reference library"]);
-  // The AI sections with Claude Code, not the default ChatGPT, too.
-  const claude = { ...context, plugin: { ...plugin, settings: { ...plugin.settings, aiProvider: "claude" } } };
-  for (const [render, heading] of [[renderAiSettings, "AI"], [renderModelSettings, "Models"]]) {
-    const el = container();
-    render(el, claude);
-    assert.equal(el.texts[0], heading);
+  // The AI sections with Claude Code and with an OpenAI API key, not the default ChatGPT, too.
+  for (const aiProvider of ["claude", "openai", "openrouter"]) {
+    const other = { ...context, plugin: { ...plugin, settings: { ...plugin.settings, aiProvider } } };
+    const ai = container();
+    renderAiSettings(ai, other);
+    assert.equal(ai.texts[0], "AI");
+    const models = container();
+    renderModelSettings(models, other);
+    // With an API key the models are chosen in the AI section, not under Advanced.
+    assert.equal(models.texts[0], aiProvider === "claude" ? "Models" : undefined);
   }
 });
 

@@ -5,7 +5,8 @@ export const DEFAULT_SETTINGS = {
   // Which viewer opens reference PDFs: "reader" (Read Cite + Agents) or "obsidian".
   pdfViewer: "reader",
   // The AI for chat, paper Q&A and structured tasks (see src/ai/providers.js): ChatGPT (the user's
-  // ChatGPT plan, after Continue with ChatGPT) by default, Claude Code or Codex.
+  // ChatGPT plan, after Continue with ChatGPT) by default, an API key for OpenAI or OpenRouter,
+  // Claude Code or Codex.
   aiProvider: "chatgpt",
   claudeCliPath: "claude",
   // Two tiers (providers.js providerConfig): the main model for what needs judgement, the fast one
@@ -25,6 +26,16 @@ export const DEFAULT_SETTINGS = {
   chatgptEffort: "medium",
   chatgptFastModel: "",
   chatgptFastEffort: "medium",
+  // The OpenAI API and OpenRouter (chatgpt.js ApiKeyAccount): their models, empty for the defaults.
+  // The keys themselves are in the keychain.
+  openaiModel: "",
+  openaiEffort: "medium",
+  openaiFastModel: "",
+  openaiFastEffort: "medium",
+  openrouterModel: "",
+  openrouterEffort: "medium",
+  openrouterFastModel: "",
+  openrouterFastEffort: "medium",
   // Whether the one-time "You're using your ChatGPT plan" notice was shown.
   chatgptWelcomed: false,
   // The browser extension's pairing code (connector/server.js); its server runs only once there is one.

@@ -22,7 +22,7 @@ import { WordServer } from "./word/server.js";
 import { ConnectorServer } from "./connector/server.js";
 import { refreshServerFile } from "./mcp/codex.js";
 import { migrateModelSettings } from "./ai/providers.js";
-import { ChatGptAccount, fetchVia, fileStore, keychainStore, setChatGptAccount } from "./ai/chatgpt.js";
+import { API_KEY_SERVICES, ApiKeyAccount, ChatGptAccount, fetchVia, fileStore, keychainStore, setAiAccount } from "./ai/chatgpt.js";
 import { certificateDirectory } from "./word/certificate.js";
 import { registerCommands, registerEvents } from "./commands.js";
 import { activeFeatures, cleanSwitches } from "./modules.js";
@@ -54,8 +54,8 @@ export default class RcaPlugin extends Plugin {
     if (this.isEnabled("word")) void this.wordServer.start();
     this.connectorServer = new ConnectorServer(this);
     if (this.isEnabled("browser")) this.connectorServer.start();
-    // Codex runs the MCP server from the plugin folder: keep it current after an update.
-    if (this.isEnabled("codex")) void refreshServerFile(this).catch((error) => console.error("Read Cite + Agents: could not update the MCP server for Codex.", error));
+    // Codex and other AI apps run the MCP server from the plugin folder: keep it current after an update.
+    if (this.isEnabled("codex")) void refreshServerFile(this).catch((error) => console.error("Read Cite + Agents: could not update the MCP server for AI apps.", error));
   }
 
   // Whether a feature is on (modules.js) in this session.
@@ -99,15 +99,25 @@ export default class RcaPlugin extends Plugin {
   // The objects the plugin's views and commands share, and the vault folders they work in.
   async createServices() {
     this.pluginDirectory = path.join(this.app.vault.adapter.basePath, this.manifest.dir || path.join(this.app.vault.configDir, "plugins", this.manifest.id));
-    // The ChatGPT sign-in, kept in Obsidian's keychain (or, without one, a file only the user can
-    // read in the plugin's system folder), never in the synced settings.
+    // The ChatGPT sign-in and the API keys, kept in Obsidian's keychain (or, without one, a file only
+    // the user can read in the plugin's system folder), never in the synced settings.
     const secrets = this.app.secretStorage;
+    const keychain = secrets?.isEncryptionAvailable?.();
     this.chatgpt = new ChatGptAccount({
-      store: secrets?.isEncryptionAvailable?.() ? keychainStore(secrets) : fileStore(certificateDirectory()),
+      store: keychain ? keychainStore(secrets) : fileStore(certificateDirectory()),
       openUrl: (url) => window.open(url),
       fetchImpl: fetchVia(requestUrl)
     });
-    setChatGptAccount(this.chatgpt);
+    setAiAccount("chatgpt", this.chatgpt);
+    this.apiKeys = {};
+    for (const [id, service] of Object.entries(API_KEY_SERVICES)) {
+      this.apiKeys[id] = new ApiKeyAccount({
+        service,
+        store: keychain ? keychainStore(secrets, service.secretId) : fileStore(certificateDirectory(), service.file),
+        fetchImpl: fetchVia(requestUrl)
+      });
+      setAiAccount(id, this.apiKeys[id]);
+    }
     this.references = new ReferenceLibrary(this.app);
     this.quoteChecker = new QuoteChecker(this.app);
     this.references.useReader = this.settings.pdfViewer !== "obsidian";

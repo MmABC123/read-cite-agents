@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import * as os from "os";
 import * as path from "path";
-import { chatGptAccount, chatGptRespond } from "./chatgpt.js";
+import { aiAccount, chatGptRespond } from "./chatgpt.js";
 import { aiProvider, extraPathDirs, providerConfig } from "./providers.js";
 import { callUsage } from "./usage.js";
 
@@ -24,7 +24,7 @@ export async function runAiCli(prompt, settings, schema, cwd, { signal, maxTurns
   const { command, model, effort } = providerConfig(settings, provider, { role });
   if (provider.lockedDown) await ensureLockedDown(provider, command, settings);
   const payload = provider.account
-    ? await chatGptRespond(chatGptAccount(), { prompt, model, effort, schema, web, onText, onTool, signal })
+    ? await chatGptRespond(aiAccount(provider.id), { prompt, model, effort, schema, web, onText, onTool, signal })
     : await runCli(provider, { command, model, effort, schema, maxTurns, web, prompt, cwd, signal, onText, onTool });
   if (!payload) throw new Error(`${provider.label} did not return a valid answer.`);
   if (payload.is_error) throw new Error(payload.result || `${provider.label} failed.`);
@@ -199,8 +199,12 @@ function cliVersion(command) {
 export async function testAiCli(settings) {
   const provider = aiProvider(settings);
   let version;
-  if (provider.account) {
-    const status = await chatGptAccount().status();
+  if (provider.apiKey) {
+    const status = await aiAccount(provider.id).status();
+    if (!status) throw new Error("No API key yet. Enter one above.");
+    version = `${provider.label} (key …${status.keyEnd})`;
+  } else if (provider.account) {
+    const status = await aiAccount("chatgpt").status();
     if (!status) throw new Error("Not signed in. Use Continue with ChatGPT above.");
     version = `ChatGPT${status.email ? ` (${status.email})` : ""}`;
   } else {
