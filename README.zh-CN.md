@@ -53,7 +53,7 @@ Obsidian 里的文献库：收集论文，阅读并批注 PDF，在 Word 里引�
 - **从 PDF 添加**：把 PDF 拖进文献库，每篇按 DOI 或标题识别。只有 PDF 自身的文字与登记记录一致，才算已核实。PDF 会复制进文献库并建立链接。
 - **PDF 阅读器**：用四种颜色高亮或划线并写批注，保存在该文献的笔记里。
 - **全文与搜索**（可选）：用 [Docling](https://github.com/docling-project/docling) 把 PDF 和 Word 文件转成 Markdown，你和 AI 都能逐页搜索、阅读。
-- **AI**（可选）：Agent 回答涉及整个文献库的研究问题（也能回答关于文献库本身的问题，比如某个分组里有什么）；"Ask this paper" 针对单篇论文提问；填写文献时还有 AI help。回答以 `[citekey, p. N, "原文"]` 的形式引用论文。
+- **AI**（可选）：Agent 回答涉及整个文献库的研究问题（也能回答关于文献库本身的问题，比如某个分组里有什么）；"Ask this paper" 针对单篇论文提问；填写文献时还有 AI help。回答以 `[citekey, p. N, "原文"]` 的形式引用论文。AI 搜索档案（AI search profiles）根据全文为每篇论文生成一张检索卡片，帮助 Agent 找全与问题相关的论文（[为什么做、怎么做](docs/getting-started.zh-CN.md#ai-搜索档案ai-search-profiles)）。
 - **外部集成**（可选）：Word 加载项，用于插入引用和生成参考文献（内置 APA 7 和 GB/T 7714，也可以添加任意 CSL 格式）；还可以通过 MCP 让 Claude、Codex、Gemini 等能运行本地 MCP 服务器的应用只读访问文献库。
 
 所有可选功能都可以在 Settings → Read Cite + Agents 的 Features 里关闭。设置页顶部会列出每个已开启的功能还缺什么。

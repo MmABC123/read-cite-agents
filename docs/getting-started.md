@@ -73,7 +73,7 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 - **The Agent:** questions about your whole library ("What do these studies say about sleep before learning?"), answered from the papers with page citations. It also answers questions about the library itself, such as what a collection holds.
 - **Ask this paper:** questions about the paper you're reading, or about a passage you select.
 - **AI help when adding a reference:** give it a loose citation or a link, and it finds the work and fills in the form.
-- **AI search profiles:** a short card per paper, made from its full text, which helps the Agent choose what to read.
+- **AI search profiles:** a search card per paper, made from its full text, which helps the Agent find every paper that bears on a question. See [below](#ai-search-profiles).
 
 **Why you choose an AI.** The plugin has no AI and no account of its own, and charges nothing. It uses an AI you already have, under your own account:
 
@@ -88,6 +88,31 @@ Choose under Settings → AI → Connect with, then the service or tool. The sta
 **Without it,** the library, the reader, full text, Word citations and the browser extension all work as before.
 
 **Tip:** the AI is only as good as what it can read, so set up full text first.
+
+### AI search profiles
+
+**What it is.** A search card the AI writes for one paper from its full text, in English whatever the paper's language. It is saved in the reference's note, under "AI search profile", and the library marks the paper "AI".
+
+**Why it's worth making.** To answer a question, the Agent first looks over your whole library to pick the papers to read, and a paper it doesn't pick is never read. Without a profile, all it has to go on is the title and abstract, and an abstract leaves out most of what a paper discusses: the questions in its literature review, a side analysis, a finding it cites on the way. The profile lists what the Agent needs to recognise the paper, whatever words your question uses:
+- the 5 to 10 questions the paper gives evidence on, asked from different angles;
+- the relations it tests (X → Y, with moderators and mediators) and its main findings, with pages;
+- a map of its sections, and the topics it touches only in passing;
+- other names for its concepts, their usual Chinese translations, and the broader fields they belong to.
+
+**What else you get.**
+- **Filter by method.** The kind of paper, its design, sample, countries, measures, theories, moderators and mediators become properties of the reference's note (`profile-…`), so an Obsidian Base can list, say, every longitudinal study in your library.
+- **A tidier full text.** While making the profile, the AI also sorts out what the PDF conversion lost: the levels of the headings, hyphens split at line ends, and page numbers and running heads left in the text.
+
+**Without it,** the Agent still answers, but it chooses papers by their titles and abstracts only, so it can miss papers that bear on a question without saying so up front.
+
+**What it costs.** One call to the fast model per paper, which reads the full text (long papers are cut at about 60,000 tokens), on your ChatGPT plan or your API credit.
+
+**Make them.** A profile needs the paper's full text, so set up full text first. Then:
+- **For the whole library:** run the command "Make AI search profiles for references without one" from the command palette. It makes them for every paper with a full text that has no profile, or one in an older format, a few at a time.
+- **For some papers:** select them in the library, right-click and choose Full text → Make AI search profile.
+- **For one paper:** in the reference panel, click Make AI search profile.
+
+Papers you add later don't get one by themselves: run the command again now and then. The line under the Agent's header says how many of your papers have one.
 
 ## Optional add-ons
 
