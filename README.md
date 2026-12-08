@@ -66,50 +66,31 @@ Claude, Codex and Gemini can read the library over MCP, read-only, and check the
 
 ## See it work
 
-### Ask about your papers
+### Read: ask AI about any passage
 
-**Ask the Agent a research question.** It searches and reads your papers, and every claim cites a paper and page. Click a citation and the PDF opens on the quoted sentence.
+Stuck on a passage while reading a paper? Select it, choose Ask, and get a plain-words explanation drawn from the whole paper, with page citations. Click one to see the source.
 
-![The Agent answers a question about sleep and memory from the library, and a citation opens the PDF on the quoted sentence](assets/demo/agent-question.gif)
+![A passage selected in the PDF is asked about on the paper's Ask tab, and a page citation opens its source](assets/demo/ask-about-passage.webp)
 
-**Ask about a passage while you read.** Select it in the PDF, choose Ask, and get a plain-words answer with page citations, including what the paper does not establish.
+### Cite: cite as you write in Word
 
-![A passage selected in the PDF is asked about on the paper's Ask tab, and a page citation opens its source](assets/demo/ask-about-passage.gif)
+Search your library from a side panel in Word and insert citations, several papers in one if you like. One click adds the reference list, in APA, GB/T 7714 or another style.
 
-**Check a paragraph's citations from another AI app.** Here Codex reads the cited papers through the MCP server and gives each citation a verdict, with page, quote and suggested wording.
+![Citations from the library are inserted in Word, one with two papers, and a reference list is added](assets/demo/word-citations.webp)
 
-![Codex checks three citations in a paragraph against the papers in the library](assets/demo/check-citations.gif)
+### Agents: ask your papers, check every answer
 
-### Cite in Word
+Ask a research question in plain words. The Agent searches and reads your papers, and every claim cites a paper and page. Click a citation and the PDF opens with the quoted sentence highlighted.
 
-Search the library from Word, insert citations, add the bibliography, and change the style.
+![The Agent answers a question about sleep and memory from the library, and a citation opens the PDF on the quoted sentence](assets/demo/agent-question.webp)
 
-![Citations and a bibliography are inserted in Word from the library, then reformatted in GB/T 7714](assets/demo/word-citations.gif)
+### Check citations in your AI app
 
-### Collect and read
+Paste a paragraph into Claude, Codex or Gemini and ask it to check the citations. It reads the cited papers in your library and gives each citation a verdict, with the page, the quote and a suggested fix. Here it is Codex.
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="assets/demo/add-from-pdf.gif" alt="Three PDFs dropped on the library are identified, verified and added with their full text"><br>
-<b>Add papers from their PDFs.</b> Each is identified by its DOI or title and checked against its own text before it is added, and its full text is converted for search and the AI.
-</td>
-<td width="50%" valign="top">
-<img src="assets/demo/save-from-browser.gif" alt="The browser extension confirms a PLoS ONE paper with the registry, checks its PDF and saves it, and the reference opens in Obsidian"><br>
-<b>Save the paper you're reading in the browser.</b> The extension confirms the reference with the DOI registry, checks the PDF is this paper, and saves both to your library.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="assets/demo/ai-reference.gif" alt="The AI help turns &quot;Walker and Stickgold 2004, the Neuron review&quot; into a filled reference form, which is then created"><br>
-<b>Add a reference from a loose citation.</b> The AI help searches Crossref and OpenAlex, checks the DOI and your library, and fills the form. Nothing is saved until you click Create.
-</td>
-<td width="50%" valign="top">
-<img src="assets/demo/pdf-annotations.gif" alt="Passages in a PDF are highlighted, one with a comment, and the annotations are listed and filtered in the Annotations tab"><br>
-<b>Highlight and comment as you read.</b> Highlight or underline in four colours, add a comment, and find every annotation in the reference's Annotations tab.
-</td>
-</tr>
-</table>
+![Codex checks three citations in a paragraph against the papers in the library](assets/demo/check-citations.webp)
+
+Short how-to clips (adding papers from PDFs or the browser, highlighting and commenting, switching citation styles) are in [Getting started](docs/getting-started.md).
 
 ## Get started
 

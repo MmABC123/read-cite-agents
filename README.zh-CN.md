@@ -66,50 +66,31 @@ Claude、Codex 和 Gemini 可以通过 MCP 只读访问文献库，核查你稿�
 
 ## 看看它怎么用
 
-### 向你的论文提问
+### Read：选中一段，直接问 AI
 
-**向 Agent 提一个研究问题。** 它检索并阅读你的论文，每个论断都标出出处论文和页码。点一下引用，PDF 就打开到被引的那句话。
+读论文时卡在某一段？选中它，点 Ask，AI 会结合整篇论文用平白的话解释，并标出页码。点一下页码就能看到原文。
 
-![Agent 根据文献库回答一个关于睡眠与记忆的问题，点开引用后 PDF 定位到被引的句子](assets/demo/agent-question.gif)
+![在 PDF 中选中一段，在论文的 Ask 标签页提问，点页码引用打开出处](assets/demo/ask-about-passage.webp)
 
-**边读边问某一段。** 在 PDF 里选中一段，点 Ask，得到一个通俗的解释，带页码引用，也会指出这篇论文没能证明什么。
+### Cite：在 Word 里边写边引
 
-![在 PDF 中选中一段，在论文的 Ask 标签页提问，点页码引用打开出处](assets/demo/ask-about-passage.gif)
+在 Word 的侧边栏里搜索文献库，插入引用，一处可以同时引好几篇。点一下就生成参考文献列表，APA、GB/T 7714 或其他格式都可以。
 
-**在别的 AI 应用里核查一段话的引用。** 这里 Codex 通过 MCP 服务器读取被引的论文，对每条引用给出判断，附上页码、原文和修改建议。
+![在 Word 中从文献库插入引用，其中一处同时引两篇，然后生成参考文献列表](assets/demo/word-citations.webp)
 
-![Codex 对照文献库里的论文，核查一段话中的三条引用](assets/demo/check-citations.gif)
+### Agents：问你的论文，每句回答都能核对
 
-### 在 Word 里引用
+用平常的话问一个研究问题。Agent 检索并阅读你的论文，每个论断都标出论文和页码。点一下引用，PDF 就打开到被引的那句话，并且高亮。
 
-在 Word 里搜索文献库，插入引用，生成参考文献列表，切换引用格式。
+![Agent 根据文献库回答一个关于睡眠与记忆的问题，点开引用后 PDF 定位到被引的句子](assets/demo/agent-question.webp)
 
-![在 Word 中从文献库插入引用和参考文献列表，再改成 GB/T 7714 格式](assets/demo/word-citations.gif)
+### 在你的 AI 应用里核查引用
 
-### 收集与阅读
+把一段话贴进 Claude、Codex 或 Gemini，让它核查其中的引用。它会读文献库里被引的论文，对每条引用给出判断，附上页码、原文和修改建议。演示里用的是 Codex。
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="assets/demo/add-from-pdf.gif" alt="拖入三篇 PDF，逐篇识别、核实，连同全文加入文献库"><br>
-<b>从 PDF 添加论文。</b> 每篇按 DOI 或标题识别，并与 PDF 自身的文字核对后才加入，全文也会转换出来，供搜索和 AI 阅读。
-</td>
-<td width="50%" valign="top">
-<img src="assets/demo/save-from-browser.gif" alt="浏览器扩展向登记机构确认一篇 PLoS ONE 论文，检查 PDF 后保存，该文献随即在 Obsidian 中打开"><br>
-<b>在浏览器里保存正在看的论文。</b> 扩展向 DOI 登记机构确认这条文献，检查 PDF 确实是这篇论文，然后把两者一起存进文献库。
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="assets/demo/ai-reference.gif" alt="AI help 把&quot;Walker and Stickgold 2004，Neuron 那篇综述&quot;变成填好的文献表单，然后创建"><br>
-<b>凭零散的引用信息添加文献。</b> AI help 检索 Crossref 和 OpenAlex，核对 DOI，查重你的文献库，然后填好表单。点 Create 之前什么都不会保存。
-</td>
-<td width="50%" valign="top">
-<img src="assets/demo/pdf-annotations.gif" alt="在 PDF 中高亮几段，其中一段加了批注，然后在 Annotations 标签页列出并筛选"><br>
-<b>边读边高亮、写批注。</b> 用四种颜色高亮或划线，加批注，所有批注都能在该文献的 Annotations 标签页找到。
-</td>
-</tr>
-</table>
+![Codex 对照文献库里的论文，核查一段话中的三条引用](assets/demo/check-citations.webp)
+
+具体操作的短演示（从 PDF 或浏览器添加论文、高亮和批注、切换引用格式）在[快速上手](docs/getting-started.zh-CN.md)里。
 
 ## 开始使用
 

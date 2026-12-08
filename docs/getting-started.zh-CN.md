@@ -29,7 +29,13 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 - **从其他文献管理软件迁移：** 从 Zotero、EndNote 或 Mendeley 导出 RIS、BibTeX 或 CSL-JSON 文件，然后 Add → Import。
 - **从 PDF 添加：** 把 PDF 拖进文献库。每篇按 DOI 或标题识别，并与 PDF 自身的文字核对后才加入；PDF 会复制进文献库并建立链接。
 
+![拖入三篇 PDF，逐篇识别、核实，连同全文加入文献库](../assets/demo/howto-add-from-pdf.webp)
+
 打开某条文献的 PDF，就可以阅读、高亮、划线和写批注。你标记的所有内容都保存在这条文献的笔记里。
+
+![在 PDF 中高亮一段，另一段选颜色并写批注](../assets/demo/howto-highlight.webp)
+
+![打开高亮笔，拖动即可标记文字，然后在 Annotations 标签页列出并筛选所有批注](../assets/demo/howto-annotations.webp)
 
 ## 3. 全文（Docling）
 
@@ -76,6 +82,8 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 - **Ask this paper：** 针对正在读的论文提问，或者针对选中的某一段提问。
 - **添加文献时的 AI help：** 给它一条零散的引用信息或一个链接，它会找到这篇文献并填好表单。
 - **AI 搜索档案（AI search profiles）：** 根据全文为每篇论文生成一张检索卡片，帮助 Agent 找全与问题相关的论文。见[下文](#ai-搜索档案ai-search-profiles)。
+
+![AI help 把一条零散的引用信息变成填好的文献表单，然后创建](../assets/demo/howto-ai-reference.webp)
 
 **为什么要自己选一个 AI。** 插件本身没有 AI，也没有账号，不收任何费用。它使用你已经有的 AI，用的是你自己的账号：
 
@@ -141,6 +149,8 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 
 **其他引用格式。** 内置 APA 第 7 版和 GB/T 7714-2015（著者-出版年制）。其他格式在 Obsidian 里管理：从 [CSL 格式库](https://www.zotero.org/styles) 下载格式的 `.csl` 文件，在 Settings → Word citations → Citation styles 里添加（文件会放进 vault 的 `ReadCiteAgents/Styles`）。这里也会列出每个格式缺什么，并可以删除格式。Word 加载项只在这些格式之间选择（Style → Change…），并用你的文献做预览。期刊格式往往只指向一个父格式（比如 APA），父格式也必须是内置的或已添加的。英文和中文以外语言的格式，需要用同样的方法添加该语言的 `locales-xx-XX.xml`（来自 [CSL 语言文件库](https://github.com/citation-style-language/locales)），否则会退回英文。不支持脚注格式。每个文档都保存一份自己的格式副本，所以格式被删除后、或者换到没有这个格式的 vault，文档仍能正常排版。
 
+![把文档的引用格式切换成 GB/T 7714，带预览，所有引用和参考文献列表随之更新](../assets/demo/howto-word-style.webp)
+
 ### 浏览器扩展
 
 **它能做什么。** 在出版社网站的论文页面点一下扩展：它读取页面，向 DOI 登记机构确认这条文献，找到你有权限下载的 PDF，检查是同一篇论文，然后把两者一起存进文献库。开启了全文的话，PDF 也会一并转换。
@@ -155,6 +165,8 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 4. 打开扩展的选项页（从扩展菜单，或弹窗里的 Options），粘贴配对码，点 Save and test。
 
 **使用。** 在论文页面点扩展按钮：它会显示这条文献（类型、作者、年份、发表处、DOI、摘要）、登记记录是否确认了它，以及登记记录缺少、改由页面或 OpenAlex 补上的字段。它还会找 PDF（页面上的链接，或开放获取版本）并检查是不是这篇论文；你可以选择连同文献一起保存，也可以不要。没有 PDF 时可以先保存，以后再补：打开出版社页面再点一次，或者把 PDF 拖到这条文献上。登记机构确认不了的文献，会在 Obsidian 的文献编辑器里打开，让你检查。在浏览器里打开的是 PDF 时，点扩展会在 Obsidian 里打开"从 PDF 添加"。使用时 Obsidian 必须保持运行。更新时，下载新的 zip，替换文件夹里的内容，再在 `chrome://extensions` 里点刷新箭头。
+
+![浏览器扩展向登记机构确认一篇 PLoS ONE 论文，检查 PDF 后保存，该文献随即在 Obsidian 中打开](../assets/demo/howto-save-from-browser.webp)
 
 ### AI 应用（MCP）
 

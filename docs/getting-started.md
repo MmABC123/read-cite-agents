@@ -27,7 +27,13 @@ None of this needs extra software:
 - **From another reference manager:** export from Zotero, EndNote or Mendeley as RIS, BibTeX or CSL-JSON, then Add → Import.
 - **From PDFs:** drop PDF files on the library. Each is identified by its DOI or title and checked against its own text before it is added, and the PDF is copied in and linked.
 
+![Three PDFs dropped on the library are identified, verified and added with their full text](../assets/demo/howto-add-from-pdf.webp)
+
 Open a reference's PDF to read it, highlight, underline and comment. Everything you mark is saved in the reference's note.
+
+![A passage in a PDF is highlighted, another gets a comment in a chosen colour](../assets/demo/howto-highlight.webp)
+
+![The highlighter is switched on and text is marked by dragging, then the Annotations tab lists and filters every annotation](../assets/demo/howto-annotations.webp)
 
 ## 3. Full text (Docling)
 
@@ -74,6 +80,8 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 - **Ask this paper:** questions about the paper you're reading, or about a passage you select.
 - **AI help when adding a reference:** give it a loose citation or a link, and it finds the work and fills in the form.
 - **AI search profiles:** a search card per paper, made from its full text, which helps the Agent find every paper that bears on a question. See [below](#ai-search-profiles).
+
+![The AI help turns a loose citation into a filled reference form, which is then created](../assets/demo/howto-ai-reference.webp)
 
 **Why you choose an AI.** The plugin has no AI and no account of its own, and charges nothing. It uses an AI you already have, under your own account:
 
@@ -139,6 +147,8 @@ The add-in appears under Home → Add-ins. Obsidian must be running while you ci
 
 **Other citation styles.** APA 7th edition and GB/T 7714-2015 (author-date) are built in. Other styles are managed in Obsidian: download a style's `.csl` file from the [CSL style repository](https://www.zotero.org/styles) and add it under Settings → Word citations → Citation styles (it goes in `ReadCiteAgents/Styles` in your vault), which also lists what any style lacks and removes styles. The add-in only picks among them, under Style → Change…, with a preview from your references. A journal's style there often only names a parent style (such as APA); the parent must be built in or added too. A style in another language than English or Chinese needs that language's `locales-xx-XX.xml` from the [CSL locales repository](https://github.com/citation-style-language/locales), added the same way, or it falls back to English. Footnote styles aren't supported. A document keeps a copy of its style, so it still formats after the style is removed, or in a vault that doesn't have it.
 
+![The document's citation style is switched to GB/T 7714 with a preview, and every citation and the reference list follow](../assets/demo/howto-word-style.webp)
+
 ### Browser extension
 
 **What it's for.** On a paper's page at a publisher, click the extension: it reads the page, confirms the reference with the DOI registry, finds the PDF you have access to, checks it is the same paper, and saves both to your library. With full text on, the PDF is converted too.
@@ -153,6 +163,8 @@ The add-in appears under Home → Add-ins. Obsidian must be running while you ci
 4. Open the extension's options (its menu, or Options in its popup), paste the pairing code and click Save and test.
 
 **Using it.** On a paper's page, click the extension's button: it shows the reference (type, authors, year, where it was published, DOI, abstract), whether the registry record confirms it, and any fields the record lacked that came from the page or OpenAlex. It also looks for the PDF (the page's link, or an open-access copy) and checks it is this paper; you can save it with the reference or leave it out. Without a PDF, save now and add it later: open the publisher's page and click again, or drag the PDF onto the reference. A reference the registries don't confirm opens in Obsidian's reference editor for you to check. On a PDF open in the browser, it opens Add from PDF in Obsidian. Obsidian must be running. To update, download the new zip, replace the folder's contents and click the reload arrow on `chrome://extensions`.
+
+![The browser extension confirms a PLoS ONE paper with the registry, checks its PDF and saves it, and the reference opens in Obsidian](../assets/demo/howto-save-from-browser.webp)
 
 ### AI apps (MCP)
 
