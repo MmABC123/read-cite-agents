@@ -33,7 +33,7 @@ export function renderCodexSettings(containerEl, { plugin, checks }) {
       copy(button, "Copy settings", () => toml, `Copied. Paste it into ${configPath} and restart Codex.`);
       if (!current) button.setCta();
     });
-    others.setDesc(`Add a local MCP server with this command in the app (see the README for Gemini).${needsNode}`);
+    others.setDesc(`Add a local MCP server with this command in the app (see Getting started for Gemini).${needsNode}`);
     others.addButton((button) => copy(button, "Copy command", () => command, "Command copied. Add it as a local MCP server in the app."));
   }).catch((error) => codex.setDesc(`Could not read Codex's config: ${error.message}`));
 }

@@ -130,7 +130,14 @@ These come with the plugin, so there is nothing to sign up for. Turn one on unde
 
 **Why the setup steps.** Word only loads add-ins over a secure (HTTPS) connection, even from your own computer, so the plugin makes a certificate that is valid for `localhost` only, and your system asks you to trust it. The add-in isn't in Microsoft's store, so you install it by "sideloading": putting its small manifest file where Word looks for add-ins.
 
-**Set it up:** turn on Word citations under Features, click Trust next to the certificate, then follow [Word citations](../README.md#word-citations) in the README to sideload the add-in. Obsidian must be running while you cite.
+**Set it up.** Turn on Word citations under Features and click Trust next to the certificate. Then sideload the add-in's manifest, which the plugin serves at `https://localhost:23121/manifest.xml`:
+
+- macOS: save it to `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` and restart Word.
+- Windows: put it in a shared folder and add that folder as a trusted add-in catalog (File → Options → Trust Center → Trusted Add-in Catalogs).
+
+The add-in appears under Home → Add-ins. Obsidian must be running while you cite.
+
+**Other citation styles.** APA 7th edition and GB/T 7714-2015 (author-date) are built in. Other styles are managed in Obsidian: download a style's `.csl` file from the [CSL style repository](https://www.zotero.org/styles) and add it under Settings → Word citations → Citation styles (it goes in `ReadCiteAgents/Styles` in your vault), which also lists what any style lacks and removes styles. The add-in only picks among them, under Style → Change…, with a preview from your references. A journal's style there often only names a parent style (such as APA); the parent must be built in or added too. A style in another language than English or Chinese needs that language's `locales-xx-XX.xml` from the [CSL locales repository](https://github.com/citation-style-language/locales), added the same way, or it falls back to English. Footnote styles aren't supported. A document keeps a copy of its style, so it still formats after the style is removed, or in a vault that doesn't have it.
 
 ### Browser extension
 
@@ -138,7 +145,14 @@ These come with the plugin, so there is nothing to sign up for. Turn one on unde
 
 **Why the setup steps.** The extension isn't in the Chrome Web Store, so you load it in developer mode. It talks only to the plugin on your computer, and the pairing code makes sure only your extension can: web pages can't.
 
-**Set it up:** see [Browser extension](../README.md#browser-extension-chrome-edge) in the README.
+**Set it up.**
+
+1. In the settings, turn on Browser extension under Features, reload the plugin, and click Make a pairing code.
+2. Download `rca-browser.zip` from the [latest release](../../../releases/latest) and unzip it to a folder you'll keep (the extension runs from it).
+3. Open `chrome://extensions` (Edge: `edge://extensions`), turn on Developer mode, click Load unpacked and choose the `rca-browser` folder.
+4. Open the extension's options (its menu, or Options in its popup), paste the pairing code and click Save and test.
+
+**Using it.** On a paper's page, click the extension's button: it shows the reference (type, authors, year, where it was published, DOI, abstract), whether the registry record confirms it, and any fields the record lacked that came from the page or OpenAlex. It also looks for the PDF (the page's link, or an open-access copy) and checks it is this paper; you can save it with the reference or leave it out. Without a PDF, save now and add it later: open the publisher's page and click again, or drag the PDF onto the reference. A reference the registries don't confirm opens in Obsidian's reference editor for you to check. On a PDF open in the browser, it opens Add from PDF in Obsidian. Obsidian must be running. To update, download the new zip, replace the folder's contents and click the reload arrow on `chrome://extensions`.
 
 ### AI apps (MCP)
 
@@ -146,4 +160,22 @@ These come with the plugin, so there is nothing to sign up for. Turn one on unde
 
 **Why Node.js.** The library's MCP server is a small program that the AI app starts on its own, outside Obsidian, so it works even when Obsidian is closed. Node.js is what runs it. Install it from [nodejs.org](https://nodejs.org/) (version 18 or later) if you don't have it; `node --version` in Terminal tells you.
 
-**Set it up:** see [Reading the library from AI apps](../README.md#reading-the-library-from-ai-apps-mcp) in the README. Claude Desktop installs from one file, and for Codex and other apps the settings give you exactly what to paste.
+**What it offers.** A read-only MCP server with five tools: `find_references`, `get_reference`, `search_fulltext`, `read_fulltext` and `check_citations`. It never changes your vault, calls no AI of its own (each app answers with its own model), and reads the vault's files directly, so Obsidian doesn't need to be open. Only apps that run local MCP servers can use it; web versions (claude.ai, chatgpt.com, the Gemini website) can't reach your computer. Claude Desktop installs from one file, and for Codex and other apps the settings give you exactly what to paste.
+
+**Claude** (Claude Desktop, including its Cowork and Code tabs). Download `rca.mcpb` from the [latest release](../../../releases/latest), open it, and choose your vault folder when Claude Desktop asks. Claude then uses the library when you mention it ("my references", "RCA"). Claude Code in a terminal doesn't use Claude Desktop's extensions; add the server there as for other apps below.
+
+**Codex** (the app, the command line and the IDE extension). Turn on AI apps (MCP) under Features in the settings and click Copy settings next to Codex. That writes the server file, `mcp-server.cjs`, to the plugin's folder and copies an `[mcp_servers.rca]` table with your paths. Paste it at the end of `~/.codex/config.toml`, which all three share (create the file if there is none), and restart Codex. In Codex, type `/mcp` to check that `rca` is listed; the settings say Set up once it points at this vault. To remove it, delete that table.
+
+**Gemini** (the Gemini desktop app) **and other apps.** These run the same `mcp-server.cjs`. Turn on AI apps (MCP) and click Copy command next to Gemini and other apps: that writes the file, which the plugin then keeps current after each update, and copies the command with your paths. Then add a local MCP server in the app. In Gemini, add a custom connected app:
+
+- Name: `RCA`
+- Description: what it is and when to use it, since the app decides from this when to call it, for example: *Read-only access to my reference library in Read Cite + Agents (Obsidian): papers, abstracts, full texts and my notes. Use it when I mention RCA, my references or my papers.*
+- Command: paste the one you copied. It looks like this:
+
+  ```
+  /opt/homebrew/bin/node /path/to/vault/.obsidian/plugins/rca/mcp-server.cjs --vault /path/to/vault
+  ```
+
+- File access: the server only reads the vault, so full file access isn't needed; allow the vault folder if asked.
+
+Apps that ask for the command and its arguments separately take `node` (its full path) as the command, and `/path/to/vault/.obsidian/plugins/rca/mcp-server.cjs --vault /path/to/vault` as the arguments. After an update that changes the tools, remove the server from the app and add it again if the app keeps an old list of tools.
