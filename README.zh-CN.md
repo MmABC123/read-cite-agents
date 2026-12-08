@@ -29,42 +29,9 @@
 
 ## 为什么选它
 
-<table>
-<tr>
-<td width="33%" valign="top">
-<img src="assets/icons/cite.svg" width="44" alt=""><br>
-<b>每句回答都能核对</b><br>
-每个论断都标出论文、页码和原文。点一下，PDF 就打开到那句话。
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/find.svg" width="44" alt=""><br>
-<b>找全相关的论文</b><br>
-Agent 检索整个文献库；AI 搜索档案帮它找到用不同说法讲同一件事的论文。
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/word.svg" width="44" alt=""><br>
-<b>在 Word 里边写边引</b><br>
-从文献库插入引用和参考文献列表。内置 APA 7 和 GB/T 7714，也可以添加任意 CSL 格式。
-</td>
-</tr>
-<tr>
-<td width="33%" valign="top">
-<img src="assets/icons/verify.svg" width="44" alt=""><br>
-<b>文献经过核实</b><br>
-拖入 PDF 或从浏览器保存：每条文献都向 DOI 登记机构确认，PDF 也会检查确实是这篇论文。
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/ai.svg" width="44" alt=""><br>
-<b>用你自己的 AI，不用注册</b><br>
-ChatGPT 订阅、OpenAI 或 OpenRouter 的 key、Claude Code 或 Codex 都行。插件本身没有账号、不收费，也没有遥测。
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/apps.svg" width="44" alt=""><br>
-<b>在别的 AI 应用里也能用</b><br>
-Claude、Codex 和 Gemini 可以通过 MCP 只读访问文献库，核查你稿子里的引用。
-</td>
-</tr>
-</table>
+<p align="center">
+  <img src="assets/why-zh.png" alt="本质是一个参考文献软件，但每一步都有 AI。核心：收集文献（拖入 PDF，导入 DOI、BibTeX、RIS，或从浏览器保存），把文献、PDF、高亮和笔记作为普通文件存在仓库里，并在 Word 里用 APA 7、GB/T 7714 或任意 CSL 格式引用。不同之处：1. AI 陪你读一篇论文：选中一段让 AI 解释。2. 向整个文献库提问：Agent 检索并阅读所有论文，每个论断都标出页码和原文。3. 让每条文献信息准确：给一条不完整的引用或链接，AI 上网找到文献、填好信息，并向 DOI 登记机构确认。4. 在 AI 应用里核查引用：Claude、Codex 和 Gemini 可以只读访问文献库，核查稿子里的引用。用你自己的 AI，不用注册，不收费，无遥测，数据都是普通文件。">
+</p>
 
 ## 看看它怎么用
 

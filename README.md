@@ -29,42 +29,9 @@ Your references, PDFs and notes are plain files in your vault.
 
 ## Why Read Cite + Agents
 
-<table>
-<tr>
-<td width="33%" valign="top">
-<img src="assets/icons/cite.svg" width="44" alt=""><br>
-<b>Answers you can check</b><br>
-Every claim cites a paper, a page and a quote. Click it and the PDF opens on that sentence.
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/find.svg" width="44" alt=""><br>
-<b>Finds every paper that matters</b><br>
-The Agent searches your whole library, and AI search profiles help it find papers that put the same idea in other words.
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/word.svg" width="44" alt=""><br>
-<b>Cite as you write in Word</b><br>
-Insert citations and the bibliography from your library. APA 7 and GB/T 7714 are built in, or add any CSL style.
-</td>
-</tr>
-<tr>
-<td width="33%" valign="top">
-<img src="assets/icons/verify.svg" width="44" alt=""><br>
-<b>References you can trust</b><br>
-Drop in a PDF or save from the browser: each reference is confirmed with the DOI registry, and its PDF is checked to be the same paper.
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/ai.svg" width="44" alt=""><br>
-<b>Your own AI, no account</b><br>
-Use a ChatGPT plan, an OpenAI or OpenRouter key, or Claude Code or Codex. The plugin has no account or fees of its own, and no telemetry.
-</td>
-<td width="33%" valign="top">
-<img src="assets/icons/apps.svg" width="44" alt=""><br>
-<b>Works with your AI apps</b><br>
-Claude, Codex and Gemini can read the library over MCP, read-only, and check the citations in your drafts.
-</td>
-</tr>
-</table>
+<p align="center">
+  <img src="assets/why-en.png" alt="A reference manager at heart, with AI at every step. The core: collect references (drop in PDFs, import DOI, BibTeX or RIS, or save from the browser), store them with their PDFs, highlights and notes as plain files in your vault, and cite them in Word with APA 7, GB/T 7714 or any CSL style. What makes it different: 1. Read a paper with AI: select a passage and ask the AI to explain it. 2. Ask your whole library: an Agent searches and reads all your papers and cites a page and a quote for every claim. 3. Keep every reference accurate: give it a loose citation or a link, and the AI finds the work online and fills in the details, confirmed with the DOI registry. 4. Check citations from your AI app: Claude, Codex and Gemini can read your library, read-only, and check the citations in your drafts. Your own AI, no account, no fees, no telemetry, plain files you keep.">
+</p>
 
 ## See it work
 
