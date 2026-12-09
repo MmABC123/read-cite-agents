@@ -1,6 +1,5 @@
-import { Notice } from "obsidian";
 import { VIEW_TYPE_AGENT } from "../constants.js";
-import { CHATS_FOLDER } from "../literature/paperChatPane.js";
+import { saveChatNote } from "../literature/paperChatPane.js";
 import { renderResearchNote } from "../agent/researchAgent.js";
 
 // The Agent module's sidebar (ui/assistantView.js): opening it, asking it about a collection, and
@@ -32,13 +31,7 @@ export class AgentPanel {
       sources: [...(message.cited || []), ...(message.memorySources || [])],
       date: now
     });
-    await this.plugin.references.ensureFolder(CHATS_FOLDER);
-    const stamp = `${now.toISOString().slice(0, 10)} ${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-    let notePath = `${CHATS_FOLDER}/Research ${stamp}.md`;
-    for (let n = 2; this.app.vault.getAbstractFileByPath(notePath); n += 1) notePath = `${CHATS_FOLDER}/Research ${stamp} ${n}.md`;
-    const file = await this.app.vault.create(notePath, text);
-    new Notice(`Saved to ${file.path}`);
-    await this.app.workspace.getLeaf("tab").openFile(file);
+    await saveChatNote(this.plugin, "Research", text, now);
   }
 
   // Right-click a collection → "Ask this collection": the Agent, with the question started for it.

@@ -1,10 +1,11 @@
+import { cleanDoi, hasDoi } from "../literature/doi.js";
 import { cslToItemData, parseIdentifiers } from "../literature/lookup.js";
 import { checkRecord } from "../literature/pdfIdentify.js";
 
-// A web page the browser extension read (integrations/chrome/popup.js readPage) → the reference it
-// is about. The extension only collects what the page says about itself: its URL and title, its
-// <meta> tags, its JSON-LD and COinS, and the start of its text. Everything else happens here, so
-// the plugin's updates improve it without a new extension.
+// A web page the browser extension read (readPage in integrations/browser/extension/page.js) → the
+// reference it is about. The extension only collects what the page says about itself: its URL and
+// title, its <meta> tags, its JSON-LD and COinS, and the start of its text. Everything else happens
+// here, so the plugin's updates improve it without a new extension.
 //
 // Like Add from PDF, a reference counts as verified only when a registry record (found by the
 // page's DOI, arXiv id or ISBN, else by its title) agrees with what the page shows: the record's
@@ -94,11 +95,6 @@ export function coinsMap(coins) {
 const DOI_IN_URL = /(?:doi\.org\/|\/doi\/(?:abs\/|full\/|pdf\/|epdf\/)?|[?&]doi=)(10\.\d{4,9}\/[^?#&\s]+)/i;
 const ARXIV_IN_URL = /arxiv\.org\/(?:abs|pdf)\/((?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?)/i;
 
-function cleanDoi(value) {
-  const match = String(value || "").match(/10\.\d{4,9}\/[^\s"'<>]+/);
-  return match ? decodeURIComponent(match[0]).replace(/[.,;)\]]+$/, "").replace(/\.(?:pdf|full|abstract|epdf)$/i, "") : "";
-}
-
 // page → { csl, identifiers: [{ kind, value, from }], pdfUrl, hasMetadata }
 export function parsePage(page) {
   const meta = metaMap(page.meta);
@@ -167,12 +163,12 @@ export function parsePage(page) {
     if (clean && !identifiers.some((item) => item.kind === kind && item.value.toLowerCase() === clean.toLowerCase())) identifiers.push({ kind, value: clean, from });
   };
   for (const value of [...all(meta, "citation_doi"), ...all(meta, "dc.identifier", "dc.identifier.doi", "prism.doi", "bepress_citation_doi", "eprints.id_number", "citation_identifier")]) {
-    if (/10\.\d{4,9}\//.test(value)) add("doi", value, "the page's metadata");
+    if (hasDoi(value)) add("doi", value, "the page's metadata");
   }
-  for (const value of coins.get("rft_id") || []) if (/10\.\d{4,9}\//.test(value)) add("doi", value, "the page's metadata");
+  for (const value of coins.get("rft_id") || []) if (hasDoi(value)) add("doi", value, "the page's metadata");
   for (const value of [].concat(node.identifier || [], node.sameAs || [], node["@id"] || [])) {
     const text = typeof value === "string" ? value : value?.value || value?.propertyID === "DOI" && value?.value || "";
-    if (/10\.\d{4,9}\//.test(text)) add("doi", text, "the page's metadata");
+    if (hasDoi(text)) add("doi", text, "the page's metadata");
   }
   const urlDoi = url.match(DOI_IN_URL);
   if (urlDoi) add("doi", urlDoi[1], "the page's address");

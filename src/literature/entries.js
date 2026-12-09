@@ -86,15 +86,6 @@ export function formatAuthorsFull(authors) {
   return names.length > 6 ? `${names.slice(0, 6).join(", ")} … +${names.length - 6}` : names.join(", ");
 }
 
-export function renderEvidenceBadge(container, entry) {
-  const labels = { fulltext: "Full text", pdf: "PDF", abstract: "Abstract", metadata: "Metadata" };
-  container.createSpan({ cls: `rca-lib-badge is-${entry.evidence}`, text: labels[entry.evidence] || entry.evidence });
-  if (entry.annotationCount > 0) {
-    container.createSpan({ cls: "rca-lib-badge is-annotations", text: `${entry.annotationCount} annotations` });
-  }
-}
-
-
 export function findNotesLinkingTo(app, target) {
   const sources = [];
   for (const [sourcePath, links] of Object.entries(app.metadataCache.resolvedLinks)) {

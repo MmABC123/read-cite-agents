@@ -7,6 +7,7 @@ import { readLiteratureEntry } from "./entries.js";
 import { ABSTRACT_HEADING, renderItemNote, replaceHeader, replaceSection } from "./itemNote.js";
 import { ANNOTATION_ID, addAnnotationToNote, newAnnotationId, parseAnnotations, removeAnnotationFromNote, updateAnnotationInNote } from "./annotations.js";
 import { isInsideFolder } from "../paths.js";
+import { localDateTime } from "../format.js";
 
 // Every change to the reference library goes through here, so the views and the Word server never
 // write notes or move PDFs themselves.
@@ -269,11 +270,4 @@ export class ReferenceLibrary {
 
 function withoutEmpty(data) {
   return Object.fromEntries(Object.entries(data).filter(([, value]) => !(value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0))));
-}
-
-// Local time to the second, "2026-11-27T14:05:09", so references added the same day keep their order.
-function localDateTime() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }

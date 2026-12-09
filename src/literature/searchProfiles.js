@@ -4,6 +4,7 @@ import { providerConfig } from "../ai/providers.js";
 import { applyHeadingLevels, headingLevels, headingList, markTidied, sameText, splitNote, tidyByRules } from "./tidyFulltext.js";
 import { PROFILE_PREFIX, PROFILE_SCHEMA, buildProfilePrompt, profileProperties, normalizeProfile, placeProfileSection, renderProfile } from "./searchProfile.js";
 import { workNotice } from "../ui/busy.js";
+import { localDate } from "../format.js";
 
 // How many profiles are made at once. Each is one CLI call that mostly waits on the model, so a few
 // at a time cut a library's wait several times over without running into rate limits.
@@ -123,8 +124,7 @@ export class SearchProfiles {
     if (!raw || typeof raw !== "object") throw new Error("the AI returned no profile");
     const profile = normalizeProfile(raw);
     const model = providerConfig(settings, undefined, { role: "fast" }).model;
-    const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const date = localDate();
     const properties = profileProperties(profile, { model, date });
     await app.fileManager.processFrontMatter(entry.file, (frontmatter) => {
       for (const key of Object.keys(frontmatter)) if (key.startsWith(PROFILE_PREFIX)) delete frontmatter[key];

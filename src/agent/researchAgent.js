@@ -9,6 +9,7 @@
 
 import { estimateTokens } from "../ai/usage.js";
 import { quoteParam } from "../literature/paperChat.js";
+import { localMinute } from "../format.js";
 
 export { estimateTokens };
 
@@ -129,15 +130,6 @@ export function emptyMemory() {
 
 const PLAN_MARK = { todo: "[ ]", doing: "[~]", done: "[x]", blocked: "[!]" };
 
-// The memory as text, for the prompt and the research notes.
-export function renderMemory(memory) {
-  const parts = [];
-  if (memory.plan.length) parts.push(`Plan:\n${memory.plan.map((task) => `- ${PLAN_MARK[task.status]} ${task.task}`).join("\n")}`);
-  if (memory.findings.length) parts.push(`Findings:\n${memory.findings.map((finding) => `- ${finding.id}: ${finding.text}`).join("\n")}`);
-  if (memory.questions.length) parts.push(`Open questions:\n${memory.questions.map((question) => `- ${question.id}: ${question.text}`).join("\n")}`);
-  return parts.join("\n\n");
-}
-
 // --- the reference library -----------------------------------------------------------------------
 
 // Does a membership path ("Values/Measurement") fall under `wanted`, a path or a name (any case)?
@@ -256,7 +248,7 @@ export function linkCitationsForNote(markdown, sources) {
 
 // A question, its answer and the agent's working memory → a note for ReadCiteAgents/Chats.
 export function renderResearchNote({ question, answer, memory, steps = [], sources = [], date = new Date() }) {
-  const stamp = date.toISOString().slice(0, 16).replace("T", " ");
+  const stamp = localMinute(date);
   const link = (text) => linkCitationsForNote(text, sources);
   const lines = [
     "---",

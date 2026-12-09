@@ -1,5 +1,6 @@
 import { RCA_ROOT_FOLDER } from "../constants.js";
 import { isInsideFolder } from "../paths.js";
+import { decodeEntities } from "../format.js";
 
 // Citation styles for the Word add-in beyond the two it carries (integrations/word/csl): any CSL
 // style the researcher puts in ReadCiteAgents/Styles, such as a .csl file from the CSL style
@@ -15,12 +16,7 @@ const CSL_NAMESPACE = "http://purl.org/net/xbiblio/csl";
 const BUILT_IN_LOCALES = ["en-US", "zh-CN"];
 
 function decodeXml(text) {
-  return String(text || "")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&amp;/g, "&")
-    .trim();
+  return decodeEntities(text).trim();
 }
 
 function attributes(tag) {

@@ -11,10 +11,8 @@ from pathlib import Path
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
-from docling_core.types.doc import ImageRefMode
 
 
-UNSAFE_FILENAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 # Checking each page of a PDF (survey_pages, page_problem). Chinese characters, and CJK
 # punctuation and full-width forms, which never have spaces between them in Chinese text.
 HAN = "\u3400-\u4dbf\u4e00-\u9fff"
@@ -109,16 +107,6 @@ def limit_formula_model() -> None:
     CodeFormulaModel.__call__ = __call__
 
 
-def available_path(directory: Path, stem: str) -> Path:
-    safe_stem = UNSAFE_FILENAME.sub("", stem).strip().strip(".") or "document"
-    candidate = directory / f"{safe_stem}.md"
-    counter = 2
-    while candidate.exists():
-        candidate = directory / f"{safe_stem} {counter}.md"
-        counter += 1
-    return candidate
-
-
 def convert_pdf(converter: DocumentConverter, input_path: Path, page_range: tuple = None):
     """Docling's PDF parser can't find a page's size when the page inherits its MediaBox from the
     page tree, as the PDF format allows ("could not find the page-dimensions"). Such a PDF is
@@ -154,49 +142,6 @@ def ocr_options():
         from docling.datamodel.pipeline_options import OcrAutoOptions
 
         return OcrAutoOptions(force_full_page_ocr=True)
-
-
-def convert(
-    input_path: Path,
-    output_directory: Path,
-    extract_images: bool = False,
-    recognize_formulas: bool = False,
-) -> Path:
-    if not input_path.is_file() or input_path.suffix.lower() != ".pdf":
-        raise ValueError("The input is not a PDF file.")
-
-    output_directory.mkdir(parents=True, exist_ok=True)
-    emit("progress", message="Analysing the document")
-
-    output_path = available_path(output_directory, input_path.stem)
-    if extract_images or recognize_formulas:
-        pipeline_options = PdfPipelineOptions()
-        if extract_images:
-            pipeline_options.images_scale = 2.0
-            pipeline_options.generate_picture_images = True
-        pipeline_options.do_formula_enrichment = recognize_formulas
-        converter = DocumentConverter(
-            format_options={
-                InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)
-            }
-        )
-    else:
-        converter = DocumentConverter()
-
-    result = convert_pdf(converter, input_path)
-
-    if extract_images:
-        assets_directory_name = Path(f"{output_path.stem}_assets")
-        result.document.save_as_markdown(
-            output_path,
-            artifacts_dir=assets_directory_name,
-            image_mode=ImageRefMode.REFERENCED,
-        )
-    else:
-        output_path.write_text(result.document.export_to_markdown(), encoding="utf-8")
-    output_path.write_text(tidy_formulas(output_path.read_text(encoding="utf-8")), encoding="utf-8")
-
-    return output_path.resolve()
 
 
 # --- reference full text ---------------------------------------------------------------------
@@ -476,27 +421,14 @@ def convert_fulltext(input_path: Path, output_path: Path, ocr: str = "auto", for
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--output-dir", type=Path)
-    parser.add_argument("--extract-images", action="store_true")
+    parser.add_argument("--fulltext", required=True, type=Path, help="Write the reference's page-marked Markdown to this file.")
+    parser.add_argument("--ocr", choices=["auto", "always", "never"], default="auto", help="Which pages to OCR: those that need it, every page, or none.")
     parser.add_argument("--recognize-formulas", action="store_true")
-    parser.add_argument("--fulltext", type=Path, help="Reference full text: write page-marked Markdown to this file.")
-    parser.add_argument("--ocr", choices=["auto", "always", "never"], default="auto", help="With --fulltext: which pages to OCR: those that need it, every page, or none.")
     arguments = parser.parse_args()
     limit_formula_model()
 
     try:
-        if arguments.fulltext:
-            emit("success", **convert_fulltext(arguments.input, arguments.fulltext, arguments.ocr, arguments.recognize_formulas))
-            return 0
-        if not arguments.output_dir:
-            raise ValueError("--output-dir is required.")
-        output_path = convert(
-            arguments.input,
-            arguments.output_dir,
-            extract_images=arguments.extract_images,
-            recognize_formulas=arguments.recognize_formulas,
-        )
-        emit("success", output=str(output_path))
+        emit("success", **convert_fulltext(arguments.input, arguments.fulltext, arguments.ocr, arguments.recognize_formulas))
         return 0
     except Exception as error:
         emit("error", message=str(error))

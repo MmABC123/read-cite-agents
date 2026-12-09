@@ -1,8 +1,7 @@
 import * as childProcess from "child_process";
 
 // Spawns the bundled Docling converter.py and streams its newline-delimited JSON events
-// (progress/success/error), mirroring how the standalone MD Squeezer app drives the same script.
-// Resolves with the success event.
+// (progress/success/error), and resolves with the success event.
 function runConverter({ pythonPath, args, onProgress, signal }) {
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(pythonPath, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -49,14 +48,6 @@ function runConverter({ pythonPath, args, onProgress, signal }) {
       else finish(reject, new Error(stderrBuffer.trim().slice(-1600) || `Docling conversion exited with code ${code}.`));
     });
   });
-}
-
-export async function runDoclingConversion({ pythonPath, scriptPath, inputPath, outputDir, extractImages, recognizeFormulas, onProgress, signal }) {
-  const args = [scriptPath, "--input", inputPath, "--output-dir", outputDir];
-  if (extractImages) args.push("--extract-images");
-  if (recognizeFormulas) args.push("--recognize-formulas");
-  const event = await runConverter({ pythonPath, args, onProgress, signal });
-  return event.output || null;
 }
 
 // A reference's full text: page-marked Markdown ("<!-- page N -->") written to outputPath. With

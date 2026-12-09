@@ -9,7 +9,8 @@ import { attachmentKind, pdfLink } from "./attachments.js";
 import { yamlFrontmatter } from "./itemNote.js";
 import { updateCitationLinks } from "./citationLinks.js";
 import { retidy, tidiedDate } from "./tidyFulltext.js";
-import { workNotice } from "../ui/busy.js";
+import { elapsed, workNotice } from "../ui/busy.js";
+import { localDate } from "../format.js";
 
 // A reference's full text: its PDF (or, without one, its Word attachment) converted to Markdown
 // by Docling, stored as References/Fulltext/<citekey>.md. It is what the AI reads (the PDF stays
@@ -90,11 +91,6 @@ export function renderFulltextNote({ citekey, sourcePath, sourceModified, pages,
 // A conversion taking longer than this is stopped (a long book with OCR takes about 10 minutes).
 const CONVERSION_TIMEOUT_MS = 30 * 60 * 1000;
 
-function clock(ms) {
-  const seconds = Math.floor(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 // Converts reference files one at a time. `status` (key → "queued" | "converting" | "failed"; the
 // key is the citekey for a full text, the attachment's path for an indexed attachment) drives the
 // library's Files column; views listen for the "rca:fulltext" workspace event.
@@ -170,7 +166,7 @@ export class FulltextConverter {
     const render = () => notice.set(line);
     const tick = window.setInterval(() => {
       if (!line) return;
-      line = line.replace(/ \(\d+:\d{2}\)$/, "") + ` (${clock(Date.now() - started)})`;
+      line = line.replace(/ \(\d+:\d{2}\)$/, "") + ` (${elapsed(started)})`;
       render();
     }, 1000);
     try {
@@ -187,7 +183,7 @@ export class FulltextConverter {
         const left = this.queue.length;
         started = Date.now();
         const say = (message) => {
-          line = `Read Cite + Agents: converting ${job.supplement ? source.name : job.citekey}${left ? ` (${left} more queued)` : ""}\n${message} (${clock(Date.now() - started)})`;
+          line = `Read Cite + Agents: converting ${job.supplement ? source.name : job.citekey}${left ? ` (${left} more queued)` : ""}\n${message} (${elapsed(started)})`;
           render();
         };
         say("Starting…");
@@ -265,7 +261,7 @@ export class FulltextConverter {
         ocrPages: result.ocr_pages,
         checkPages: result.check_pages,
         formulas: result.formulas,
-        converted: new Date().toISOString().slice(0, 10),
+        converted: localDate(),
         tidied,
         supplement: Boolean(job.supplement)
       }, body);

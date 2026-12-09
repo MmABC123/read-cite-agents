@@ -70,7 +70,7 @@ test("a question about a passage keeps the passage and its page apart from the q
   assert.equal(content, "> Because this turned out\n> to be the case\n> (p. 6)\n\nWhat does this mean?");
   assert.deepEqual(splitQuotedQuestion(content), { quote: "Because this turned out\nto be the case", page: 6, question: "What does this mean?" });
   assert.deepEqual(splitQuotedQuestion("Plain question"), { quote: "", page: null, question: "Plain question" });
-  const note = renderChatNote(entry, [{ role: "user", content }, { role: "assistant", content: "It means… [p. 6]" }], new Date("2026-09-25T10:30:00Z"));
+  const note = renderChatNote(entry, [{ role: "user", content }, { role: "assistant", content: "It means… [p. 6]" }], new Date(2026, 8, 25, 10, 30));
   assert.match(note, /## What does this mean\?\n\n> Because this turned out\n> to be the case\n> \(\[p\. 6\]\(obsidian:/);
 });
 
@@ -78,7 +78,7 @@ test("a conversation saves as a note linked to the reference", () => {
   const note = renderChatNote(entry, [
     { role: "user", content: "What did they find?" },
     { role: "assistant", content: "Support for 19 values [p. 2]." }
-  ], new Date("2026-09-25T10:30:00Z"));
+  ], new Date(2026, 8, 25, 10, 30));
   assert.match(note, /^---\nreference: "\[\[ReadCiteAgents\/References\/Items\/lee2019\|lee2019\]\]"\ndate: "2026-09-25 10:30"\n---\n# Questions on lee2019/);
   assert.match(note, /## What did they find\?\n\nSupport for 19 values \(\[p\. 2\]\(obsidian:\/\/rca-pdf\?key=lee2019&page=2\)\)\.\n$/);
 });

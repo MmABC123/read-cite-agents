@@ -1,6 +1,8 @@
 import { normalizeTitle } from "./entries.js";
 import { ITEM_FIELDS, ITEM_TYPES, fieldLabel, fieldsForType, itemTypeById } from "./itemTypes.js";
-import { cleanDoi, parseIdentifiers } from "./lookup.js";
+import { cleanDoi } from "./doi.js";
+import { parseIdentifiers } from "./lookup.js";
+import { decodeEntities } from "../format.js";
 
 // The AI side of the reference editor: a conversation with Claude, next to the form, that ends in
 // a proposed reference (which fills the form). Claude sees the form as it is at each message, so
@@ -281,19 +283,6 @@ export function findUrls(text) {
   return Array.from(new Set((String(text || "").match(/https?:\/\/[^\s"'<>，。；）)\]]+/g) || []).map((url) => url.replace(/[.,;:]+$/, ""))));
 }
 
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
-
-function decodeEntities(text) {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code) => {
-    if (code[0] === "#") {
-      const number = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
-      return Number.isFinite(number) ? String.fromCodePoint(number) : whole;
-    }
-    return ENTITIES[code.toLowerCase()] ?? whole;
-  });
-}
-
-// An HTML page → its citation meta tags (citation_*, DC.*, og:*, description) and its text.
 export function pageText(html, limit = PAGE_TEXT_LIMIT) {
   const source = String(html || "");
   const meta = [];

@@ -8,6 +8,7 @@ import { ABSTRACT_HEADING, MY_NOTES_HEADING, readSection } from "./itemNote.js";
 import { webSearchToggle } from "../ui/webToggle.js";
 import { HistoryModal } from "../ui/historyModal.js";
 import { buildPaperPrompt, linkPageCitations, quotedQuestion, renderChatNote, splitQuotedQuestion } from "./paperChat.js";
+import { fileStamp } from "../format.js";
 
 export const CHATS_FOLDER = `${RCA_ROOT_FOLDER}/Chats`;
 const PAGE_LINK = "obsidian://rca-pdf";
@@ -299,16 +300,23 @@ export class PaperChatPane {
       return;
     }
     const now = new Date();
-    const stamp = `${now.toISOString().slice(0, 10)} ${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-    await this.plugin.references.ensureFolder(CHATS_FOLDER);
-    let path = `${CHATS_FOLDER}/${entry.citekey} ${stamp}.md`;
-    for (let n = 2; this.app.vault.getAbstractFileByPath(path); n += 1) path = `${CHATS_FOLDER}/${entry.citekey} ${stamp} ${n}.md`;
-    const file = await this.app.vault.create(path, renderChatNote(entry, messages, now));
-    new Notice(`Saved to ${file.path}`);
-    await this.app.workspace.getLeaf("tab").openFile(file);
+    await saveChatNote(this.plugin, entry.citekey, renderChatNote(entry, messages, now), now);
   }
 
   abortAll() {
     for (const controller of this.running.values()) controller.abort();
   }
+}
+
+// A saved conversation → a new note in ReadCiteAgents/Chats, named "<name> 2026-12-09 0730" (with a
+// number after it when that name is taken), and opened in a new tab.
+export async function saveChatNote(plugin, name, text, date = new Date()) {
+  const { vault, workspace } = plugin.app;
+  await plugin.references.ensureFolder(CHATS_FOLDER);
+  const base = `${CHATS_FOLDER}/${name} ${fileStamp(date)}`;
+  let path = `${base}.md`;
+  for (let n = 2; vault.getAbstractFileByPath(path); n += 1) path = `${base} ${n}.md`;
+  const file = await vault.create(path, text);
+  new Notice(`Saved to ${file.path}`);
+  await workspace.getLeaf("tab").openFile(file);
 }

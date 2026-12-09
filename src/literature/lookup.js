@@ -1,5 +1,7 @@
 import { requestUrl } from "obsidian";
 import { fieldsForType, withDateYear } from "./itemTypes.js";
+import { DOI_PATTERN, cleanDoi } from "./doi.js";
+import { decodeEntities } from "../format.js";
 
 // Metadata lookup by DOI or ISBN.
 //
@@ -11,7 +13,6 @@ import { fieldsForType, withDateYear } from "./itemTypes.js";
 // Every lookup resolves to { ok: true, data, abstract, source, note? } or { ok: false, error },
 // where `data` holds flat reference fields ready for ReferenceLibrary.createItem.
 
-const DOI_PATTERN = /\b10\.\d{4,9}\/[^\s"<>,;]+/gi;
 const CJK = /[㐀-鿿]/;
 
 // DOIs and ISBNs found anywhere in pasted text (bare, as doi.org links, hyphenated ISBNs…).
@@ -32,10 +33,6 @@ export function parseIdentifiers(text) {
     if (isValidIsbn(digits)) add("isbn", toIsbn13(digits));
   }
   return found;
-}
-
-export function cleanDoi(value) {
-  return String(value).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/[.)\]}>]+$/, "");
 }
 
 export function isValidIsbn(digits) {
@@ -420,13 +417,6 @@ function yearOf(date) {
 
 function cleanMarkup(value) {
   return decodeEntities(String(value || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-}
-
-function decodeEntities(text) {
-  return String(text)
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&amp;/g, "&");
 }
 
 function descriptionText(description) {

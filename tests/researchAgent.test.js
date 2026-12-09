@@ -96,13 +96,6 @@ test("a citation's quote goes into the link, not the label", () => {
   assert.deepEqual(citedIds('[sagiv2022, p. 4, "a; b"] and [Lecture notes, "c"]', ids), ["sagiv2022", "Lecture notes"]);
 });
 
-test("working memory renders its plan, findings and questions", async () => {
-  const { emptyMemory, renderMemory } = await import("../src/agent/researchAgent.js");
-  const memory = { ...emptyMemory(), plan: [{ task: "Screen the library", status: "done" }, { task: "Answer", status: "doing" }], findings: [{ id: "F2", text: "More [x, p. 1]" }] };
-  assert.equal(renderMemory(memory), "Plan:\n- [x] Screen the library\n- [~] Answer\n\nFindings:\n- F2: More [x, p. 1]");
-  assert.equal(renderMemory(emptyMemory()), "");
-});
-
 test("references are found by metadata and collection; the collection tree counts them", async () => {
   const { filterReferences, inCollection, renderCollectionTree } = await import("../src/agent/researchAgent.js");
   const entries = [
@@ -137,7 +130,7 @@ test("a saved note links to PDF pages and notes", async () => {
   assert.equal(linkCitationsForNote('Stable [bardi2009, p. 5, "values are stable"].', sources),
     "Stable ([bardi2009, p. 5](obsidian://rca-pdf?key=bardi2009&page=5&q=values%20are%20stable)).");
   const memory = { ...emptyMemory(), plan: [{ task: "Check stability", status: "done" }], findings: [{ id: "F1", text: "Stable [bardi2009, p. 5]" }], questions: [{ id: "Q1", text: "Age?" }] };
-  const note = renderResearchNote({ question: "Are values stable?", answer: "Yes [bardi2009, p. 5].", memory, steps: [{ text: "Searched “stable”", detail: "3 hits" }], sources, date: new Date("2026-10-11T09:30:00Z") });
+  const note = renderResearchNote({ question: "Are values stable?", answer: "Yes [bardi2009, p. 5].", memory, steps: [{ text: "Searched “stable”", detail: "3 hits" }], sources, date: new Date(2026, 9, 11, 9, 30) });
   assert.match(note, /^---\ndate: "2026-10-11 09:30"\n---\n# Are values stable\?\n\n## Answer\n\nYes \(\[bardi2009, p\. 5\]\(obsidian:\/\/rca-pdf\?key=bardi2009&page=5\)\)\./);
   assert.match(note, /## Plan\n\n- \[x\] Check stability/);
   assert.match(note, /## Findings\n\n- Stable \(\[bardi2009, p\. 5\]/);

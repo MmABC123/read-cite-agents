@@ -1,4 +1,5 @@
 import { splitFrontmatter } from "./itemNote.js";
+import { localMinute } from "../format.js";
 
 // Asking questions about one paper. The whole paper goes into the prompt (a paper fits easily),
 // labelled by where each part comes from, so the answer can keep "the paper says" apart from "your
@@ -152,7 +153,7 @@ export function splitQuotedQuestion(content) {
 
 // A conversation → a note for ReadCiteAgents/Chats.
 export function renderChatNote(entry, messages, date = new Date()) {
-  const stamp = date.toISOString().slice(0, 16).replace("T", " ");
+  const stamp = localMinute(date);
   const lines = [
     "---",
     `reference: "[[${entry.file.path.replace(/\.md$/, "")}|${entry.citekey}]]"`,

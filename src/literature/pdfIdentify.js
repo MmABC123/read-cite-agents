@@ -1,5 +1,6 @@
 import { evidenceText } from "./aiReference.js";
-import { cleanDoi, isValidIsbn, toIsbn13 } from "./lookup.js";
+import { DOI_PATTERN, cleanDoi } from "./doi.js";
+import { isValidIsbn, toIsbn13 } from "./lookup.js";
 
 // Which work a PDF is, for "Add from PDF". Nothing here trusts a single source: a registry record
 // counts only when the PDF itself agrees with it.
@@ -110,8 +111,6 @@ export function cluesText(clues, pages = CHECK_PAGES, limit = Infinity) {
 export function aiText(clues) {
   return cluesText(clues, IDENTIFIER_PAGES, AI_TEXT_LIMIT);
 }
-
-const DOI_PATTERN = /\b10\.\d{4,9}\/[^\s"<>,;]+/gi;
 
 // DOIs (metadata first, then page 1, then page 2), an arXiv id and ISBNs printed as such, as
 // identifiers for lookupIdentifier: [{ kind, value, where }].
