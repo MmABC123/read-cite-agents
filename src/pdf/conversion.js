@@ -12,7 +12,7 @@ function runConverter({ pythonPath, args, onProgress, signal }) {
     // Stopped: ask Python to quit, and force it if it hasn't after 5 seconds.
     const onAbort = () => {
       child.kill("SIGTERM");
-      setTimeout(() => {
+      window.setTimeout(() => {
         if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
       }, 5000);
       finish(reject, new DOMException("Conversion stopped", "AbortError"));

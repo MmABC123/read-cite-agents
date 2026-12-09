@@ -182,14 +182,14 @@ function cliVersion(command) {
   return new Promise((resolve) => {
     let out = "";
     const child = childProcess.spawn(command, ["--version"], { env: cliEnv(), stdio: ["ignore", "pipe", "ignore"] });
-    const timer = setTimeout(() => child.kill("SIGTERM"), 10000);
+    const timer = window.setTimeout(() => child.kill("SIGTERM"), 10000);
     child.stdout.on("data", (chunk) => { out += chunk; });
     child.on("error", () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       resolve(null);
     });
     child.on("close", (code) => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       resolve(code === 0 && out.trim() ? out.trim().split("\n")[0] : null);
     });
   });

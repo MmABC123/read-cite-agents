@@ -35,11 +35,12 @@ function parseCitation(part) {
 // A passage → its sentences, each with the citations in it and the sentence without them.
 export function citedSentences(passage) {
   const text = String(passage || "").replace(/\s+/g, " ").trim();
-  // Citations become placeholders first, so their periods ("et al.") don't end sentences.
+  // Citations become placeholders first, so their periods ("et al.") don't end sentences. The
+  // placeholder is \uE000<number>\uE000: a private-use character, which text never holds.
   const found = [];
   const hold = (citations, raw) => {
     found.push({ raw, citations });
-    return `\u0000${found.length - 1}\u0000`;
+    return `\uE000${found.length - 1}\uE000`;
   };
   let masked = text.replace(NARRATIVE, (raw, authors, year, more = "") => {
     const years = [year, ...more.split(",").map((value) => value.trim()).filter(Boolean)];
@@ -53,7 +54,7 @@ export function citedSentences(passage) {
   let start = 0;
   for (let index = 0; index < masked.length; index += 1) {
     const char = masked[index];
-    const end = /[。！？]/.test(char) || (/[.!?]/.test(char) && /\s/.test(masked[index + 1] || " ") && !ABBREVIATIONS.test(masked.slice(Math.max(0, index - 5), index + 1)) && (index + 1 >= masked.length || /[\s]["“‘(]?[\p{Lu}\p{Script=Han}\d\u0000]/u.test(masked.slice(index + 1, index + 4))));
+    const end = /[。！？]/.test(char) || (/[.!?]/.test(char) && /\s/.test(masked[index + 1] || " ") && !ABBREVIATIONS.test(masked.slice(Math.max(0, index - 5), index + 1)) && (index + 1 >= masked.length || /[\s]["“‘(]?[\p{Lu}\p{Script=Han}\d\uE000]/u.test(masked.slice(index + 1, index + 4))));
     if (end || index === masked.length - 1) {
       const piece = masked.slice(start, index + 1).trim();
       if (piece) sentences.push(piece);
@@ -61,8 +62,8 @@ export function citedSentences(passage) {
     }
   }
   return sentences.map((piece) => {
-    const ids = [...piece.matchAll(/\u0000(\d+)\u0000/g)].map((match) => Number(match[1]));
-    const restore = (value, keep) => value.replace(/\u0000(\d+)\u0000/g, (all, id) => (keep ? found[Number(id)].raw : found[Number(id)].citations.filter((citation) => citation.narrative).map((citation) => citation.text.replace(/, [^,]+$/, "")).join("")));
+    const ids = [...piece.matchAll(/\uE000(\d+)\uE000/g)].map((match) => Number(match[1]));
+    const restore = (value, keep) => value.replace(/\uE000(\d+)\uE000/g, (all, id) => (keep ? found[Number(id)].raw : found[Number(id)].citations.filter((citation) => citation.narrative).map((citation) => citation.text.replace(/, [^,]+$/, "")).join("")));
     return {
       text: restore(piece, true),
       claim: restore(piece, false).replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim(),

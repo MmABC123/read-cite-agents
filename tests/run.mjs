@@ -20,7 +20,9 @@ await esbuild.build({
   external: ["electron"],
   plugins: [mcpServerPlugin(), wordAddinPlugin()],
   loader: { ".py": "text" },
-  banner: { js: "import { createRequire as rcaCreateRequire } from 'node:module'; const require = rcaCreateRequire(import.meta.url);" },
+  // Node has no window: the plugin's timers are window.setTimeout (Obsidian's popout windows), so
+  // the tests get the global object in its place.
+  banner: { js: "import { createRequire as rcaCreateRequire } from 'node:module'; const require = rcaCreateRequire(import.meta.url); globalThis.window ??= globalThis;" },
   logLevel: "warning"
 });
 const outputs = tests.map((file) => path.join(outdir, path.basename(file).replace(/\.js$/, ".mjs")));

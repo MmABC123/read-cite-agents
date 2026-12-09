@@ -38,29 +38,30 @@ export function splitNote(text) {
 export function restoreHyphens(body) {
   const text = String(body || "");
   const hyphenated = new Map(); // joined, lower case → { total, splits: Map(position → count) }
-  for (const match of text.matchAll(/(?<![\w-])([A-Za-z]+)-([A-Za-z]+)(?![\w-])/g)) {
-    const key = (match[1] + match[2]).toLowerCase();
+  // The character before a word is matched (not looked behind at): lookbehinds fail on older iOS.
+  for (const [, , first, second] of text.matchAll(/(^|[^\w-])([A-Za-z]+)-([A-Za-z]+)(?![\w-])/g)) {
+    const key = (first + second).toLowerCase();
     if (key.length < MIN_JOINED) continue;
     const entry = hyphenated.get(key) || { total: 0, splits: new Map() };
     entry.total += 1;
-    entry.splits.set(match[1].length, (entry.splits.get(match[1].length) || 0) + 1);
+    entry.splits.set(first.length, (entry.splits.get(first.length) || 0) + 1);
     hyphenated.set(key, entry);
   }
   if (hyphenated.size === 0) return { body: text, count: 0 };
   // A word in a path, an address or a file name ("/wellbeing", "wellbeing.org") is left alone.
-  const word = /(?<![\w./@-])([A-Za-z]+)(?![\w-]|\.\w)/g;
+  const word = /(^|[^\w./@-])([A-Za-z]+)(?![\w-]|\.\w)/g;
   const joined = new Map();
   for (const match of text.matchAll(word)) {
-    const key = match[1].toLowerCase();
+    const key = match[2].toLowerCase();
     if (hyphenated.has(key)) joined.set(key, (joined.get(key) || 0) + 1);
   }
   let count = 0;
-  const result = text.replace(word, (found) => {
+  const result = text.replace(word, (all, before, found) => {
     const entry = hyphenated.get(found.toLowerCase());
-    if (!entry || entry.total < joined.get(found.toLowerCase())) return found;
+    if (!entry || entry.total < joined.get(found.toLowerCase())) return all;
     const at = [...entry.splits].sort((a, b) => b[1] - a[1])[0][0];
     count += 1;
-    return `${found.slice(0, at)}-${found.slice(at)}`;
+    return `${before}${found.slice(0, at)}-${found.slice(at)}`;
   });
   return { body: result, count };
 }

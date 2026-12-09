@@ -158,7 +158,7 @@ export async function removeStyleFile(app, path) {
 // Resolves with [{ name, text }] for the files chosen in the system file dialog, or [] when it is
 // cancelled. The input belongs to the window that was clicked (Obsidian's activeDocument): the
 // settings may be a window of their own, and only the clicked window may open a file dialog.
-export function pickStyleFiles(doc = globalThis.activeDocument || document) {
+export function pickStyleFiles(doc = activeDocument) {
   return new Promise((resolve) => {
     const input = doc.createElement("input");
     input.type = "file";

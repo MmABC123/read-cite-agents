@@ -139,7 +139,7 @@ function jwtParts(token) {
 
 // Checks the ID token's signature (OpenAI's published keys), issuer, audience, expiry and nonce,
 // and returns its claims.
-export async function verifyIdToken(token, { clientId, nonce, fetchImpl = fetch, now = Date.now() }) {
+export async function verifyIdToken(token, { clientId, nonce, fetchImpl, now = Date.now() }) {
   const { header, claims, signed, signature } = jwtParts(token);
   if (header.alg !== "RS256") throw new Error(`The sign-in's ID token uses ${header.alg}, which isn't expected.`);
   const response = await fetchImpl(CHATGPT_JWKS);
@@ -185,8 +185,9 @@ export function fetchVia(requestUrl) {
 // --- the account ---------------------------------------------------------------------------------
 
 export class ChatGptAccount {
-  // store: keychainStore or fileStore. openUrl(url) opens the system browser.
-  constructor({ store, openUrl, fetchImpl = fetch }) {
+  // store: keychainStore or fileStore. openUrl(url) opens the system browser. fetchImpl: requests
+  // through Obsidian (fetchVia(requestUrl)), which isn't held to the page's CORS rules.
+  constructor({ store, openUrl, fetchImpl }) {
     this.store = store;
     this.openUrl = openUrl;
     this.fetch = fetchImpl;
@@ -408,12 +409,12 @@ const PAGE = (message) => `<!doctype html><meta charset="utf-8"><title>Read Cite
 function waitForCallback(server, signal) {
   return new Promise((resolve, reject) => {
     const finish = (settle, value) => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       settle(value);
     };
     const onAbort = () => finish(reject, new DOMException("Sign-in cancelled", "AbortError"));
-    const timer = setTimeout(() => finish(reject, new Error("Sign-in timed out. Try again.")), SIGN_IN_TIMEOUT);
+    const timer = window.setTimeout(() => finish(reject, new Error("Sign-in timed out. Try again.")), SIGN_IN_TIMEOUT);
     signal?.addEventListener("abort", onAbort, { once: true });
     server.on("request", (request, response) => {
       const url = new URL(request.url, "http://127.0.0.1");
@@ -550,7 +551,9 @@ export function isStrictSchema(schema) {
 }
 
 // One request on the user's ChatGPT plan, or with their API key (ApiKeyAccount) → { result,
-// structured_output, usage } like the CLIs give.
+// structured_output, usage } like the CLIs give. fetchImpl is the browser's fetch: only it streams
+// the answer as it is written (Obsidian's requestUrl returns it whole); when it fails, the account's
+// own fetch asks again.
 export async function chatGptRespond(account, { prompt, model, effort = "", schema = null, web = false, onText = null, onTool = null, signal = null, fetchImpl = fetch }) {
   const body = {
     model,
