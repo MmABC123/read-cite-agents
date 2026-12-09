@@ -6,7 +6,7 @@ import { generateCitekey, isValidCitekey } from "./citekeys.js";
 import { readLiteratureEntry } from "./entries.js";
 import { ABSTRACT_HEADING, renderItemNote, replaceHeader, replaceSection } from "./itemNote.js";
 import { ANNOTATION_ID, addAnnotationToNote, newAnnotationId, parseAnnotations, removeAnnotationFromNote, updateAnnotationInNote } from "./annotations.js";
-import { isInsideFolder } from "../paths.js";
+import { filesInFolder, isInsideFolder } from "../paths.js";
 import { localDateTime } from "../format.js";
 
 // Every change to the reference library goes through here, so the views and the Word server never
@@ -19,7 +19,7 @@ export class ReferenceLibrary {
   }
 
   itemFiles() {
-    return this.app.vault.getMarkdownFiles().filter((file) => isInsideFolder(file.path, REFERENCE_ITEMS_FOLDER));
+    return filesInFolder(this.app.vault, REFERENCE_ITEMS_FOLDER, ["md"]);
   }
 
   entries() {

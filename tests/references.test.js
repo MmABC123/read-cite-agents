@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse, stringify } from "yaml";
 import { TFile } from "obsidian";
+import { folderNode } from "./helpers.js";
 import { citekeyBase, generateCitekey, isValidCitekey, titleWord } from "../src/literature/citekeys.js";
 import { EMPTY_ABSTRACT, readSection, renderItemNote, replaceHeader, replaceSection } from "../src/literature/itemNote.js";
 import { attachmentKind, linkTarget } from "../src/literature/attachments.js";
@@ -99,7 +100,7 @@ function memoryVault() {
   const vault = {
     getMarkdownFiles: () => [...files.values()].filter((entry) => entry.file.extension === "md").map((entry) => entry.file),
     getFiles: () => [...files.values()].map((entry) => entry.file),
-    getAbstractFileByPath: (path) => files.get(path)?.file || null,
+    getAbstractFileByPath: (path) => files.get(path)?.file || folderNode([...files.values()].map((entry) => entry.file), path),
     create: async (path, text) => {
       if (files.has(path)) throw new Error("exists");
       const file = makeFile(path);

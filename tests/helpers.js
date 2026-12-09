@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { TFolder } from "obsidian";
 
 export const FIXTURE_ITEMS = path.resolve("tests/fixtures/items");
 
@@ -22,6 +23,22 @@ export function parseFrontmatter(text) {
   return result;
 }
 
+// The folder at `folderPath` over a flat list of files, as Obsidian gives it (a TFolder with its
+// children, files and folders), or null when no file is inside it.
+export function folderNode(files, folderPath) {
+  const prefix = `${folderPath}/`;
+  const inside = files.filter((file) => file.path.startsWith(prefix));
+  if (!inside.length) return null;
+  const children = new Map();
+  for (const file of inside) {
+    const rest = file.path.slice(prefix.length);
+    const slash = rest.indexOf("/");
+    if (slash < 0) children.set(rest, file);
+    else if (!children.has(rest.slice(0, slash))) children.set(rest.slice(0, slash), folderNode(files, prefix + rest.slice(0, slash)));
+  }
+  return Object.assign(new TFolder(), { path: folderPath, children: [...children.values()] });
+}
+
 // An in-memory vault over the fixture notes, shaped like the parts of App the code touches.
 export function fixtureVault(folder, vaultFolder) {
   const files = readdirSync(folder).filter((name) => name.endsWith(".md")).map((name) => {
@@ -35,7 +52,7 @@ export function fixtureVault(folder, vaultFolder) {
         getMarkdownFiles: () => files,
         getFiles: () => files,
         cachedRead: async (file) => file.text,
-        getAbstractFileByPath: (filePath) => files.find((file) => file.path === filePath) || null
+        getAbstractFileByPath: (filePath) => files.find((file) => file.path === filePath) || folderNode(files, filePath)
       },
       metadataCache: {
         getFileCache: (file) => ({ frontmatter: file.frontmatter }),

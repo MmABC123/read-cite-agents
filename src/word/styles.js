@@ -1,5 +1,5 @@
 import { RCA_ROOT_FOLDER } from "../constants.js";
-import { isInsideFolder } from "../paths.js";
+import { filesInFolder, isInsideFolder } from "../paths.js";
 import { decodeEntities } from "../format.js";
 
 // Citation styles for the Word add-in beyond the two it carries (integrations/word/csl): any CSL
@@ -108,7 +108,7 @@ export function collectStyles(files, builtIns) {
 
 // The folder's files, read from the vault.
 export async function readStyleFiles(vault) {
-  const files = vault.getFiles().filter((file) => isInsideFolder(file.path, STYLES_FOLDER) && /\.(csl|xml)$/i.test(file.path));
+  const files = filesInFolder(vault, STYLES_FOLDER, ["csl", "xml"]);
   return Promise.all(files.map(async (file) => ({ path: file.path, text: await vault.cachedRead(file) })));
 }
 

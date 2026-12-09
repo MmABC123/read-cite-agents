@@ -4,7 +4,7 @@ import { AddByIdentifierModal } from "./literature/addByIdentifier.js";
 import { AddFromPdfModal, onlyPdfs, pickPdfFiles } from "./literature/addFromPdf.js";
 import { ImportReferencesModal } from "./literature/importModal.js";
 import { CitationSuggestModal } from "./literature/referenceActions.js";
-import { isInsideFolder } from "./paths.js";
+import { filesInFolder, isInsideFolder } from "./paths.js";
 import { hasCurrentProfile } from "./literature/searchProfile.js";
 import { citationLinksSummary, updateCitationLinks } from "./literature/citationLinks.js";
 import { RCA_ICON, registerRcaIcon } from "./ui/logo.js";
@@ -132,7 +132,7 @@ export function registerEvents(plugin) {
         return JSON.stringify([data.title, data.year, data.doi, (data.authors || data.editors || [])[0]]);
       };
       const identities = new Map();
-      for (const file of plugin.app.vault.getMarkdownFiles()) if (isItem(file.path)) identities.set(file.path, identity(file));
+      for (const file of filesInFolder(plugin.app.vault, REFERENCE_ITEMS_FOLDER, ["md"])) identities.set(file.path, identity(file));
       plugin.registerEvent(plugin.app.vault.on("create", (file) => isItem(file.path) && plugin.scheduleCitationLinks()));
       plugin.registerEvent(plugin.app.vault.on("delete", (file) => isItem(file.path) && plugin.scheduleCitationLinks()));
       plugin.registerEvent(plugin.app.vault.on("rename", (file, oldPath) => (isItem(file.path) || isItem(oldPath)) && plugin.scheduleCitationLinks()));

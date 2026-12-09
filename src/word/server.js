@@ -4,7 +4,7 @@ import addinFiles from "rca:word-addin";
 import { CITATION_SERVER_PORT, REFERENCE_ITEMS_FOLDER } from "../constants.js";
 import { literatureToCsl } from "../literature/csl.js";
 import { addedTime, filterLiteratureEntries, formatCreatorsShort } from "../literature/entries.js";
-import { isInsideFolder } from "../paths.js";
+import { filesInFolder } from "../paths.js";
 import { RENEW_WITHIN_DAYS, ensureCertificate, isCertificateTrusted, trustCertificate, untrustCertificate } from "./certificate.js";
 import { contentTypeFor, sendJson } from "./http.js";
 import { builtInStyles, collectStyles, readStyleFiles } from "./styles.js";
@@ -136,8 +136,7 @@ export class WordServer {
     }
     if (url.pathname === "/api/items") {
       const keys = new Set((url.searchParams.get("keys") || "").split(",").map((key) => key.trim()).filter(Boolean));
-      const items = this.plugin.app.vault.getMarkdownFiles()
-        .filter((file) => isInsideFolder(file.path, REFERENCE_ITEMS_FOLDER))
+      const items = filesInFolder(this.plugin.app.vault, REFERENCE_ITEMS_FOLDER, ["md"])
         .map((file) => this.plugin.app.metadataCache.getFileCache(file)?.frontmatter)
         .filter((frontmatter) => frontmatter && keys.has(String(frontmatter.citekey)))
         .map(literatureToCsl);
