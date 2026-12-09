@@ -69,7 +69,8 @@ const STATUS = [
     name: "Word citations",
     async check(plugin, checks) {
       const certificate = plugin.wordServer?.certificate;
-      if (!certificate) return { state: "warn", text: "The citation server isn't running" };
+      if (plugin.wordServer?.portInUse) return { state: "warn", text: "Off here: another vault is using its port" };
+      if (!certificate || !plugin.wordServer?.running) return { state: "warn", text: "The citation server isn't running" };
       const trusted = await checks.wordTrust();
       if (trusted === null) return { state: "idle", text: "Trust the certificate in your system's settings" };
       if (!trusted) return { state: "warn", text: "Certificate not trusted yet" };
@@ -82,6 +83,7 @@ const STATUS = [
     name: "Browser extension",
     async check(plugin) {
       if (!plugin.settings.connectorToken) return { state: "warn", text: "No pairing code yet" };
+      if (plugin.connectorServer?.portInUse) return { state: "warn", text: "Off here: another vault is using its port" };
       if (!plugin.connectorServer?.running) return { state: "warn", text: "Its server isn't running: reload the plugin" };
       return { state: "ok", text: "Pairing code made" };
     }

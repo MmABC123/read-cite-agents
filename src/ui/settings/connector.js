@@ -24,7 +24,9 @@ export function renderConnectorSettings(containerEl, { plugin, refresh }) {
   }
   pairing.setDesc(plugin.connectorServer.running
     ? "Paste it into the extension's options. Obsidian must be open while you save."
-    : `Paste it into the extension's options. Its server (127.0.0.1:${CONNECTOR_PORT}) isn't running: reload the plugin.`);
+    : plugin.connectorServer.portInUse
+      ? `Paste it into the extension's options. Port ${CONNECTOR_PORT} is in use, most likely by the plugin in another open vault: close that vault and reload the plugin.`
+      : `Paste it into the extension's options. Its server (127.0.0.1:${CONNECTOR_PORT}) isn't running: reload the plugin.`);
   pairing.addText((text) => {
     text.setValue(settings.connectorToken).setDisabled(true);
     text.inputEl.addClass("rca-connector-token");

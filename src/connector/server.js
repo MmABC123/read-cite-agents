@@ -47,6 +47,7 @@ export class ConnectorServer {
     this.plugin = plugin;
     this.connector = new BrowserConnector(plugin);
     this.server = null;
+    this.portInUse = false;
   }
 
   get running() {
@@ -55,13 +56,20 @@ export class ConnectorServer {
 
   start() {
     if (this.server || !this.plugin.settings.connectorToken) return;
+    this.portInUse = false;
     this.server = http.createServer((request, response) => {
       this.handle(request, response).catch((error) => this.send(request, response, error.status || 500, { error: error.message || String(error) }));
     });
     this.server.on("error", (error) => {
+      this.server = null;
+      // Usually the plugin in another open vault: only one vault at a time can serve the extension.
+      this.portInUse = error.code === "EADDRINUSE";
+      if (this.portInUse) {
+        new Notice(`Read Cite + Agents: the browser extension is off in this vault. Port ${CONNECTOR_PORT} is in use, most likely by the plugin in another open vault; close that vault and reload the plugin to save to this one.`, 8000);
+        return;
+      }
       console.warn("[Read Cite + Agents] browser extension server failed", error);
       new Notice(`Read Cite + Agents: the browser extension's server could not start: ${error.message}`, 8000);
-      this.server = null;
     });
     this.server.listen(CONNECTOR_PORT, "127.0.0.1");
   }

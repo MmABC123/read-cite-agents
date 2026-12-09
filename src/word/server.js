@@ -15,6 +15,11 @@ export class WordServer {
     this.plugin = plugin;
     this.server = null;
     this.certificate = null;
+    this.portInUse = false;
+  }
+
+  get running() {
+    return Boolean(this.server?.listening);
   }
 
   stop() {
@@ -24,6 +29,7 @@ export class WordServer {
   // Serves the Word task pane and the literature library on https://localhost, the way Zotero's
   // Word plugin talks to a running Zotero.
   async start() {
+    this.portInUse = false;
     let certificate;
     try {
       certificate = await ensureCertificate();
@@ -37,6 +43,13 @@ export class WordServer {
         .catch((error) => sendJson(response, 500, { error: error.message || String(error) }));
     });
     this.server.on("error", (error) => {
+      this.server = null;
+      // Usually the plugin in another open vault: only one vault at a time can serve Word.
+      this.portInUse = error.code === "EADDRINUSE";
+      if (this.portInUse) {
+        new Notice(`Read Cite + Agents: Word citations are off in this vault. Port ${CITATION_SERVER_PORT} is in use, most likely by the plugin in another open vault; close that vault and reload the plugin to use this one in Word.`, 8000);
+        return;
+      }
       console.warn("[Read Cite + Agents] Word citation server failed", error);
       new Notice(`Read Cite + Agents Word citation server could not start: ${error.message}`, 8000);
     });
