@@ -656,6 +656,15 @@ export class PdfReaderView extends ItemView {
     const edit = colors.createEl("button", { cls: "clickable-icon", attr: { "aria-label": annotation.comment ? "Edit comment" : "Add comment" } });
     setIcon(edit, annotation.comment ? "message-square-text" : "message-square-plus");
     edit.onclick = () => void this.editComment(annotation);
+    // Ask about the highlighted passage, as for a fresh selection.
+    if (this.plugin.isEnabled("paperChat") && annotation.quote) {
+      const ask = colors.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "Ask about this passage" } });
+      setIcon(ask, "message-circle-question");
+      ask.onclick = () => {
+        this.hidePopover();
+        void this.plugin.paperChats.open(this.entry, { quote: annotation.quote, page: annotation.page });
+      };
+    }
     const note = colors.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "Show in note" } });
     setIcon(note, "file-text");
     note.onclick = () => {
