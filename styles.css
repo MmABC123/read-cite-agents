@@ -300,9 +300,14 @@ body:not(.is-mobile) .workspace-split:is(.mod-left-split, .mod-right-split):not(
   color: var(--text-muted);
   display: flex;
   font-size: var(--font-ui-smaller);
-  justify-content: space-between;
+  gap: var(--mms-space-xs);
   margin-bottom: var(--mms-space-s);
   min-height: 22px;
+}
+
+/* The role label takes the free space, so the buttons sit together on the right. */
+.rca-message-header > span:first-child {
+  margin-right: auto;
 }
 
 .rca-message.user .rca-message-header {
