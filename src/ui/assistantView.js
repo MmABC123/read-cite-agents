@@ -1,4 +1,4 @@
-import { ItemView, MarkdownRenderer, MarkdownView, Notice, setIcon } from "obsidian";
+import { ItemView, MarkdownRenderer, MarkdownView, Notice, setIcon, setTooltip } from "obsidian";
 import { elapsed, showBusy } from "./busy.js";
 import { VIEW_TYPE_AGENT } from "../constants.js";
 import { hasProfile } from "../literature/searchProfile.js";
@@ -215,13 +215,17 @@ export class AssistantView extends ItemView {
     void this.renderAssistantMarkdown(container, message);
   }
 
-  // Agent answers: the documents cited, each opening its reference note or note.
+  // Agent answers: the documents cited, each opening its reference note or note. Short labels (the
+  // citekey, a note's name) that wrap; the authors, year and title show on hover.
   renderCited(item, message) {
     const list = item.createDiv({ cls: "rca-message-sources" });
     list.createDiv({ cls: "rca-message-sources-title", text: `Sources (${message.cited.length})` });
+    const links = list.createDiv({ cls: "rca-source-links" });
     for (const source of message.cited) {
-      const label = source.kind === "paper" ? `${source.id} · ${[source.byline, source.title].filter(Boolean).join(" · ")}` : source.path;
-      const link = list.createEl("a", { cls: "internal-link rca-source-link", text: label, href: source.path });
+      const paper = source.kind === "paper";
+      const label = paper ? source.id : source.path.split("/").pop().replace(/\.md$/i, "");
+      const link = links.createEl("a", { cls: "internal-link rca-source-link", text: label, href: source.path });
+      setTooltip(link, paper ? [source.byline, source.title].filter(Boolean).join(" · ") || source.id : source.path);
       link.onclick = (event) => {
         event.preventDefault();
         void this.app.workspace.openLinkText(source.path, "", event.metaKey || event.ctrlKey);

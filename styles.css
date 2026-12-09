@@ -379,8 +379,13 @@ body:not(.is-mobile) .workspace-split:is(.mod-left-split, .mod-right-split):not(
   font-size: var(--font-ui-smaller);
 }
 
+.rca-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-xs) var(--mms-space-m);
+}
+
 .rca-source-link {
-  display: block;
   font-size: var(--font-ui-small);
   overflow-wrap: anywhere;
   text-decoration: none;
