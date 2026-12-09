@@ -43,7 +43,7 @@ export class PaperChatPane {
     const basis = container.createDiv({ cls: "rca-paper-chat-basis" });
     const chip = (icon, text, tooltip, cls = "") => {
       const el = basis.createSpan({ cls: `rca-panel-chip ${cls}`.trim(), attr: { "aria-label": tooltip } });
-      setIcon(el.createSpan(), icon);
+      setIcon(el.createSpan({ cls: "rca-panel-chip-icon" }), icon);
       el.createSpan({ text });
     };
     if (entry.fulltext) {

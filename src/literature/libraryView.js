@@ -192,6 +192,7 @@ export class LiteratureLibraryView extends ItemView {
     // Collapsed: a narrow rail with the fixed views, and the button to open the pane again.
     const collapsed = Boolean(this.plugin.settings.libraryCollectionsCollapsed);
     el.toggleClass("is-collapsed", collapsed);
+    el.parentElement?.toggleClass("is-collections-collapsed", collapsed);
     if (collapsed) {
       const expand = el.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "Show collections" } });
       setIcon(expand, "panel-left-open");

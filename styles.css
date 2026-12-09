@@ -52,25 +52,6 @@ body {
   outline-offset: 1px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [class*="rca-"],
-  [class*="rca-"] *,
-  [class*="rca-"] *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-
-  .rca-paper-chat-dots::after {
-    width: auto;
-  }
-
-  /* Without motion the ring stays, dotted and still. */
-  .rca-spinner {
-    border-right-color: currentColor;
-    border-style: dotted;
-    opacity: 1;
-  }
-}
 
 /* Work in progress: a ring that turns, in the text's colour, before what is being done. It appears
    after 0.3 s, so quick work doesn't flash it. The same ring in Obsidian (styles.css), the browser
@@ -162,9 +143,10 @@ button.is-busy {
 
 /* --- Side panels: minimum width ------------------------------------------------------------- */
 
-/* While the reference panel or the Knowledge chat is the visible tab of a sidebar, the sidebar can't
-   be dragged narrower than this. A collapsed sidebar and the mobile app are left alone. */
-body:not(.is-mobile) .workspace-split:is(.mod-left-split, .mod-right-split):not(.is-sidedock-collapsed):has(.workspace-tab-container > .workspace-leaf:not([style*="none"]) > .workspace-leaf-content:is([data-type="rca-reference-panel"], [data-type="rca-assistant-view"])) {
+/* While the reference panel or the Agent is the visible tab of a sidebar (ui/sidebarWidth.js sets
+   the class), the sidebar can't be dragged narrower than this. A collapsed sidebar and the mobile app
+   are left alone. */
+body:not(.is-mobile) .workspace-split.rca-wide-sidebar:not(.is-sidedock-collapsed) {
   min-width: 340px;
 }
 
@@ -1138,7 +1120,7 @@ button.rca-history-foot-delete svg {
   min-height: 0;
 }
 
-.rca-lib-panes:has(> .rca-lib-collections.is-collapsed) {
+.rca-lib-panes.is-collections-collapsed {
   grid-template-columns: 38px minmax(0, 1fr);
 }
 
@@ -2301,7 +2283,7 @@ button.rca-history-foot-delete svg {
 /* Very narrow library (e.g. in a sidebar): the list only. */
 @container (max-width: 480px) {
   .rca-lib-panes,
-  .rca-lib-panes:has(> .rca-lib-collections.is-collapsed) {
+  .rca-lib-panes.is-collections-collapsed {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2445,9 +2427,10 @@ button.rca-history-foot-delete svg {
   margin: var(--mms-space-m) 0;
 }
 /* Colour swatches (annotation modal, PDF colour menu, PDF popover). Obsidian styles every button
-   (background, shadow); the swatch keeps its own colour. */
+   (button:not(.clickable-icon), button:hover: background, shadow); the swatch keeps its own colour.
+   The buttons below beat those rules by being as specific and coming later. */
 button:is(.rca-annotation-swatch, .rca-pdf-swatch) {
-  background: var(--swatch) !important;
+  background: var(--swatch);
   border: 2px solid transparent;
   border-radius: 50%;
   box-shadow: none;
@@ -2711,8 +2694,8 @@ button:is(.rca-annotation-swatch, .rca-pdf-swatch):is(:hover, .is-active) {
   top: calc(100% + 6px);
   z-index: 30;
 }
-.rca-pdf-color-customize {
-  background: none !important;
+button.rca-pdf-color-customize {
+  background: none;
   box-shadow: none;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
@@ -2720,7 +2703,7 @@ button:is(.rca-annotation-swatch, .rca-pdf-swatch):is(:hover, .is-active) {
   padding: var(--mms-space-2xs) var(--mms-space-xs);
   width: 100%;
 }
-.rca-pdf-color-customize:hover {
+button.rca-pdf-color-customize:hover {
   color: var(--text-normal);
 }
 /* Selection bar: highlight and underline buttons take the toolbar colour. */
@@ -3293,7 +3276,7 @@ button:is(.rca-annotation-swatch, .rca-pdf-swatch):is(:hover, .is-active) {
   height: var(--mms-icon-xs);
   width: var(--mms-icon-xs);
 }
-.rca-panel-chip > span:first-child:has(svg) {
+.rca-panel-chip-icon {
   display: inline-flex;
 }
 .rca-panel-chip.is-link {
@@ -3746,9 +3729,9 @@ button.rca-panel-pill-button:hover {
 }
 
 /* Web-search switch next to a chat's input (see ui/webToggle.js). */
-.rca-web-toggle {
+button.rca-web-toggle {
   align-items: center;
-  background: transparent !important;
+  background: transparent;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--mms-radius-pill);
   box-shadow: none;
@@ -3759,11 +3742,11 @@ button.rca-panel-pill-button:hover {
   height: 24px;
   padding: 0 var(--mms-space-m) 0 var(--mms-space-s);
 }
-.rca-web-toggle:hover {
+button.rca-web-toggle:hover {
   color: var(--text-normal);
 }
-.rca-web-toggle.is-active {
-  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent) !important;
+button.rca-web-toggle.is-active {
+  background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
   border-color: var(--interactive-accent);
   color: var(--interactive-accent);
 }
@@ -3915,7 +3898,7 @@ button.rca-panel-pill-button:hover {
   color: var(--text-faint);
   display: inline-flex;
   flex: 0 0 var(--mms-icon-s);
-  transition: transform 120ms ease;
+  transition: transform var(--mms-duration) var(--mms-ease);
 }
 .rca-settings-chevron svg {
   height: var(--mms-icon-s);
@@ -4001,7 +3984,7 @@ button.rca-panel-pill-button:hover {
   opacity: 0.45;
 }
 .rca-lib-collection {
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color var(--mms-duration) var(--mms-ease), border-color var(--mms-duration) var(--mms-ease);
 }
 
 /* --- Collection picker ("Add to collection", with Create) --------------------------------------- */
@@ -4052,4 +4035,33 @@ button.rca-panel-pill-button:hover {
 .rca-style-list .rca-style-remove {
   margin-left: auto;
   padding: var(--size-2-1);
+}
+
+/* --- Reduced motion ------------------------------------------------------------------------------
+   Last in the file, so it wins over the rules above at the same specificity. Transitions take
+   --mms-duration; the animations are named here. */
+@media (prefers-reduced-motion: reduce) {
+  body {
+    --mms-duration: 0s;
+  }
+
+  .rca-spinner,
+  .rca-pdf-found-hit.is-cited,
+  .rca-pdf-hl.is-flash,
+  .rca-paper-chat-dots::after,
+  .rca-message-content.is-streaming > :last-child::after,
+  .rca-settings-section.is-flash {
+    animation: none;
+  }
+
+  .rca-paper-chat-dots::after {
+    width: auto;
+  }
+
+  /* Without motion the ring stays, dotted and still. */
+  .rca-spinner {
+    border-right-color: currentColor;
+    border-style: dotted;
+    opacity: 1;
+  }
 }

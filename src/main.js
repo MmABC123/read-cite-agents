@@ -18,6 +18,7 @@ import { ReferencePanelView } from "./literature/referencePanel.js";
 import { AgentPanel } from "./ui/agentPanel.js";
 import { AssistantView } from "./ui/assistantView.js";
 import { RcaSettingTab } from "./ui/settingsTab.js";
+import { trackSidebarWidth } from "./ui/sidebarWidth.js";
 import { WordServer } from "./word/server.js";
 import { ConnectorServer } from "./connector/server.js";
 import { refreshServerFile } from "./mcp/codex.js";
@@ -46,6 +47,7 @@ export default class RcaPlugin extends Plugin {
     // A window opened later gets the highlight colours too.
     this.registerEvent(this.app.workspace.on("window-open", (win) => this.setPaletteVariables(win.doc)));
     this.registerViews();
+    trackSidebarWidth(this);
     registerCommands(this);
     registerEvents(this);
     this.addSettingTab(new RcaSettingTab(this.app, this));

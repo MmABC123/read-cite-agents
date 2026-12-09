@@ -189,7 +189,7 @@ export class ReferencePanelView extends ItemView {
     const chips = el.createDiv({ cls: "rca-panel-chips" });
     if (entry.annotationCount > 0) {
       const chip = chips.createEl("a", { cls: "rca-panel-chip is-link", attr: { "aria-label": "Show annotations" } });
-      setIcon(chip.createSpan(), "highlighter");
+      setIcon(chip.createSpan({ cls: "rca-panel-chip-icon" }), "highlighter");
       chip.createSpan({ text: `${entry.annotationCount}` });
       chip.onclick = () => this.showTab("annotations");
     }
@@ -474,7 +474,7 @@ export class ReferencePanelView extends ItemView {
     for (const [key, [icon, label, cls]] of Object.entries(labels)) {
       if (!counts[key]) continue;
       const chip = chips.createSpan({ cls: `rca-panel-chip ${cls}`.trim() });
-      setIcon(chip.createSpan(), icon);
+      setIcon(chip.createSpan({ cls: "rca-panel-chip-icon" }), icon);
       chip.createSpan({ text: `${counts[key]} ${label}` });
     }
     const add = body.createEl("button", { cls: "rca-panel-pill-button" });
