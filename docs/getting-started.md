@@ -78,10 +78,11 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 **What it's for.**
 - **The Agent:** questions about your whole library ("What do these studies say about sleep before learning?"), answered from the papers with page citations. It also answers questions about the library itself, such as what a collection holds.
 - **Ask this paper:** questions about the paper you're reading, or about a passage you select.
-- **AI help when adding a reference:** give it a loose citation or a link, and it finds the work and fills in the form.
+- **Add a reference with AI:** give it a loose citation, a title or a link, and it finds the work and fills in the form. A message that is only a DOI or ISBN is looked up without the AI.
+- **New citation styles:** tell it your journal or the style you want, and it writes a citation style for Word, checked on sample references before you save it. See [Word citations](word.md).
 - **AI search profiles:** a search card per paper, made from its full text, which helps the Agent find every paper that bears on a question. See [below](#ai-search-profiles).
 
-![The AI help turns a loose citation into a filled reference form, which is then created](../assets/demo/howto-ai-reference.webp)
+![Add a reference with AI: a loose citation becomes a filled reference form, which is then created](../assets/demo/howto-ai-reference.webp)
 
 **Why you choose an AI.** The plugin has no AI and no account of its own, and charges nothing. It uses an AI you already have, under your own account:
 
