@@ -12,9 +12,9 @@
 
 <p align="center">
   <a href="docs/getting-started.zh-CN.md"><b>快速上手</b></a> ·
-  <a href="#为什么选它">为什么选它</a> ·
   <a href="#看看它怎么用">看看它怎么用</a> ·
-  <a href="#功能">功能</a> ·
+  <a href="#附加组件">附加组件</a> ·
+  <a href="docs/features.zh-CN.md">全部功能</a> ·
   <a href="#披露说明">披露说明</a> ·
   <a href="README.md">English</a>
 </p>
@@ -23,75 +23,51 @@
 
 - **Read（读）**：阅读并批注论文 PDF，读到哪一段，就可以随时让 AI 解释哪一段。
 - **Cite（引）**：把论文收进经过核实的文献库，在 Word 里引用，按你需要的格式生成参考文献。
-- **Agents（答）**：把文献库变成 AI 资料库。提一个研究问题，Agent 会检索并阅读论文原文，每个论断都标出页码，方便你核查。
+- **Agents（答）**：提一个研究问题，Agent 会阅读你的论文，每个论断都标出页码，方便你核查。
 
 你的文献、PDF 和笔记都是 vault 里的普通文件。插件界面为英文，文中提到的按钮和菜单保留英文原名。
-
-## 为什么选它
-
-<p align="center">
-  <img src="assets/why-zh.png" alt="本质是一个参考文献软件，但每一步都有 AI。核心：收集文献（拖入 PDF，导入 DOI、BibTeX、RIS，或从浏览器保存），把文献、PDF、高亮和笔记作为普通文件存在仓库里，并在 Word 里用 APA 7、GB/T 7714 或任意 CSL 格式引用。不同之处：1. AI 陪你读一篇论文：选中一段让 AI 解释。2. 向整个文献库提问：Agent 检索并阅读所有论文，每个论断都标出页码和原文。3. 让每条文献信息准确：给一条不完整的引用或链接，AI 上网找到文献、填好信息，并向 DOI 登记机构确认。4. 在 AI 应用里核查引用：Claude、Codex 和 Gemini 可以只读访问文献库，核查稿子里的引用。用你自己的 AI，不用注册，不收费，无遥测，数据都是普通文件。">
-</p>
 
 ## 看看它怎么用
 
 ### Read：选中一段，直接问 AI
 
-读论文时卡在某一段？选中它，点 Ask，AI 会结合整篇论文用平白的话解释，并标出页码。点一下页码就能看到原文。
+选中一段，点 Ask，AI 会结合整篇论文用平白的话回答。点一下页码就能看到原文。
 
 ![在 PDF 中选中一段，在论文的 Ask 标签页提问，点页码引用打开出处](assets/demo/ask-about-passage.webp)
 
 ### Cite：在 Word 里边写边引
 
-在 Word 的侧边栏里搜索文献库，插入引用，一处可以同时引好几篇。点一下就生成参考文献列表，APA、GB/T 7714 或其他格式都可以。
+在 Word 里搜索文献库、插入引用，点一下就生成参考文献列表。
 
 ![在 Word 中从文献库插入引用，其中一处同时引两篇，然后生成参考文献列表](assets/demo/word-citations.webp)
 
+[设置 Word 引用 →](docs/word.zh-CN.md)
+
 ### Agents：问你的论文，每句回答都能核对
 
-用平常的话问一个研究问题。Agent 检索并阅读你的论文，每个论断都标出论文和页码。点一下引用，PDF 就打开到被引的那句话，并且高亮。
+用平常的话提问。回答里的每个论断都标出论文和页码；点一下，PDF 就打开到那句话。
 
 ![Agent 根据文献库回答一个关于睡眠与记忆的问题，点开引用后 PDF 定位到被引的句子](assets/demo/agent-question.webp)
 
-### 在你的 AI 应用里核查引用
-
-把一段话贴进 Claude、Codex 或 Gemini，让它核查其中的引用。它会读文献库里被引的论文，对每条引用给出判断，附上页码、原文和修改建议。演示里用的是 Codex。
-
-![Codex 对照文献库里的论文，核查一段话中的三条引用](assets/demo/check-citations.webp)
-
-具体操作的短演示（从 PDF 或浏览器添加论文、高亮和批注、切换引用格式）在[快速上手](docs/getting-started.zh-CN.md)里。
+Claude、Codex 和 Gemini 也能读取你的文献库，核查你稿子里的引用：[设置 AI 应用 →](docs/ai-apps.zh-CN.md)
 
 ## 开始使用
 
-装好插件，大部分功能马上就能用，只有两样需要你自己准备：**Docling**，用来取得论文全文；以及**你自己的 AI**。[快速上手](docs/getting-started.zh-CN.md)说明为什么需要它们、装了能得到什么，以及怎么设置。
+1. **安装插件**：Settings → Community plugins → Browse，搜索 Read Cite + Agents（上架之后），或者[手动安装](docs/getting-started.zh-CN.md#1-安装并打开)。
+2. **添加论文**：用 DOI 添加，从 Zotero、EndNote 或 Mendeley 导入，或者直接拖入 PDF。不需要另装任何东西。
+3. **可选：全文和 AI。** 要用 AI 功能，安装 [Docling](docs/getting-started.zh-CN.md#3-全文docling)，并接入[你自己的 AI](docs/getting-started.zh-CN.md#4-ai)：ChatGPT 订阅、API key、Claude Code 或 Codex。
 
-[![需要你自己准备的两样东西：安装 Docling 取得全文，接入你自己的 AI（ChatGPT 订阅、API key 或命令行工具）](assets/setup-zh.png)](docs/getting-started.zh-CN.md)
+完整的逐步说明：[快速上手 →](docs/getting-started.zh-CN.md)
 
-## 功能
+### 附加组件
 
-- **文献库**：每条文献是 vault 里的一篇笔记（`ReadCiteAgents/References`），支持分组（collections）、文献表格，可以从 DOI、ISBN、arXiv、BibTeX、RIS 等格式导入。元数据会在线查询。
-- **从 PDF 添加**：把 PDF 拖进文献库，每篇按 DOI 或标题识别。只有 PDF 自身的文字与登记记录一致，才算已核实。PDF 会复制进文献库并建立链接。
-- **从浏览器保存**：Chrome 或 Edge 扩展保存你正在看的论文；你有权限时连同 PDF 一起保存。做法和"从 PDF 添加"相同：只有登记记录与页面一致，才算已核实。
-- **PDF 阅读器**：用四种颜色高亮或划线并写批注，保存在该文献的笔记里。
-- **全文与搜索**（可选）：用 [Docling](https://github.com/docling-project/docling) 把 PDF 和 Word 文件转成 Markdown，你和 AI 都能逐页搜索、阅读。
-- **AI**（可选）：Agent 回答涉及整个文献库的研究问题（也能回答关于文献库本身的问题，比如某个分组里有什么）；"Ask this paper" 针对单篇论文提问；填写文献时还有 AI help。回答以 `[citekey, p. N, "原文"]` 的形式引用论文。AI 搜索档案（AI search profiles）根据全文为每篇论文生成一张检索卡片，帮助 Agent 找全与问题相关的论文（[为什么做、怎么做](docs/getting-started.zh-CN.md#ai-搜索档案ai-search-profiles)）。
-- **外部集成**（可选）：Word 加载项，用于插入引用和生成参考文献（内置 APA 7 和 GB/T 7714，也可以添加任意 CSL 格式）；还可以通过 MCP 让 Claude、Codex、Gemini 等能运行本地 MCP 服务器的应用只读访问文献库。
+可选，随插件附带：在设置的 Features 里开启即可。
 
-所有可选功能都可以在 Settings → Read Cite + Agents 的 Features 里关闭。设置页顶部会列出每个已开启的功能还缺什么。
-
-## 运行需要什么
-
-仅支持桌面端（macOS、Windows、Linux）。文献库和阅读器本身不需要别的软件；可选部分需要你自己安装以下软件：
-
-| 部分 | 需要 |
-|---|---|
-| 全文与搜索 | 装有 `docling` 的 Python 3（`pip install docling`），并在设置里填写这个 Python 的路径 |
-| AI | 三选一：允许其他应用使用的 **ChatGPT 订阅**（Plus 或 Pro），在设置里点 Continue with ChatGPT（默认方式）；按用量付费的 **API key**，来自 [OpenAI](https://platform.openai.com/api-keys) 或 [OpenRouter](https://openrouter.ai/settings/keys)；或者**命令行工具**：[Claude Code](https://docs.anthropic.com/en/docs/claude-code)，用你自己的 Anthropic 账号或订阅登录；[Codex](https://developers.openai.com/codex/cli)，用你的 ChatGPT 账号登录 |
-| Word 引用 | macOS 或 Windows 上的 Microsoft Word 桌面版 |
-| 浏览器扩展 | 同一台电脑上的 Google Chrome 或 Microsoft Edge |
-| AI 应用（MCP） | Claude Desktop、Codex、Gemini 或其他能运行本地 MCP 服务器的应用，以及 Node.js 18 或更新版本 |
-
-Word 引用、浏览器扩展和 AI 应用的逐步设置方法，见[快速上手 → 可选的附加组件](docs/getting-started.zh-CN.md#可选的附加组件)。
+| 附加组件 | 能给你什么 | 需要什么 |
+|---|---|---|
+| [Word 引用](docs/word.zh-CN.md) | 在 Word 里插入引用和参考文献，APA、GB/T 7714 或其他格式 | macOS 或 Windows 上的 Word |
+| [浏览器扩展](docs/browser.zh-CN.md) | 一键保存正在看的论文，连同 PDF | Chrome 或 Edge |
+| [AI 应用（MCP）](docs/ai-apps.zh-CN.md) | 在 Claude、Codex 或 Gemini 里查询文献库，核查稿子里的引用 | Node.js |
 
 ## 披露说明
 
@@ -106,61 +82,12 @@ Read Cite + Agents 做的事比一般插件多，下面列出它在 vault 之外
 - **vault 之外的文件。** 开启 AI apps (MCP) 时，设置页会读取 `~/.codex/config.toml`，用来显示 Codex 是否已设置好；插件从不修改这个文件。当你复制 Codex 的设置或其他应用的启动命令时，插件会把 MCP 服务器 `mcp-server.cjs` 写到它自己的文件夹。
 - **你的数据。** 文献、PDF、全文和笔记都留在你的 vault 里。AI 对话保存在插件文件夹的 `history/` 里。
 
-## 自定义与更新
-
-<details>
-<summary>更新会保留什么，以及怎样修改插件而不丢失你的改动</summary>
-
-<br>
-
-从 Obsidian 更新插件时，只会替换插件文件夹里的 `main.js`、`manifest.json` 和 `styles.css`，别的都不动。所以：
-
-| 你改过的东西 | 更新之后 |
-|---|---|
-| 设置 | 保留 |
-| 你的文献、PDF、全文、笔记和 AI 对话 | 保留 |
-| `.obsidian/snippets/` 里的 [CSS 片段](https://help.obsidian.md/snippets) | 保留：这是修改插件外观的正确方式 |
-| 插件文件夹里的 `main.js` 或 `styles.css` | **被替换，你的修改会丢失** |
-| 你从 fork 自己构建、id 仍为 `rca` 的版本 | 发布版版本号更高时**被替换** |
-
-要改代码，请 fork 这个仓库，把你的修改作为提交放在它之上。新版本发布后，把它合并进你的 fork，解决冲突后重新构建。如果你在 `manifest.json` 里给自己的构建换一个 `id`，Obsidian 会把它当作另一个插件：这里的更新永远不会覆盖它，它也收不到这些更新。如果你的修改对别人也有用，欢迎提 issue 或 pull request，这样它可以进入插件本身，你也就不用一直自己维护。
-
-每个版本都能读取早期版本写下的笔记和设置。如果某个版本改变了写入的内容（新的 frontmatter 格式、改名的设置），它的发布说明会写明。
-
-</details>
-
-## 开发
-
-```bash
-npm install
-npm run dev     # 每次改动后重新构建 main.js
-npm test
-npm run build   # lint、main.js 和 integrations/claude/rca.mcpb
-```
-
-<details>
-<summary>发布，以及在日常使用的 vault 里开发时的隐私检查</summary>
-
-<br>
-
-请修改 `src/` 和 `integrations/`，不要直接改 `main.js`。Word 加载项的文件和 MCP 服务器都打包进了 `main.js`，所以发布版只需要 `main.js`、`manifest.json` 和 `styles.css`。
-
-发布版由版本标签构建（`npm run release -- x.y.z`），所以已提交的内容都会进入下一个发布版。在你开发插件的 vault 里，请用 `npm run build` 构建，不要用 Obsidian 的更新功能，否则你的 `main.js` 会被替换成上一个发布版。
-
-如果你在自己日常使用的 vault 里开发，`npm run hooks` 会开启一项检查，拒绝包含以下内容的提交和推送：你的设置（`data.json`）、AI 对话（`history/`）、密钥，以及你自己的信息，即你在仓库之外保存的配置（`~/.config/rca/privacy.json`）里的姓名和词语，还有你 vault 里由你撰写的文献的 citekey、标题、DOI 和合作者。`npm run privacy` 检查当前 git 将要提交的文件，`npm run release` 会先检查所有提交。配置格式写在 `scripts/privacy-check.mjs` 开头。
-
-</details>
-
 ## 支持这个项目
 
 Read Cite + Agents 免费使用，没有自己的账号或付费。如果它对你的研究有帮助，欢迎在[爱发电](https://afdian.com/a/mmstudio)或 [Buy Me a Coffee](https://buymeacoffee.com/maxmininal) 支持它的开发。
 
 ## 许可
 
-Read Cite + Agents 采用 MIT 许可证（见 `LICENSE`）。`main.js` 还打包了：
+Read Cite + Agents 采用 MIT 许可证（见 [`LICENSE`](LICENSE)）。`main.js` 还打包了 citeproc-js（CPAL 1.0 或 AGPL 3.0）、CSL 格式和语言文件（CC BY-SA 3.0；APA 格式有改动）、fflate、pinyin-pro 和 yaml；完整的许可声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
-- Frank Bennett 的 [citeproc-js](https://github.com/Juris-M/citeproc-js)，采用 CPAL 1.0 或 AGPL 3.0，用于 Word 加载项。
-- [CSL](https://citationstyles.org/) 格式（APA、GB/T 7714-2015 著者-出版年制）和语言文件，采用 CC BY-SA 3.0。APA 格式有改动（数据集标注为"[Data set]"）。
-- [fflate](https://github.com/101arrowz/fflate)（MIT，用于 Word 加载项）、[pinyin-pro](https://github.com/zh-lx/pinyin-pro)（MIT）和 [yaml](https://github.com/eemeli/yaml)（ISC）。
-
-完整的许可声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)，构建时也会附加到 `main.js` 末尾并打包进 `rca.mcpb`。
+修改插件、更新会保留什么、从源码构建：见[自定义、更新与开发](docs/development.zh-CN.md)。

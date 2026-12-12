@@ -12,9 +12,9 @@
 
 <p align="center">
   <a href="docs/getting-started.md"><b>Getting started</b></a> ·
-  <a href="#why-read-cite--agents">Why</a> ·
   <a href="#see-it-work">See it work</a> ·
-  <a href="#features">Features</a> ·
+  <a href="#add-ons">Add-ons</a> ·
+  <a href="docs/features.md">All features</a> ·
   <a href="#disclosures">Disclosures</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
@@ -23,75 +23,51 @@
 
 - **Read**: read and annotate your papers' PDFs, and ask the AI about any passage as you go.
 - **Cite**: collect papers into a verified library, and cite them in Word with a bibliography in the style you need.
-- **Agents**: turn the library into an AI knowledge base. Ask a research question and an agent searches and reads the papers themselves, citing the page of every claim so you can check it.
+- **Agents**: ask a research question, and an agent reads your papers and cites the page of every claim, so you can check it.
 
 Your references, PDFs and notes are plain files in your vault.
-
-## Why Read Cite + Agents
-
-<p align="center">
-  <img src="assets/why-en.png" alt="A reference manager at heart, with AI at every step. The core: collect references (drop in PDFs, import DOI, BibTeX or RIS, or save from the browser), store them with their PDFs, highlights and notes as plain files in your vault, and cite them in Word with APA 7, GB/T 7714 or any CSL style. What makes it different: 1. Read a paper with AI: select a passage and ask the AI to explain it. 2. Ask your whole library: an Agent searches and reads all your papers and cites a page and a quote for every claim. 3. Keep every reference accurate: give it a loose citation or a link, and the AI finds the work online and fills in the details, confirmed with the DOI registry. 4. Check citations from your AI app: Claude, Codex and Gemini can read your library, read-only, and check the citations in your drafts. Your own AI, no account, no fees, no telemetry, plain files you keep.">
-</p>
 
 ## See it work
 
 ### Read: ask AI about any passage
 
-Stuck on a passage while reading a paper? Select it, choose Ask, and get a plain-words explanation drawn from the whole paper, with page citations. Click one to see the source.
+Select a passage, choose Ask, and get a plain-words answer from the whole paper. Click a page to see the source.
 
 ![A passage selected in the PDF is asked about on the paper's Ask tab, and a page citation opens its source](assets/demo/ask-about-passage.webp)
 
 ### Cite: cite as you write in Word
 
-Search your library from a side panel in Word and insert citations, several papers in one if you like. One click adds the reference list, in APA, GB/T 7714 or another style.
+Search your library from Word, insert citations, and add the reference list in one click.
 
 ![Citations from the library are inserted in Word, one with two papers, and a reference list is added](assets/demo/word-citations.webp)
 
+[Set up Word citations →](docs/word.md)
+
 ### Agents: ask your papers, check every answer
 
-Ask a research question in plain words. The Agent searches and reads your papers, and every claim cites a paper and page. Click a citation and the PDF opens with the quoted sentence highlighted.
+Ask in plain words. Every claim in the answer cites a paper and page; click one to see the sentence in the PDF.
 
 ![The Agent answers a question about sleep and memory from the library, and a citation opens the PDF on the quoted sentence](assets/demo/agent-question.webp)
 
-### Check citations in your AI app
-
-Paste a paragraph into Claude, Codex or Gemini and ask it to check the citations. It reads the cited papers in your library and gives each citation a verdict, with the page, the quote and a suggested fix. Here it is Codex.
-
-![Codex checks three citations in a paragraph against the papers in the library](assets/demo/check-citations.webp)
-
-Short how-to clips (adding papers from PDFs or the browser, highlighting and commenting, switching citation styles) are in [Getting started](docs/getting-started.md).
+Claude, Codex and Gemini can read your library too, and check the citations in your drafts: [set up AI apps →](docs/ai-apps.md)
 
 ## Get started
 
-Everything works right away except two things you bring yourself: **Docling**, for the full text of your papers, and **an AI of your own**. [Getting started](docs/getting-started.md) explains why each is needed, what you get, and how to set it up.
+1. **Install the plugin**: Settings → Community plugins → Browse, and search for Read Cite + Agents (once it's listed), or [install it by hand](docs/getting-started.md#1-install-and-open).
+2. **Add your papers**: by DOI, from Zotero, EndNote or Mendeley, or by dropping in PDFs. Nothing else to install.
+3. **Optional: full text and AI.** For the AI features, install [Docling](docs/getting-started.md#3-full-text-docling) and connect [an AI of your own](docs/getting-started.md#4-ai): a ChatGPT plan, an API key, Claude Code or Codex.
 
-[![Two things to set up yourself: install Docling for full text, and connect your own AI (a ChatGPT plan, an API key, or a command-line tool)](assets/setup-en.png)](docs/getting-started.md)
+The full guide, step by step: [Getting started →](docs/getting-started.md)
 
-## Features
+### Add-ons
 
-- **Reference library**: references as notes in your vault (`ReadCiteAgents/References`), with collections, a library table, and import from DOI, ISBN, arXiv, BibTeX, RIS and other formats. Metadata is looked up online.
-- **Add from PDF**: drop PDFs on the library and each is identified by its DOI or title. A reference counts as verified only when the PDF's own text agrees with the registry record. The PDF is copied into the library and linked.
-- **Save from the browser**: a Chrome or Edge extension saves the paper you're reading, with its PDF when you have access, the way Add from PDF does: it counts as verified only when the registry record agrees with the page.
-- **PDF reader**: highlight or underline passages in four colours and comment on them, saved in the reference's note.
-- **Full text and search** (optional): converts PDFs and Word files to Markdown with [Docling](https://github.com/docling-project/docling), so you and the AI can search and read them page by page.
-- **AI** (optional): an Agent for research questions over your whole library (and questions about the library itself, such as what a collection holds), "Ask this paper" for one paper, and AI help when filling in a reference. Answers cite papers as `[citekey, p. N, "quote"]`. AI search profiles, a search card per paper made from its full text, help the Agent find every paper that bears on a question ([why and how](docs/getting-started.md#ai-search-profiles)).
-- **Integrations** (optional): a Word add-in for citations and bibliographies (APA 7 and GB/T 7714 built in, or any CSL style you add), and read-only access to the library over MCP from Claude, Codex, Gemini and other apps that run local MCP servers.
+Optional, and part of the plugin: turn one on under Features in the settings.
 
-Every optional feature can be switched off under Features in Settings → Read Cite + Agents. The top of the settings shows what each feature that is on still needs.
-
-## Requirements
-
-Desktop only (macOS, Windows, Linux). The core library and reader need nothing else; the optional parts need software you install yourself:
-
-| Part | Needs |
-|---|---|
-| Full text and search | Python 3 with `docling` installed (`pip install docling`); set its Python path in the settings |
-| AI | One of three: a **ChatGPT plan** that other apps may use (Plus or Pro), through Continue with ChatGPT in the settings (the default); an **API key**, paid per use, from [OpenAI](https://platform.openai.com/api-keys) or [OpenRouter](https://openrouter.ai/settings/keys); or a **command-line tool**: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), signed in with your own Anthropic account or subscription, or [Codex](https://developers.openai.com/codex/cli), signed in with your ChatGPT account |
-| Word citations | Microsoft Word (desktop) on macOS or Windows |
-| Browser extension | Google Chrome or Microsoft Edge on the same computer |
-| AI apps (MCP) | Claude Desktop, Codex, Gemini or another app that runs local MCP servers, and Node.js 18 or later |
-
-How to set up Word citations, the browser extension and AI apps, step by step, is in [Getting started → Optional add-ons](docs/getting-started.md#optional-add-ons).
+| Add-on | What it gives you | What it needs |
+|---|---|---|
+| [Word citations](docs/word.md) | Citations and a bibliography in Word, in APA, GB/T 7714 or another style | Word on macOS or Windows |
+| [Browser extension](docs/browser.md) | Save the paper you're reading, with its PDF, in one click | Chrome or Edge |
+| [AI apps (MCP)](docs/ai-apps.md) | Ask Claude, Codex or Gemini about your library, and check your drafts' citations there | Node.js |
 
 ## Disclosures
 
@@ -106,61 +82,12 @@ Read Cite + Agents does more than a typical plugin, so here is everything it doe
 - **Files outside the vault.** While AI apps (MCP) is on, the settings read `~/.codex/config.toml` to show whether Codex is set up; the plugin never changes it. When you copy Codex's settings or the command for another app, the plugin writes the MCP server, `mcp-server.cjs`, to its own folder.
 - **Your data.** References, PDFs, full texts and notes stay in your vault. AI conversations are kept in the plugin's folder (`history/`).
 
-## Customizing and updates
-
-<details>
-<summary>What an update keeps, and how to change the plugin without losing your changes</summary>
-
-<br>
-
-An update from Obsidian replaces `main.js`, `manifest.json` and `styles.css` in the plugin's folder, and nothing else. So:
-
-| What you changed | After an update |
-|---|---|
-| Settings | Kept |
-| Your references, PDFs, full texts, notes and AI conversations | Kept |
-| A [CSS snippet](https://help.obsidian.md/snippets) in `.obsidian/snippets/` | Kept: the way to change how the plugin looks |
-| `main.js` or `styles.css` in the plugin's folder | **Replaced, and your edits are lost** |
-| Your own build from a fork, still with the id `rca` | **Replaced** by the release once its version is higher |
-
-To change the code, fork this repository and keep your changes as commits on top of it. When a new version comes out, pull it into your fork, resolve any conflicts and build again. If you give your build a different `id` in `manifest.json`, Obsidian treats it as a separate plugin: updates from here never touch it, and it doesn't get them either. If your change would help others too, open an issue or a pull request, so it can go into the plugin itself and you don't have to carry it.
-
-Each version reads the notes and settings written by earlier versions. When a release changes what it writes (a new frontmatter format, a renamed setting), its release notes say so.
-
-</details>
-
-## Development
-
-```bash
-npm install
-npm run dev     # rebuild main.js on every change
-npm test
-npm run build   # lint, main.js and integrations/claude/rca.mcpb
-```
-
-<details>
-<summary>Releases, and the privacy check for developing in the vault you use</summary>
-
-<br>
-
-Edit `src/` and `integrations/`, never `main.js`. The Word add-in's files and the MCP server are bundled into `main.js`, so a release needs only `main.js`, `manifest.json` and `styles.css`.
-
-Releases are built from version tags (`npm run release -- x.y.z`), so whatever is committed goes into the next release. In a vault where you develop the plugin, build with `npm run build` rather than using Obsidian's Update, which would replace your `main.js` with the last release.
-
-If you develop in the vault you use, `npm run hooks` turns on a check that refuses commits and pushes carrying your settings (`data.json`), AI conversations (`history/`), secrets, or your own words: the names and terms in a config you keep outside the repository (`~/.config/rca/privacy.json`), and the citekeys, titles, DOIs and co-authors of the references in your vault that you wrote. `npm run privacy` checks the files git would commit now, and `npm run release` checks every commit first. The format is at the top of `scripts/privacy-check.mjs`.
-
-</details>
-
 ## Support
 
 Read Cite + Agents is free, and it has no account or payment of its own. If it helps your research, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/maxmininal) or [Afdian](https://afdian.com/a/mmstudio) (爱发电).
 
-## Licenses
+## License
 
-Read Cite + Agents is under the MIT License (see `LICENSE`). `main.js` also bundles:
+Read Cite + Agents is under the MIT License (see [`LICENSE`](LICENSE)). `main.js` also bundles citeproc-js (CPAL 1.0 or AGPL 3.0), CSL styles and locales (CC BY-SA 3.0; the APA style is modified), fflate, pinyin-pro and yaml; the full notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-- [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, under the CPAL 1.0 or the AGPL 3.0, used by the Word add-in.
-- [CSL](https://citationstyles.org/) styles (APA, GB/T 7714-2015 author-date) and locales, under CC BY-SA 3.0. The APA style is modified (datasets are labelled "[Data set]").
-- [fflate](https://github.com/101arrowz/fflate) (MIT, in the Word add-in), [pinyin-pro](https://github.com/zh-lx/pinyin-pro) (MIT) and [yaml](https://github.com/eemeli/yaml) (ISC).
-
-The full notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), which the build also appends to `main.js` and packs into `rca.mcpb`.
+Customizing the plugin, what an update keeps, and building it from source: [Customizing, updates and development](docs/development.md).

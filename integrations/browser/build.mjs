@@ -1,6 +1,6 @@
 // Packs the browser extension (integrations/browser/extension) as integrations/browser/rca-browser.zip,
 // with the plugin's version, for the release. Users unzip it and load it unpacked in Chrome or Edge
-// (docs/getting-started.md, "Browser extension").
+// (docs/browser.md).
 import { zipSync } from "fflate";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
