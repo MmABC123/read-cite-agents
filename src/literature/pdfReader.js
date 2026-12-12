@@ -5,6 +5,7 @@ import { REVEAL_LABEL, revealInSystem } from "../util.js";
 import { AnnotationCommentModal } from "./annotationModal.js";
 import { ANNOTATION_COLORS, annotationColor, mergeRects, normalizeQuote, snapToWord } from "./annotations.js";
 import { buildPageIndex, findInPage, findQuote, normalizeQuery } from "./pdfSearch.js";
+import { positionAt, readingState, scrollTopFor } from "./pdfPosition.js";
 import { showBusy, showDone } from "../ui/busy.js";
 
 // The Read Cite + Agents PDF reader: pages rendered with Obsidian's bundled pdf.js, a text layer for
@@ -27,6 +28,11 @@ import { showBusy, showDone } from "../ui/busy.js";
 //
 // Pages are rendered when they come near the viewport and released when they scroll far away,
 // so long books stay light.
+//
+// The reading position (page and how far down it) and the zoom are kept in the view state, so they
+// survive a reload of the view or of Obsidian. A tab in the background is display: none and
+// measures 0 × 0: while hidden the reader leaves its layout alone and puts the last position back
+// when it is shown again (laying the pages out at a zero width would lose the place).
 
 const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const MIN_ZOOM = 0.3;
@@ -45,6 +51,8 @@ export class PdfReaderView extends ItemView {
     this.pageLabels = null;
     this.annotations = [];
     this.zoom = null; // null = fit width
+    this.lastPosition = null; // { page, offset } at the top of the scroller, kept while hidden
+    this.hidden = false; // the tab is in the background (display: none)
     this.target = null;
     this.pending = null;
     this.flashId = null;
@@ -70,13 +78,20 @@ export class PdfReaderView extends ItemView {
   }
 
   getState() {
-    return { ...super.getState(), file: this.file?.path ?? null };
+    return { ...super.getState(), file: this.file?.path ?? null, scroll: this.currentPosition(), zoom: this.zoom };
   }
 
   async setState(state, result) {
     await super.setState(state, result);
     const file = state?.file ? this.app.vault.getAbstractFileByPath(state.file) : null;
-    if (file instanceof TFile && file !== this.file) await this.openFile(file);
+    if (file instanceof TFile && file !== this.file) {
+      // A restored workspace brings back the zoom and place it was left at; a link to a page,
+      // highlight or quote goes there instead.
+      const saved = readingState(state, MAX_ZOOM, MIN_ZOOM);
+      if (state && "zoom" in state) this.zoom = saved.zoom;
+      const jump = state?.annotation || state?.page || state?.quote;
+      await this.openFile(file, false, jump ? null : saved.position);
+    }
     if (state?.annotation) this.goTo({ annotation: state.annotation });
     else if (state?.page || state?.quote) this.goTo({ page: Number(state.page) || null, quote: state.quote || null });
   }
@@ -170,13 +185,30 @@ export class PdfReaderView extends ItemView {
         else this.releasePage(page);
       }
     }, { root: this.scroller, rootMargin: "1200px 0px" });
-    this.resizeObserver = new ResizeObserver(debounce(() => {
-      if (this.zoom === null && this.pages.length > 0 && Math.abs(this.scroller.clientWidth - (this.laidOutWidth || 0)) > 4) this.layout(this.position());
-    }, 150, true));
+    const relayout = debounce(() => {
+      if (this.hidden || this.zoom !== null || this.pages.length === 0) return;
+      if (Math.abs(this.scroller.clientWidth - (this.laidOutWidth || 0)) > 4) this.layout(this.currentPosition());
+    }, 150, true);
+    this.resizeObserver = new ResizeObserver(() => {
+      // Another tab was brought to the front: this one is display: none until it comes back.
+      if (this.scroller.clientWidth === 0 || this.scroller.clientHeight === 0) {
+        this.hidden = true;
+        return;
+      }
+      if (this.hidden) {
+        this.hidden = false;
+        this.restorePosition();
+      }
+      relayout();
+    });
     this.resizeObserver.observe(this.scroller);
 
     this.registerDomEvent(this.scroller, "scroll", () => {
-      this.updatePageInput();
+      if (!this.hidden) {
+        this.lastPosition = this.position() ?? this.lastPosition;
+        this.app.workspace.requestSaveLayout?.();
+        this.updatePageInput();
+      }
       if (!this.pending) this.hidePopover();
     });
     // A trackpad pinch arrives as a wheel event with ctrlKey set (so does Ctrl + mouse wheel).
@@ -222,9 +254,11 @@ export class PdfReaderView extends ItemView {
 
   // --- loading and layout -------------------------------------------------------------------
 
-  async openFile(file, reload = false) {
+  // `initial`: where to open a new file ({ page, offset }, e.g. from a restored workspace).
+  async openFile(file, reload = false, initial = null) {
     const token = ++this.loadToken;
-    const position = reload ? this.position() : null;
+    const position = reload ? this.currentPosition() : initial;
+    this.lastPosition = position;
     this.file = file;
     this.entry = this.plugin.references.entryForPdf(file);
     this.leaf.updateHeader?.();
@@ -275,12 +309,14 @@ export class PdfReaderView extends ItemView {
   scale() {
     if (this.zoom !== null) return this.zoom;
     const widest = Math.max(...this.pages.map((page) => page.width), 1);
-    return Math.min(4, Math.max(0.3, (this.scroller.clientWidth - SIDE_PADDING * 2) / widest));
+    // Hidden (0 wide): the width last laid out at, not a zero one.
+    const width = this.scroller.clientWidth || this.laidOutWidth || 0;
+    return Math.min(4, Math.max(0.3, (width - SIDE_PADDING * 2) / widest));
   }
 
   layout(position = null) {
     const scale = this.scale();
-    this.laidOutWidth = this.scroller.clientWidth;
+    this.laidOutWidth = this.scroller.clientWidth || this.laidOutWidth;
     this.observer.disconnect();
     for (const page of this.pages) this.releasePage(page);
     this.scroller.empty();
@@ -298,19 +334,43 @@ export class PdfReaderView extends ItemView {
     }
     this.pageCountEl.setText(`/ ${this.pages.length}`);
     this.zoomLabel.setText(this.zoom === null ? `${Math.round(scale * 100)}% · fit` : `${Math.round(scale * 100)}%`);
-    if (position) {
-      const page = this.pages[position.page - 1];
-      if (page) this.scroller.scrollTop = page.el.offsetTop + position.offset * page.el.offsetHeight;
-    }
+    this.scrollToPosition(position);
+    // Laid out while hidden (at a zero width): measuring now would lose the place, so keep it.
+    this.lastPosition = this.hidden ? position : this.position();
     this.updatePageInput();
     if (this.target) this.goTo(this.target);
   }
 
+  pageBoxes() {
+    return this.pages.filter((page) => page.el).map((page) => ({ number: page.number, top: page.el.offsetTop, height: page.el.offsetHeight }));
+  }
+
   // Where the reader is scrolled to, as a page and a fraction of it (kept across zoom and reload).
   position() {
-    const top = this.scroller.scrollTop;
-    const page = this.pages.find((candidate) => candidate.el && candidate.el.offsetTop + candidate.el.offsetHeight > top);
-    return page ? { page: page.number, offset: Math.max(0, (top - page.el.offsetTop) / page.el.offsetHeight) } : null;
+    return positionAt(this.pageBoxes(), this.scroller.scrollTop);
+  }
+
+  // The position to keep: measured while the tab is shown, the last one seen while it is hidden.
+  currentPosition() {
+    return this.hidden ? this.lastPosition : this.position() ?? this.lastPosition;
+  }
+
+  scrollToPosition(position) {
+    const top = scrollTopFor(this.pageBoxes(), position);
+    if (top !== null) this.scroller.scrollTop = top;
+  }
+
+  // The tab is shown again: lay the pages out anew if the width changed meanwhile (fit width),
+  // otherwise go back to where the reader was, or to a page or highlight asked for while hidden.
+  restorePosition() {
+    if (this.pages.length === 0 || !this.pages[0].el) return;
+    if (this.zoom === null && Math.abs(this.scroller.clientWidth - (this.laidOutWidth || 0)) > 4) {
+      this.layout(this.lastPosition);
+      return;
+    }
+    if (this.target) this.goTo(this.target);
+    else this.scrollToPosition(this.lastPosition);
+    this.updatePageInput();
   }
 
   async renderPage(page) {
@@ -893,7 +953,7 @@ export class PdfReaderView extends ItemView {
   }
 
   goTo(target) {
-    if (this.pages.length === 0 || !this.pages[0].el) {
+    if (this.pages.length === 0 || !this.pages[0].el || this.hidden) {
       this.target = target;
       return;
     }
@@ -991,7 +1051,7 @@ export class PdfReaderView extends ItemView {
   // Resizes the pages in place (null = fit width), keeping the point under `anchor` (client
   // coordinates) where it is; the pages are redrawn at the new size once zooming pauses.
   applyScale(zoom, anchor) {
-    if (this.pages.length === 0 || !this.pages[0].el) return;
+    if (this.pages.length === 0 || !this.pages[0].el || this.hidden) return;
     const before = this.scale();
     this.zoom = zoom === null ? null : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
     const scale = this.scale();
