@@ -4252,31 +4252,236 @@ button.rca-web-toggle.is-active {
   margin-left: -4px;
 }
 
-/* Settings → Word citations → Citation styles: the files of the vault's Styles folder. */
-.rca-style-list {
-  list-style: none;
-  margin: var(--size-4-2) 0 0;
-  padding-left: 0;
+/* Settings → Word citations → Citation styles: one card with the styles Word offers (built in, then
+   those in the vault's Styles folder) and, under them, the ways to add one. */
+.rca-style-setting .setting-item-info {
+  flex: 1;
 }
 
-.rca-style-list .rca-style-note {
+.rca-style-panel {
+  margin-top: var(--size-4-3);
+}
+
+.rca-style-list {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.rca-style-row {
+  align-items: center;
+  color: var(--text-normal);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--size-4-2);
+  min-height: 34px;
+  padding: var(--size-2-2) var(--size-4-3);
+}
+
+.rca-style-row + .rca-style-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.rca-style-row .rca-style-note {
   color: var(--text-faint);
 }
 
-.rca-style-list .is-unusable {
+.rca-style-row.is-unusable,
+.rca-style-row.is-unusable .rca-style-note {
   color: var(--text-error);
 }
 
-.rca-style-list li {
+.rca-style-badge {
+  background: var(--background-modifier-hover);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  padding: 0 var(--size-4-1);
+}
+
+.rca-style-row .rca-style-remove {
+  margin-left: auto;
+  padding: var(--size-2-1);
+}
+
+.rca-style-actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--size-4-1);
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
 }
 
-.rca-style-list .rca-style-remove {
-  margin-left: auto;
-  padding: var(--size-2-1);
+.rca-style-add-ai {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--size-4-1);
+}
+
+.rca-style-button-icon {
+  display: inline-flex;
+}
+
+.rca-style-button-icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+.rca-style-help {
+  color: var(--text-faint);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-ui-smaller);
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-2);
+}
+
+/* "New citation style with AI" (ui/styleAiModal.js). */
+.rca-style-ai-modal {
+  width: min(680px, 92vw);
+}
+
+.rca-style-ai-intro {
+  color: var(--text-muted);
+  margin-top: 0;
+}
+
+.rca-style-ai-examples {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.rca-style-ai-examples-label {
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+}
+
+button.rca-style-ai-example {
+  border-radius: var(--radius-l);
+  font-size: var(--font-ui-small);
+  height: auto;
+  padding: var(--size-2-1) var(--size-4-2);
+}
+
+.rca-style-ai-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.rca-style-ai-log:not(:empty) {
+  margin-bottom: var(--size-4-3);
+}
+
+.rca-style-ai-bubble {
+  border-radius: var(--radius-m);
+  max-width: 85%;
+  padding: var(--size-4-2) var(--size-4-3);
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.rca-style-ai-bubble.is-user {
+  align-self: flex-end;
+  background: var(--background-modifier-hover);
+}
+
+.rca-style-ai-bubble.is-ai {
+  align-self: flex-start;
+  border: 1px solid var(--background-modifier-border);
+}
+
+.rca-style-ai-bubble.is-error {
+  color: var(--text-error);
+}
+
+.rca-style-ai-status {
+  color: var(--text-muted);
+  margin-bottom: var(--size-4-2);
+}
+
+.rca-style-ai-result {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  margin-bottom: var(--size-4-3);
+  padding: var(--size-4-3);
+  user-select: text;
+}
+
+.rca-style-ai-head {
+  align-items: center;
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.rca-style-ai-ok {
+  color: var(--text-success);
+  flex: none;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+input.rca-style-ai-name {
+  flex: 1;
+  font-weight: var(--font-semibold);
+}
+
+.rca-style-ai-notes {
+  margin: var(--size-4-2) 0;
+  padding-left: var(--size-4-5);
+}
+
+.rca-style-ai-warning {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+}
+
+.rca-style-ai-label {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--size-4-2);
+  text-transform: uppercase;
+}
+
+.rca-style-ai-bibliography > div {
+  padding-left: 2em;
+  text-indent: -2em;
+}
+
+.rca-style-ai-xml {
+  margin-top: var(--size-4-2);
+}
+
+.rca-style-ai-xml summary {
+  color: var(--text-muted);
+  cursor: var(--cursor);
+  font-size: var(--font-ui-small);
+}
+
+.rca-style-ai-xml pre {
+  font-size: var(--font-ui-smaller);
+  max-height: 240px;
+  overflow: auto;
+}
+
+.rca-style-ai-composer textarea {
+  resize: vertical;
+  width: 100%;
+}
+
+.rca-style-ai-tools {
+  align-items: center;
+  display: flex;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}
+
+.rca-style-ai-hint {
+  color: var(--text-faint);
+  flex: 1;
+  font-size: var(--font-ui-small);
 }
 
 /* --- Reduced motion ------------------------------------------------------------------------------

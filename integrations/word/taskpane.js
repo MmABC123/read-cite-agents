@@ -501,10 +501,12 @@ async function changeStyle() {
   if (fromFolder.length > 0) {
     note.textContent = "Added in Obsidian";
     rows.splice(builtIn.length, 0, note);
-  } else {
-    note.textContent = "Add other styles in Obsidian: Settings → Read Cite + Agents → Citation styles.";
-    rows.push(note);
   }
+  // Styles are added in Obsidian only: the pane just picks among them.
+  const howToAdd = document.createElement("li");
+  howToAdd.className = "dialog-group";
+  howToAdd.textContent = "Need another style? Add it in Obsidian: Settings → Read Cite + Agents → Citation styles. Tell the AI your journal, or add a .csl file.";
+  rows.push(howToAdd);
   const preview = document.createElement("li");
   preview.className = "style-preview";
   rows.push(preview);

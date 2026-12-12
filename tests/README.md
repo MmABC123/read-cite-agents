@@ -20,4 +20,6 @@ Nothing here comes from a real user's library, notes, highlights or AI conversat
 - Eagly & Chaiken (1998) in *The handbook of social psychology*; Freud, *The interpretation of dreams* and its Chinese translation 释梦
 - R Core Team, *R*; Rosseel, *lavaan*; the Patient Protection and Affordable Care Act; ISO 9001
 
+The sample references a new citation style is checked with (`src/word/styleCheck.js`: Rivera, Okafor, Lindqvist, Hart, Moreau, Grant, 陈明, 刘佳, 王芳, *Journal of Sample Studies*, 示例学报, Example Press) are made up as well; they ship with the plugin.
+
 When you add a test, use made-up people and papers, or a published work's public details only.

@@ -33,15 +33,17 @@ export function parseStyleInfo(xml) {
   const rootAttributes = attributes(root[1]);
   const info = (text.match(/<info>([\s\S]*?)<\/info>/) || [])[1] || "";
   const element = (name) => decodeXml((info.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`)) || [])[1]);
-  const parentLink = Array.from(info.matchAll(/<link\b([^>]*)\/?>/g))
-    .map(([, tag]) => attributes(tag))
-    .find((link) => link.rel === "independent-parent");
+  const links = Array.from(info.matchAll(/<link\b([^>]*)\/?>/g)).map(([, tag]) => attributes(tag));
+  const parentLink = links.find((link) => link.rel === "independent-parent");
+  const templateLink = links.find((link) => link.rel === "template");
   return {
     id: element("id"),
     title: element("title"),
     locale: rootAttributes["default-locale"] || "",
     noteStyle: rootAttributes.class === "note",
     parent: parentLink?.href || "",
+    // The style it was made from, such as a copy of APA changed by the AI (styleAi.js).
+    template: templateLink?.href || "",
     hasCitation: /<citation\b/.test(text)
   };
 }
@@ -98,7 +100,8 @@ export function collectStyles(files, builtIns) {
       ...style,
       locale,
       parent: parent ? parent.info.id : "",
-      apa: info.id === APA_STYLE_ID || source.info.id === APA_STYLE_ID,
+      // APA's own fixes in Word (taskpane.js) apply to APA, its journals and changed copies of it.
+      apa: [info.id, source.info.id, info.template].includes(APA_STYLE_ID),
       xml: source.text,
       localeXml: locales[locale]?.text || ""
     };

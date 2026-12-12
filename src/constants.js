@@ -40,10 +40,12 @@ export const DEFAULT_SETTINGS = {
   chatgptWelcomed: false,
   // The browser extension's pairing code (connector/server.js); its server runs only once there is one.
   connectorToken: "",
-  // Web-search switches of the three chats (the reference editor's AI looks things up by default).
+  // Web-search switches of the three chats and of "New citation style with AI" (the reference
+  // editor's AI looks things up by default, and the style AI reads a journal's guidelines).
   webSearchReference: true,
   webSearchKnowledge: false,
   webSearchPaperChat: false,
+  webSearchStyle: true,
   doclingPythonPath: "",
   pdfExtractImages: false,
   // Formulas become LaTeX in converted full texts. Papers

@@ -52,6 +52,7 @@ test("a CSL file says what it is; other files are not styles", () => {
     locale: "de-DE",
     noteStyle: false,
     parent: "",
+    template: "",
     hasCitation: true
   });
   assert.equal(parseStyleInfo(dependent("http://example.org/styles/j", APA_STYLE_ID)).parent, APA_STYLE_ID);
