@@ -1731,6 +1731,11 @@ button.rca-history-foot-delete svg {
   font-size: var(--font-ui-small);
 }
 
+.rca-editor-english-note {
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--mms-space-xs);
+}
+
 /* Compact form: labels beside the fields; short fields two to a line. */
 .rca-editor-fields {
   display: grid;

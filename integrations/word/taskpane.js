@@ -27,6 +27,10 @@ const SETTINGS_STYLE = "rcaStyle";
 // The document's copy of a style from the Styles folder in Obsidian (loadStyle).
 const SETTINGS_STYLE_COPY = "rcaStyleCopy";
 const SETTINGS_LEGACY_STYLES = ["mmscholarStyle", "mmragStyle"];
+// How this document cites references in Chinese: "auto" (as the style's language: in English for a
+// style in English), "chinese" or "english" (citations.js itemsForStyle).
+const SETTINGS_CHINESE = "rcaChineseReferences";
+const CHINESE_MODES = ["auto", "chinese", "english"];
 const STYLES = {
   // apa: APA rules citeproc doesn't apply by itself (citations.js: spellOutLoneEtAl, narrativeAnd).
   apa: { label: "APA 7th edition", file: "csl/apa.csl", locale: "en-US", apa: true },
@@ -38,7 +42,7 @@ const LOCATOR_LABELS = ["page", "chapter", "section", "paragraph", "figure", "ta
 const CONTAINS_CURSOR = new Set(["Contains", "ContainsStart", "ContainsEnd", "Equal"]);
 
 const {
-  makeFieldCode, parseFieldCode, isBibliographyCode, sameText, renderCitation, spellOutLoneEtAl, entryFromCsl,
+  makeFieldCode, parseFieldCode, isBibliographyCode, sameText, renderCitation, spellOutLoneEtAl, entryFromCsl, chineseStyle, itemsForStyle, lackingEnglishTitle,
   diffText, contextSnippet, fieldOoxml, bibliographyOoxml, bibliographyText, parseCiteMarker, stripDocx
 } = window.RcaCite;
 const RECENT_LIMIT = 5;
@@ -68,7 +72,7 @@ Office.onReady(({ host }) => {
     setStatus("This version of Word is too old: citations use Word fields, which need Word 16.70 or later.", true);
     return;
   }
-  document.getElementById("style-name").textContent = styleLabel(currentStyleId());
+  showStyleName(styleLabel(currentStyleId()));
   // The style's dialog waits for a choice first; refreshing then shows its own progress.
   document.getElementById("change-style").onclick = () => void run(changeStyle);
   const searchBox = document.getElementById("search");
@@ -430,11 +434,12 @@ async function insertCitation() {
 async function previewCitationText(cites, form, items) {
   const style = await loadStyle(currentStyleId());
   const keys = Array.from(new Set(cites.map(({ key }) => key)));
-  const engine = await createEngine(style, items);
+  const styled = itemsForStyle(items, style, chineseMode());
+  const engine = await createEngine(style, styled);
   engine.updateItems(keys);
-  if (style.apa) spellOutLoneEtAl(engine, keys, items);
+  if (style.apa) spellOutLoneEtAl(engine, keys, styled);
   engine.setOutputFormat("text");
-  return renderCitation(engine, { cites, form }, items, { apa: style.apa });
+  return renderCitation(engine, { cites, form }, styled, { apa: style.apa });
 }
 
 // Writes the composer back to the citation at the cursor. Its "plain" text and "custom" mark are
@@ -507,21 +512,60 @@ async function changeStyle() {
   howToAdd.className = "dialog-group";
   howToAdd.textContent = "Need another style? Add it in Obsidian: Settings → Read Cite + Agents → Citation styles. Tell the AI your journal, or add a .csl file.";
   rows.push(howToAdd);
+  // How references in Chinese are cited in this document.
+  const modeNow = chineseMode();
+  const chineseHeading = document.createElement("li");
+  chineseHeading.className = "dialog-group";
+  chineseHeading.textContent = "References in Chinese";
+  rows.push(chineseHeading);
+  const modeChoices = CHINESE_MODES.map((mode) => {
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "chinese-choice";
+    input.value = mode;
+    input.checked = mode === modeNow;
+    const text = document.createElement("span");
+    const row = document.createElement("li");
+    const label = document.createElement("label");
+    label.className = "dialog-check";
+    label.append(input, text);
+    row.append(label);
+    rows.push(row);
+    return { input, text };
+  });
+  const describeModes = (style) => {
+    const english = style && !chineseStyle(style);
+    for (const { input, text } of modeChoices) {
+      text.textContent = input.value === "auto"
+        ? `As the style's language${style ? (english ? ": in English (pinyin names, English title, \"(in Chinese)\")" : ": in Chinese") : ""}`
+        : input.value === "chinese" ? "In Chinese (for a paper in Chinese)" : "In English (for a paper in English)";
+    }
+  };
+  describeModes(null);
   const preview = document.createElement("li");
   preview.className = "style-preview";
   rows.push(preview);
   const sample = await previewSample(cited);
   let shown = 0;
+  const pickedMode = () => (modeChoices.find(({ input }) => input.checked) || {}).input?.value || "auto";
   const showPreview = async () => {
     const picked = (choices.find(({ input }) => input.checked) || {}).input;
     const ticket = ++shown;
+    let style = null;
+    try {
+      style = picked ? await loadStyle(picked.value, { keep: false }) : null;
+    } catch {
+      style = null;
+    }
+    if (ticket !== shown) return;
+    describeModes(style);
     if (!picked || !sample) {
       preview.hidden = true;
       return;
     }
     let lines;
     try {
-      lines = await renderPreview(await loadStyle(picked.value, { keep: false }), sample);
+      lines = await renderPreview(style || await loadStyle(picked.value, { keep: false }), sample, pickedMode());
     } catch (error) {
       lines = { error: `This style can't be used here: ${error.message || error}` };
     }
@@ -534,7 +578,7 @@ async function changeStyle() {
       return paragraph;
     }));
   };
-  for (const { input } of choices) input.addEventListener("change", () => void showPreview());
+  for (const { input } of [...choices, ...modeChoices]) input.addEventListener("change", () => void showPreview());
   void showPreview();
   const answer = await showDialog({
     title: "Citation style",
@@ -545,15 +589,18 @@ async function changeStyle() {
     buttons: [{ label: "Cancel", value: false }, { label: "Reformat", value: true, primary: true }]
   });
   const picked = (choices.find(({ input }) => input.checked) || {}).input;
-  if (!answer || !picked || picked.value === now) return "Citation style unchanged";
+  const mode = pickedMode();
+  if (!answer || !picked || (picked.value === now && mode === modeNow)) return "Citation style unchanged";
   // Before anything is saved: a folder style that can't be had leaves the document as it was.
   const style = await loadStyle(picked.value, { keep: false });
   const settings = Office.context.document.settings;
   if (STYLES[picked.value]) settings.remove(SETTINGS_STYLE_COPY);
   else settings.set(SETTINGS_STYLE_COPY, style);
   settings.set(SETTINGS_STYLE, picked.value);
+  if (mode === "auto") settings.remove(SETTINGS_CHINESE);
+  else settings.set(SETTINGS_CHINESE, mode);
   await saveSettings();
-  document.getElementById("style-name").textContent = style.label;
+  showStyleName(style.label);
   const message = await refreshDocument();
   return message || `Reformatted as ${style.label}`;
 }
@@ -576,12 +623,13 @@ async function previewSample(cited) {
 }
 
 // A citation of the sample references and their bibliography entries, as plain text.
-async function renderPreview(style, { keys, byId }) {
-  const engine = await createEngine(style, byId);
+async function renderPreview(style, { keys, byId }, mode = chineseMode()) {
+  const styled = itemsForStyle(byId, style, mode);
+  const engine = await createEngine(style, styled);
   engine.updateItems(keys);
-  if (style.apa) spellOutLoneEtAl(engine, keys, byId);
+  if (style.apa) spellOutLoneEtAl(engine, keys, styled);
   engine.setOutputFormat("text");
-  const citation = renderCitation(engine, { cites: keys.map((key) => ({ key })), form: "normal" }, byId, { apa: style.apa });
+  const citation = renderCitation(engine, { cites: keys.map((key) => ({ key })), form: "normal" }, styled, { apa: style.apa });
   const bibliography = engine.makeBibliography();
   return { citation, entries: bibliography ? bibliography[1].map((entry) => entry.trim()) : [] };
 }
@@ -614,6 +662,7 @@ async function refreshDocument() {
   let orphaned = [];
   let kept = 0;
   let postponed = 0;
+  let untranslated = [];
   await Word.run(async (context) => {
     await convertLegacyCitations(context);
     await convertLegacyBibliographies(context);
@@ -631,14 +680,19 @@ async function refreshDocument() {
     // Deleted from the library but still formatted from the document's own copy.
     orphaned = fresh ? keys.filter((key) => !fresh[key] && embedded[key]).map((key) => entryFromCsl(embedded[key], key)) : [];
 
-    const engine = await createEngine(style, byId);
+    // As the style cites them (Chinese references in English for a style in English); the
+    // fields keep the data as it is.
+    const mode = chineseMode();
+    const styled = itemsForStyle(byId, style, mode);
+    const engine = await createEngine(style, styled);
     const known = keys.filter((key) => byId[key]);
+    untranslated = lackingEnglishTitle(byId, known, style, mode);
     engine.updateItems(known);
-    if (style.apa) spellOutLoneEtAl(engine, known, byId);
+    if (style.apa) spellOutLoneEtAl(engine, known, styled);
     engine.setOutputFormat("text");
     // A citation whose code could not be read (no cites) keeps its text.
     const live = citations.filter(({ data }) => data.cites.length > 0);
-    for (const citation of live) citation.text = renderCitation(engine, citation.data, byId, { apa: style.apa });
+    for (const citation of live) citation.text = renderCitation(engine, citation.data, styled, { apa: style.apa });
 
     // Nothing is written before every hand edit has been decided, so closing the pane midway
     // leaves the document as it was.
@@ -677,6 +731,11 @@ async function refreshDocument() {
     const names = orphaned.slice(0, 3).map(({ authors, year, citekey }) => [authors, year].filter(Boolean).join(" ") || citekey);
     const more = orphaned.length > 3 ? ` and ${orphaned.length - 3} more` : "";
     notes.push(`not in your library, formatted from the data saved in this document: ${names.join(", ")}${more} (put the cursor in the citation to replace it)`);
+  }
+  if (untranslated.length > 0) {
+    const shown = untranslated.slice(0, 3).join(", ");
+    const more = untranslated.length > 3 ? ` and ${untranslated.length - 3} more` : "";
+    notes.push(`${untranslated.length === 1 ? "1 reference in Chinese has" : `${untranslated.length} references in Chinese have`} no English title, so the Chinese title shows: ${shown}${more} (add it in Obsidian: Edit reference, English version)`);
   }
   if (kept > 0) notes.push(`${kept} citation${kept === 1 ? "" : "s"} edited by hand left as ${kept === 1 ? "it is" : "they are"}`);
   if (postponed > 0) notes.push(`${postponed} edited citation${postponed === 1 ? "" : "s"} to decide on next refresh`);
@@ -1051,6 +1110,17 @@ function currentStyleId() {
   if (STYLES[saved]) return saved;
   // A style from the Styles folder, by its CSL id (a URL).
   return typeof saved === "string" && /^https?:\/\//.test(saved) ? saved : "apa";
+}
+
+function chineseMode() {
+  const saved = Office.context.document.settings.get(SETTINGS_CHINESE);
+  return CHINESE_MODES.includes(saved) ? saved : "auto";
+}
+
+// The style's name, and the document's choice for references in Chinese when it isn't the default.
+function showStyleName(label) {
+  const mode = chineseMode();
+  document.getElementById("style-name").textContent = mode === "auto" ? label : `${label} · Chinese references in ${mode === "chinese" ? "Chinese" : "English"}`;
 }
 
 function saveSettings() {

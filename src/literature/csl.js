@@ -1,4 +1,5 @@
 import { splitAuthorName } from "./entries.js";
+import { pinyinName, pinyinPlace } from "./english.js";
 import { parseDate } from "./itemTypes.js";
 
 // Reference types stored under a name CSL doesn't have (Zotero does the same for preprints).
@@ -20,9 +21,19 @@ export function cslLanguage(language, title) {
   return /[\u3400-\u9fff]/.test(String(title ?? "")) ? "zh" : "en";
 }
 
+// Whether a reference is in Chinese (by its language, else by its title).
+export function isChineseReference(frontmatter) {
+  return cslLanguage(frontmatter.language, frontmatter.title).toLowerCase().startsWith("zh");
+}
+
 // Flat literature-note frontmatter → CSL-JSON for citeproc. "Family, Given" names become
 // structured names; names without a comma (institutions) stay literal. Chinese names are cited in
 // full ("林晓雨"), and the URL is dropped when a DOI already identifies the work.
+//
+// A reference in Chinese also carries its English version under "rca-english" (english.js), which
+// styles in English use (citations.js itemsForStyle): the English authors, else the authors,
+// editors and translators in pinyin; the English title, journal and publisher when the reference
+// has them; the place in pinyin.
 export function literatureToCsl(frontmatter) {
   const text = (value) => (value === undefined || value === null || value === "" ? undefined : String(value));
   const names = (value) => (Array.isArray(value) ? value : []).map((name) => {
@@ -74,6 +85,23 @@ export function literatureToCsl(frontmatter) {
   if (Number(frontmatter["original-year"])) item["original-date"] = { "date-parts": [[Number(frontmatter["original-year"])]] };
   const accessed = String(frontmatter.accessed || "").match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (accessed) item.accessed = { "date-parts": [accessed.slice(1).map(Number)] };
+  if (isChineseReference(frontmatter)) {
+    const list = (value) => (Array.isArray(value) ? value : []);
+    const authors = list(frontmatter["authors-en"]).length > 0 ? list(frontmatter["authors-en"]) : list(frontmatter.authors).map(pinyinName);
+    item["rca-english"] = withoutEmpty({
+      author: names(authors),
+      editor: names(list(frontmatter.editors).map(pinyinName)),
+      translator: names(list(frontmatter.translators).map(pinyinName)),
+      title: text(frontmatter["title-en"]),
+      "container-title": text(frontmatter["container-title-en"]),
+      publisher: text(frontmatter["publisher-en"]),
+      "publisher-place": frontmatter.place ? pinyinPlace(frontmatter.place) : undefined
+    });
+  }
+  return withoutEmpty(item);
+}
+
+function withoutEmpty(item) {
   for (const [key, value] of Object.entries(item)) {
     if (value === undefined || (Array.isArray(value) && value.length === 0)) delete item[key];
   }

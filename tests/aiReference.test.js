@@ -61,6 +61,11 @@ test("Claude's proposal is cleaned up and kept to the chosen type", () => {
   }, "no et al., a numeric year, a bare DOI, and no pages (datasets have none)");
   assert.deepEqual(result.checks, ["Enter the version you downloaded"]);
   assert.equal(normalizeIdentification({ type: "nonsense", fields: {} }).data.type, "document");
+  const chinese = normalizeIdentification({ type: "article-journal", fields: { title: "示例研究", authors: ["陈明"], "title-en": "A sample study", "authors-en": ["Chen, Ming", " Liu, Jia "], "container-title-en": "Acta Exempli Sinica", "publisher-en": "" } });
+  assert.equal(chinese.data["title-en"], "A sample study", "a work in Chinese keeps its English version");
+  assert.deepEqual(chinese.data["authors-en"], ["Chen, Ming", "Liu, Jia"]);
+  assert.ok(chinese.filled.includes("container-title-en"));
+  assert.equal(chinese.data["publisher-en"], undefined);
 });
 
 test("the prompt says what every field holds, and where the rest goes", () => {

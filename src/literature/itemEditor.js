@@ -2,6 +2,8 @@ import { Modal, setIcon } from "obsidian";
 import { AiChatPanel } from "./aiChatPanel.js";
 import { conflictValue } from "./aiReference.js";
 import { citekeyBase, generateCitekey, isValidCitekey } from "./citekeys.js";
+import { isChineseReference } from "./csl.js";
+import { ENGLISH_FIELDS, englishFieldsFor, englishFromRecord, pinyinName } from "./english.js";
 import { ITEM_FIELDS, ITEM_TYPES, fieldHint, fieldLabel, fieldsLostBy, itemTypeById, parseDate, withDateYear } from "./itemTypes.js";
 import { lookupIdentifier, parseIdentifiers, soleIdentifier } from "./lookup.js";
 import { formatCreatorsShort } from "./entries.js";
@@ -25,6 +27,10 @@ import { busyButton, showBusy, showDone } from "../ui/busy.js";
 //
 // Changing an existing reference's type removes the fields the new type doesn't have, as Zotero
 // does: the first Save lists them, the second one saves.
+//
+// A reference in Chinese has an "English version" section (english.js): the English title,
+// journal and publisher the work prints, and the authors in English (pinyin when left empty),
+// which styles in English cite.
 //
 // From a PDF (addFromPdf.js), `pdf: { name, text, check(field, value) }` gives the first pages'
 // text to the AI chat and marks values the PDF has too; `autoAsk` sends the chat a first message.
@@ -150,6 +156,11 @@ export class ItemEditorModal extends Modal {
     this.moreDetails = form.createEl("details", { cls: "rca-editor-more" });
     this.moreSummary = this.moreDetails.createEl("summary");
     this.moreFieldsEl = this.moreDetails.createDiv({ cls: "rca-editor-fields" });
+    // A reference in Chinese: its English version, for styles in English.
+    this.englishDetails = form.createEl("details", { cls: "rca-editor-more rca-editor-english" });
+    this.englishSummary = this.englishDetails.createEl("summary");
+    this.englishDetails.createDiv({ cls: "rca-lib-muted rca-editor-english-note", text: "For papers in English: styles in English cite this work with these, and \"(in Chinese)\" after the title. Copy them from the work itself (most Chinese journals print an English title and abstract)." });
+    this.englishFieldsEl = this.englishDetails.createDiv({ cls: "rca-editor-fields" });
 
     this.abstractDetails = form.createEl("details", { cls: "rca-editor-abstract-details" });
     this.abstractSummary = this.abstractDetails.createEl("summary");
@@ -215,52 +226,84 @@ export class ItemEditorModal extends Modal {
     this.moreSummary.setText(`More fields (${more.length})${filled.length ? ` · ${filled.length} filled` : ""}`);
     if (more.some((field) => this.sources[field] === "inferred")) this.moreDetails.open = true;
     for (const field of type.fields) {
-      const definition = ITEM_FIELDS[field];
-      const source = SOURCES[this.sources[field]];
-      const row = (KEY_FIELDS.has(field) ? this.fieldsEl : this.moreFieldsEl).createDiv({ cls: `rca-editor-row${definition.list || definition.multiline || field === "title" ? " is-wide" : ""}${this.sources[field] === "inferred" ? " is-ai" : ""}` });
-      const label = row.createEl("label", { text: fieldLabel(type, field) });
-      const cell = row.createDiv({ cls: "rca-editor-cell" });
-      const value = this.data[field];
-      const input = definition.list || definition.multiline || field === "title"
-        ? cell.createEl("textarea", { cls: definition.list || definition.multiline ? "rca-editor-list" : "rca-editor-title" })
-        : cell.createEl("input", { type: "text" });
-      input.value = Array.isArray(value) ? value.join("\n") : value === undefined || value === null ? "" : String(value);
-      if (input.tagName === "TEXTAREA") input.rows = Math.max(definition.list ? 2 : 1, Math.min(8, input.value.split("\n").length));
-      if (fieldHint(type, field)) input.setAttribute("placeholder", fieldHint(type, field));
-      if (source) {
-        const badge = label.createSpan({ cls: `rca-editor-source is-${this.sources[field]}`, attr: { "aria-label": source.label } });
-        setIcon(badge, source.icon);
-      }
-      this.inputs[field] = input;
-      input.oninput = () => {
-        this.data[field] = definition.list ? input.value.split("\n").map((line) => line.trim()).filter(Boolean) : input.value;
-        if (input.tagName === "TEXTAREA") input.rows = Math.max(definition.list ? 2 : 1, Math.min(8, input.value.split("\n").length));
-        // Checked by the user now: no longer the lookup's or Claude's.
-        if (this.sources[field]) {
-          delete this.sources[field];
-          row.removeClass("is-ai");
-          label.querySelector(".rca-editor-source")?.remove();
-        }
-        if (field === "title" && this.titleReview) {
-          this.titleReview = null;
-          this.titleReviewEl?.remove();
-        }
-        if (["authors", "editors", "year", "date", "title"].includes(field)) this.renderCitekey();
-      };
-      if (field === "title" && this.titleReview) {
-        this.titleReviewEl = cell.createDiv({ cls: "rca-editor-title-review" });
-        this.titleReviewEl.createDiv({ cls: "rca-editor-ai-heading", text: "Sentence case: click a highlighted word to keep it capitalized" });
-        renderTitleReview(this.titleReviewEl.createDiv(), this.titleReview, {
-          onChange: () => {
-            if (!this.titleReview) return;
-            this.data.title = reviewedTitle(this.titleReview);
-            input.value = this.data.title;
-            this.renderCitekey();
-          }
-        });
-      }
+      this.addFieldRow(KEY_FIELDS.has(field) ? this.fieldsEl : this.moreFieldsEl, field, { definition: ITEM_FIELDS[field], label: fieldLabel(type, field), hint: fieldHint(type, field) });
     }
+    this.renderEnglish();
     this.renderCitekey();
+  }
+
+  // The English version's rows, shown for a reference in Chinese (by its language or title).
+  renderEnglish() {
+    const type = itemTypeById(this.data.type);
+    const fields = this.isChinese() ? englishFieldsFor(type) : [];
+    this.englishDetails.toggle(fields.length > 0);
+    this.englishFieldsEl.empty();
+    for (const field of Object.keys(ENGLISH_FIELDS)) delete this.inputs[field];
+    if (fields.length === 0) return;
+    const filled = fields.filter((field) => hasText(this.data[field]));
+    this.englishSummary.setText(`English version${filled.length ? ` · ${filled.length} filled` : " · for papers in English"}`);
+    if (fields.some((field) => this.sources[field] === "inferred")) this.englishDetails.open = true;
+    for (const field of fields) {
+      const definition = ENGLISH_FIELDS[field];
+      let hint = definition.hint;
+      if (field === "authors-en") {
+        const authors = (Array.isArray(this.data.authors) ? this.data.authors : []).map(pinyinName);
+        if (authors.length > 0) hint = `Left empty: ${authors.join("; ")}`;
+      }
+      this.addFieldRow(this.englishFieldsEl, field, { definition, label: `${fieldLabel(type, definition.field)} (English)`, hint });
+    }
+  }
+
+  isChinese() {
+    return isChineseReference({ language: this.data.language, title: this.data.title });
+  }
+
+  addFieldRow(parent, field, { definition, label: labelText, hint }) {
+    const source = SOURCES[this.sources[field]];
+    const row = parent.createDiv({ cls: `rca-editor-row${definition.list || definition.multiline || field === "title" || field === "title-en" ? " is-wide" : ""}${this.sources[field] === "inferred" ? " is-ai" : ""}` });
+    const label = row.createEl("label", { text: labelText });
+    const cell = row.createDiv({ cls: "rca-editor-cell" });
+    const value = this.data[field];
+    const input = definition.list || definition.multiline || field === "title" || field === "title-en"
+      ? cell.createEl("textarea", { cls: definition.list || definition.multiline ? "rca-editor-list" : "rca-editor-title" })
+      : cell.createEl("input", { type: "text" });
+    input.value = Array.isArray(value) ? value.join("\n") : value === undefined || value === null ? "" : String(value);
+    if (input.tagName === "TEXTAREA") input.rows = Math.max(definition.list ? 2 : 1, Math.min(8, input.value.split("\n").length));
+    if (hint) input.setAttribute("placeholder", hint);
+    if (source) {
+      const badge = label.createSpan({ cls: `rca-editor-source is-${this.sources[field]}`, attr: { "aria-label": source.label } });
+      setIcon(badge, source.icon);
+    }
+    this.inputs[field] = input;
+    input.oninput = () => {
+      this.data[field] = definition.list ? input.value.split("\n").map((line) => line.trim()).filter(Boolean) : input.value;
+      if (input.tagName === "TEXTAREA") input.rows = Math.max(definition.list ? 2 : 1, Math.min(8, input.value.split("\n").length));
+      // Checked by the user now: no longer the lookup's or Claude's.
+      if (this.sources[field]) {
+        delete this.sources[field];
+        row.removeClass("is-ai");
+        label.querySelector(".rca-editor-source")?.remove();
+      }
+      if (field === "title" && this.titleReview) {
+        this.titleReview = null;
+        this.titleReviewEl?.remove();
+      }
+      if (["authors", "editors", "year", "date", "title"].includes(field)) this.renderCitekey();
+      // Whether the work is in Chinese, and the pinyin the English authors default to.
+      if (["title", "language", "authors"].includes(field)) this.renderEnglish();
+    };
+    if (field === "title" && this.titleReview) {
+      this.titleReviewEl = cell.createDiv({ cls: "rca-editor-title-review" });
+      this.titleReviewEl.createDiv({ cls: "rca-editor-ai-heading", text: "Sentence case: click a highlighted word to keep it capitalized" });
+      renderTitleReview(this.titleReviewEl.createDiv(), this.titleReview, {
+        onChange: () => {
+          if (!this.titleReview) return;
+          this.data.title = reviewedTitle(this.titleReview);
+          input.value = this.data.title;
+          this.renderCitekey();
+        }
+      });
+    }
   }
 
   renderCitekey() {
@@ -315,11 +358,12 @@ export class ItemEditorModal extends Modal {
       return text.length > 60 ? `${text.slice(0, 60)}…` : text;
     };
     const after = this.formData();
-    for (const field of type.fields) {
+    for (const field of [...type.fields, ...this.englishFields(type)]) {
       if (shown(before[field]) === shown(after[field])) continue;
+      const label = ENGLISH_FIELDS[field] ? `${fieldLabel(type, ENGLISH_FIELDS[field].field)} (English)` : fieldLabel(type, field);
       changed.push(before[field] === "" || before[field] === undefined || (Array.isArray(before[field]) && before[field].length === 0)
-        ? `${fieldLabel(type, field)}: ${shown(after[field])}`
-        : `${fieldLabel(type, field)}: ${shown(before[field])} → ${shown(after[field])}`);
+        ? `${label}: ${shown(after[field])}`
+        : `${label}: ${shown(before[field])} → ${shown(after[field])}`);
     }
     if (proposal.abstract && !this.abstract.trim()) {
       this.abstract = proposal.abstract;
@@ -357,14 +401,19 @@ export class ItemEditorModal extends Modal {
       showDone(this.fillStatus, result.error);
       return;
     }
-    // Found values replace the form's; fields the lookup did not return keep what was typed.
-    for (const [field, value] of Object.entries(result.data)) {
+    // Found values replace the form's; fields the lookup did not return keep what was typed. A
+    // record in English for a work in Chinese fills the English version and keeps the Chinese.
+    const split = this.isChinese() ? englishFromRecord(result.data) : null;
+    const found = split ? { ...split.rest, ...split.english } : result.data;
+    for (const [field, value] of Object.entries(found)) {
       this.data[field] = value;
-      if (field in ITEM_FIELDS) this.sources[field] = this.pdf?.check(field, value) ? "verified" : "record";
+      if (field in ITEM_FIELDS || field in ENGLISH_FIELDS) this.sources[field] = this.pdf?.check(field, value) ? "verified" : "record";
     }
+    if (split) this.englishDetails.open = true;
     if (result.abstract && !this.abstract.trim()) this.abstract = result.abstract;
     this.renderAll();
-    showDone(this.fillStatus, result.note || `Filled from ${result.source}${result.abstractSource ? `, abstract from ${result.abstractSource}` : ""}. Check the fields, then ${this.mode === "create" ? "create" : "save"}.`);
+    const english = split ? " Its record is in English: the title, authors and journal went to English version, the Chinese stays." : "";
+    showDone(this.fillStatus, result.note || `Filled from ${result.source}${result.abstractSource ? `, abstract from ${result.abstractSource}` : ""}.${english} Check the fields, then ${this.mode === "create" ? "create" : "save"}.`);
   }
 
   formData() {
@@ -376,7 +425,16 @@ export class ItemEditorModal extends Modal {
       else if (field === "year") data[field] = /^\d{4}$/.test(String(value ?? "").trim()) ? Number(String(value).trim()) : String(value ?? "").trim();
       else data[field] = String(value ?? "").trim();
     }
+    for (const field of this.englishFields(type)) {
+      const value = this.data[field];
+      data[field] = Array.isArray(value) ? value : String(value ?? "").trim();
+    }
     return withDateYear(data, type);
+  }
+
+  // The English fields the form shows (and saves): a reference in Chinese has them.
+  englishFields(type = itemTypeById(this.data.type)) {
+    return this.isChinese() ? englishFieldsFor(type) : [];
   }
 
   async submit() {
@@ -405,7 +463,7 @@ export class ItemEditorModal extends Modal {
       return;
     }
     for (const field of lost) data[field] = "";
-    const fields = [...type.fields, ...(type.fields.includes("date") ? ["year"] : []), ...lost];
+    const fields = [...type.fields, ...(type.fields.includes("date") ? ["year"] : []), ...lost, ...this.englishFields(type)];
     this.submitButton.disabled = true;
     try {
       await this.onSubmit({ data, fields, abstract: this.abstract.trim() });
@@ -429,4 +487,8 @@ function storedAiOpen(app, mode) {
     stored = null;
   }
   return stored ? stored === "open" : mode === "create";
+}
+
+function hasText(value) {
+  return Array.isArray(value) ? value.length > 0 : String(value ?? "").trim() !== "";
 }

@@ -8,6 +8,7 @@ import vm from "node:vm";
 import { unzipSync, zipSync } from "fflate";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { cslLanguage, literatureToCsl } from "../src/literature/csl.js";
+import { englishFromRecord, pinyinName, pinyinPlace } from "../src/literature/english.js";
 
 // The task pane scripts are plain browser scripts; run them in a sandbox to reach their helpers.
 function loadCitations() {
@@ -184,6 +185,78 @@ test("GB/T 7714 writes et al. for works in English and 等 for works in Chinese"
   const bibliography = gbt.makeBibliography()[1].map((entry) => entry.trim());
   assert.ok(bibliography.some((entry) => entry.startsWith("DOE J, ROE R, POE P, et al., 2020.")), bibliography.join("\n"));
   assert.ok(bibliography.some((entry) => entry.startsWith("王伟, 李明, 张华, 等, 2020.")), bibliography.join("\n"));
+});
+
+test("Chinese names and places in pinyin: surnames read as surnames, compound surnames kept whole", () => {
+  assert.equal(pinyinName("林晓雨"), "Lin, Xiaoyu");
+  assert.equal(pinyinName("曾国藩"), "Zeng, Guofan", "曾 as a surname");
+  assert.equal(pinyinName("单, 田芳"), "Shan, Tianfang");
+  assert.equal(pinyinName("欧阳修"), "Ouyang, Xiu");
+  assert.equal(pinyinName("王嘉安"), "Wang, Jia'an", "an apostrophe where syllables would run together");
+  assert.equal(pinyinName("Doe, Jane"), "Doe, Jane");
+  assert.equal(pinyinPlace("北京"), "Beijing");
+  assert.equal(pinyinPlace("长沙市"), "Changsha");
+  assert.equal(pinyinPlace("Springfield"), "Springfield");
+
+  const record = { type: "article-journal", title: "A sample study: Analysing made-up data", authors: ["CHEN, Ming", "LIU, Jia"], "container-title": "Acta Exempli Sinica", volume: "8", doi: "10.9999/x", language: "en" };
+  assert.deepEqual(englishFromRecord(record), {
+    english: { "authors-en": ["Chen, Ming", "Liu, Jia"], "title-en": "A sample study: Analysing made-up data", "container-title-en": "Acta Exempli Sinica" },
+    rest: { type: "article-journal", volume: "8", doi: "10.9999/x" }
+  }, "a record in English for a work in Chinese gives its English version");
+  assert.equal(englishFromRecord({ title: "示例研究" }), null);
+});
+
+// A reference in Chinese, cited in a paper in English: its English version, with "(in Chinese)".
+test("a style in English cites a work in Chinese in English; a style in Chinese keeps the Chinese", () => {
+  const frontmatter = {
+    citekey: "chen", type: "article-journal", title: "示例研究：虚构数据的分析", authors: ["陈明", "刘佳"], year: 2022,
+    "container-title": "示例学报", volume: "8", issue: "2", pages: "10-20",
+    "title-en": "A sample study: Analysing made-up data", "container-title-en": "Acta Exempli Sinica"
+  };
+  const item = literatureToCsl(frontmatter);
+  assert.equal(item.title, "示例研究：虚构数据的分析", "the Chinese stays the reference's own data");
+  assert.deepEqual(item["rca-english"], {
+    author: [{ family: "Chen", given: "Ming" }, { family: "Liu", given: "Jia" }],
+    title: "A sample study: Analysing made-up data",
+    "container-title": "Acta Exempli Sinica"
+  });
+  const own = literatureToCsl({ ...frontmatter, "authors-en": ["Chen, M.", "Liu, Jia"] })["rca-english"].author;
+  assert.deepEqual(own, [{ family: "Chen", given: "M." }, { family: "Liu", given: "Jia" }], "English names given win over pinyin");
+  assert.equal(literatureToCsl({ citekey: "doe", title: "Sleep", authors: ["Doe, Jane"] })["rca-english"], undefined, "only works in Chinese have one");
+  const book = literatureToCsl({ citekey: "wang", type: "book", title: "虚构的方法论", authors: ["王芳"], year: 2018, publisher: "示例出版社", place: "北京" });
+  const refs = { chen: item, wang: book, doe: literatureToCsl({ citekey: "doe", type: "article-journal", title: "Sleep and memory", authors: ["Doe, Jane"], year: 2021, "container-title": "J" }) };
+
+  const apaStyle = { locale: "en-US" };
+  const styled = citations.itemsForStyle(refs, apaStyle);
+  assert.equal(styled.chen.title, "A sample study: Analysing made-up data (in Chinese)");
+  assert.equal(styled.chen.language, "en");
+  assert.equal(styled.chen["rca-english"], undefined, "citeproc gets plain CSL");
+  assert.equal(styled.wang.title, "虚构的方法论", "without an English title the Chinese title stays");
+  assert.deepEqual(plain(citations.lackingEnglishTitle(refs, ["chen", "wang", "doe"], apaStyle)), ["wang"]);
+  const apa = engine("apa.csl", "en-US", styled);
+  const render = (style, key, form = "normal") => citations.renderCitation(style, { form, cites: [{ key }] }, style === apa ? styled : refs, { apa: style === apa });
+  assert.equal(render(apa, "chen"), "(Chen & Liu, 2022)");
+  assert.equal(render(apa, "chen", "narrative"), "Chen and Liu (2022)", "APA's narrative \"and\" for the pinyin names");
+  assert.equal(render(apa, "wang"), "(Wang, 2018)");
+  const apaList = apa.makeBibliography()[1].map((entry) => entry.trim());
+  assert.ok(apaList.some((entry) => entry === "Chen, M., & Liu, J. (2022). A sample study: Analysing made-up data (in Chinese). Acta Exempli Sinica, 8(2), 10–20."), apaList.join("\n"));
+
+  const zh = { locale: "zh-CN" };
+  assert.deepEqual(plain(citations.lackingEnglishTitle(refs, ["chen", "wang"], zh)), []);
+  const gbt = engine("china-national-standard-gb-t-7714-2015-author-date.csl", "zh-CN", citations.itemsForStyle(refs, zh));
+  assert.equal(render(gbt, "chen"), "(陈明等, 2022)");
+  const chineseFirst = { locale: "en-US", xml: '<style default-locale-sort="zh-CN">' };
+  assert.equal(citations.itemsForStyle(refs, chineseFirst).chen.title, "示例研究：虚构数据的分析", "a style that sorts as Chinese does is for papers in Chinese");
+
+
+  // The document's choice wins over the style's language.
+  assert.equal(citations.itemsForStyle(refs, apaStyle, "chinese").chen.title, "示例研究：虚构数据的分析", "a paper in Chinese with APA");
+  assert.deepEqual(plain(citations.lackingEnglishTitle(refs, ["wang"], apaStyle, "chinese")), []);
+  assert.equal(citations.itemsForStyle(refs, zh, "english").chen.title, "A sample study: Analysing made-up data (in Chinese)", "a paper in English with a style in Chinese");
+  assert.deepEqual(plain(citations.lackingEnglishTitle(refs, ["chen", "wang"], zh, "english")), ["wang"]);
+  assert.equal(citations.itemsForStyle(refs, apaStyle, "auto").chen.title, styled.chen.title);
+  const apaChinese = engine("apa.csl", "en-US", citations.itemsForStyle(refs, apaStyle, "chinese"));
+  assert.equal(citations.renderCitation(apaChinese, { form: "normal", cites: [{ key: "chen" }] }, refs), "(陈明 & 刘佳, 2022)");
 });
 
 test("the bibliography is one field spanning a paragraph per entry, with citeproc's formatting", () => {

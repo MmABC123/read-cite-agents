@@ -224,6 +224,42 @@
     return [text, lost.length > 0 ? `[Missing reference: ${lost.join(", ")}]` : ""].filter(Boolean).join(" ");
   }
 
+  // A reference in Chinese carries its English version ("rca-english", from the plugin's
+  // literatureToCsl): authors in pinyin, and the English title, journal and publisher when the
+  // reference has them. A style written for papers in Chinese (its language is Chinese, or it sorts
+  // as Chinese does) cites the Chinese; any other cites the English, with "(in Chinese)" after an
+  // English title, as journals in English ask. Without an English title the Chinese title stays.
+  //
+  // `mode`, the document's choice: "auto" (as above), "chinese" or "english" (always).
+  function chineseStyle(style) {
+    return /^zh\b/i.test((style && style.locale) || "") || /default-locale-sort="zh/i.test((style && style.xml) || "");
+  }
+
+  function citesChinese(style, mode) {
+    return mode === "chinese" || (mode !== "english" && chineseStyle(style));
+  }
+
+  function itemForStyle(item, style, mode = "auto") {
+    if (!item || !item["rca-english"]) return item;
+    const { "rca-english": english, ...rest } = item;
+    if (citesChinese(style, mode)) return rest;
+    const result = { ...rest, ...english, language: "en" };
+    if (english.title) result.title = `${english.title} (in Chinese)`;
+    return result;
+  }
+
+  // { key: item } → the same, as the style cites them.
+  function itemsForStyle(itemsById, style, mode = "auto") {
+    return Object.fromEntries(Object.entries(itemsById).map(([key, item]) => [key, itemForStyle(item, style, mode)]));
+  }
+
+  // The keys of references in Chinese that the style cites in English but that have no English
+  // title, so the Chinese title shows.
+  function lackingEnglishTitle(itemsById, keys, style, mode = "auto") {
+    if (citesChinese(style, mode)) return [];
+    return keys.filter((key) => itemsById[key] && itemsById[key]["rca-english"] && !itemsById[key]["rca-english"].title);
+  }
+
   // A reference's CSL data → the shape of a library search result, for chips and the recently
   // cited list: { citekey, title, authors: "Sagiv & Schwartz" | "Lee et al.", year, container }.
   function entryFromCsl(item, key) {
@@ -472,7 +508,7 @@
 
   root.RcaCite = {
     normalizeCites, makeFieldCode, parseFieldCode, makeBibliographyCode, isBibliographyCode, sameText,
-    diffText, contextSnippet, renderCitation, spellOutLoneEtAl, entryFromCsl, htmlToRuns, fieldOoxml, bibliographyOoxml, bibliographyText, parseCiteMarker,
+    diffText, contextSnippet, renderCitation, spellOutLoneEtAl, entryFromCsl, chineseStyle, itemForStyle, itemsForStyle, lackingEnglishTitle, htmlToRuns, fieldOoxml, bibliographyOoxml, bibliographyText, parseCiteMarker,
     stripCitationsXml, stripDocx
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

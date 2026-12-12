@@ -19,7 +19,7 @@ export function citekeyBase({ authors = [], editors = [], title = "", year = "" 
   return `${family || "anon"}${fourDigitYear}${titleWord(title)}`;
 }
 
-const COMPOUND_SURNAMES = ["欧阳", "司马", "上官", "诸葛", "东方", "皇甫", "尉迟", "公孙", "慕容", "令狐", "夏侯", "长孙", "宇文", "司徒", "端木", "独孤", "南宫", "西门"];
+export const COMPOUND_SURNAMES = ["欧阳", "司马", "上官", "诸葛", "东方", "皇甫", "尉迟", "公孙", "慕容", "令狐", "夏侯", "长孙", "宇文", "司徒", "端木", "独孤", "南宫", "西门"];
 
 // Surnames are read as surnames: 曾 → zeng, 单 → shan, 解 → xie (not ceng, dan, jie).
 // Names written in one piece ("林晓雨", "欧阳修") take their first one or two characters.

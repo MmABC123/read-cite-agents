@@ -30,6 +30,10 @@ Obsidian must be running while you cite.
 
 Styles go in `ReadCiteAgents/Styles` in your vault; the settings list what any style lacks, and remove styles. A journal's style in the CSL repository often only names a parent style (such as APA); the parent must be built in or added too. A style in another language than English or Chinese needs that language's `locales-xx-XX.xml` from the [CSL locales repository](https://github.com/citation-style-language/locales), added the same way, or it falls back to English. Footnote styles aren't supported. A document keeps a copy of its style, so it still formats after the style is removed, or in a vault that doesn't have it.
 
+**References in Chinese, in a paper in English.** A journal in English wants a work in Chinese cited in English: (Chen & Liu, 2022), and in the reference list the authors in pinyin, the English title with "(in Chinese)" after it, and the journal's English name. So a reference in Chinese has an **English version** in Obsidian's reference editor: the English title, journal and publisher, which most Chinese journals print above the English abstract, and the authors in English, which are the pinyin of the Chinese names when left empty (曾 as Zeng, 欧阳 as Ouyang). A DOI lookup whose record is in English, as Crossref's often is for Chinese articles, fills the English version and keeps the Chinese, and the AI fills it from what the work prints. Every style in English (APA, and any you add) then cites the work in English; a style in Chinese (GB/T 7714), or one that sorts Chinese first by pinyin, keeps the Chinese. A reference with no English title keeps its Chinese title, and a refresh lists those references.
+
+Each document can also decide for itself, under Style → Change… → References in Chinese: as the style's language (the default), always in Chinese (a paper in Chinese that uses APA), or always in English.
+
 ![The document's citation style is switched to GB/T 7714 with a preview, and every citation and the reference list follow](../assets/demo/howto-word-style.webp)
 
 ---

@@ -1,5 +1,6 @@
 import { normalizeTitle } from "./entries.js";
 import { ITEM_FIELDS, ITEM_TYPES, fieldLabel, fieldsForType, itemTypeById } from "./itemTypes.js";
+import { ENGLISH_FIELDS } from "./english.js";
 import { cleanDoi } from "./doi.js";
 import { parseIdentifiers } from "./lookup.js";
 import { decodeEntities } from "../format.js";
@@ -27,7 +28,9 @@ import { decodeEntities } from "../format.js";
 // user wrote) by checking the evidence itself; values found nowhere are Claude's inference.
 // Nothing is saved until the user clicks Create.
 
-const LIST_FIELDS = Object.keys(ITEM_FIELDS).filter((field) => ITEM_FIELDS[field].list);
+// The fields the AI may fill: a type's own, and for a work in Chinese its English version.
+const AI_FIELDS = { ...ITEM_FIELDS, ...ENGLISH_FIELDS };
+const LIST_FIELDS = Object.keys(AI_FIELDS).filter((field) => AI_FIELDS[field].list);
 const MAX_TOOL_ROUNDS = 4;
 const PAGE_TEXT_LIMIT = 12000;
 const MAX_CANDIDATES = 6;
@@ -42,7 +45,7 @@ export const AGENT_TOOLS = [
 function fieldsSchema() {
   return {
     type: "object",
-    properties: Object.fromEntries(Object.keys(ITEM_FIELDS).map((field) => [
+    properties: Object.fromEntries(Object.keys(AI_FIELDS).map((field) => [
       field,
       LIST_FIELDS.includes(field) ? { type: "array", items: { type: "string" } } : { type: "string" }
     ])),
@@ -114,7 +117,7 @@ export function agentSchema() {
 
 // What each field holds, once for all types.
 function describeFields() {
-  return Object.entries(ITEM_FIELDS).map(([field, definition]) => `- ${field}: ${definition.about}${definition.list ? " (a list)" : ""}`).join("\n");
+  return Object.entries(AI_FIELDS).map(([field, definition]) => `- ${field}: ${definition.about}${definition.list ? " (a list)" : ""}${ENGLISH_FIELDS[field] ? ` Only for a work in Chinese, of any type that has ${ENGLISH_FIELDS[field].field}.` : ""}`).join("\n");
 }
 
 function describeTypes() {
@@ -137,6 +140,7 @@ const FIELD_RULES = [
   "- year: four digits. date (only for types that have it): YYYY-MM-DD or YYYY-MM, a range as YYYY-MM-DD/YYYY-MM-DD. doi: the bare DOI (10.xxxx/…).",
   "- title: exactly as written in the source, with its subtitle; don't change its capitalization. Words that label the next element (\"Version:\", \"Available at\", \"Retrieved from\") are not part of the title. container-title: the journal, book, newspaper… it appeared in.",
   "- When the sources disagree on a field (a registry record, a web page, the user's message, the form: a differently spelled name, another title, a year off, another publisher), don't settle it silently. Put the most trustworthy value in fields (what the user says about their own use first, then the source's own recommended citation, then a registry record), and list the field in conflicts: options holds every different value found, each with from (where it was found, in a few words in the user's language: \"doi.org 记录\", \"OSF 页面\", \"你的消息\"), and chosen is the value you put in fields. For a list field, write a value as its names joined by \"; \". The user picks in the chat. Differences only in capitalization, punctuation or initials versus full given names are not conflicts.",
+  "- A work in Chinese: also fill its English version (title-en, container-title-en, publisher-en, authors-en) with the English the work, its journal or its registry record gives: most Chinese journal articles print an English title, the authors' names and the journal's English name above their English abstract, and Crossref often has only that English record for them (then the record's English goes here, and the Chinese fields keep the Chinese). Copy them as given; never translate a title or a name yourself: leave the field out when no source prints it (pinyin authors are made by the plugin). Unless the user asks for a translation.",
   "- What the user tells you about their own use (the version they downloaded, the edition they read) wins over everything else.",
   "- checks: short notes on what the user must verify or decide (\"Enter the version you downloaded\", \"The citation lists more editors (et al.)\"). Empty when there is nothing to check."
 ];
@@ -206,7 +210,7 @@ export function normalizeIdentification(answer) {
   const raw = answer?.fields && typeof answer.fields === "object" ? answer.fields : {};
   const data = { type: type.id };
   for (const [field, value] of Object.entries(raw)) {
-    if (!(field in ITEM_FIELDS)) continue;
+    if (!(field in AI_FIELDS)) continue;
     if (LIST_FIELDS.includes(field)) {
       const list = (Array.isArray(value) ? value : [value]).map(clean).filter((name) => name && !/^et\.? al\.?$/i.test(name));
       if (list.length > 0) data[field] = list;
@@ -223,7 +227,7 @@ export function normalizeIdentification(answer) {
   const kept = fieldsForType(data);
   return {
     data: kept,
-    filled: Object.keys(kept).filter((field) => field in ITEM_FIELDS),
+    filled: Object.keys(kept).filter((field) => field in AI_FIELDS),
     reason: clean(answer?.reason),
     conflicts: normalizeConflicts(answer?.conflicts, kept),
     checks: (Array.isArray(answer?.checks) ? answer.checks : []).map(clean).filter(Boolean)
@@ -254,7 +258,7 @@ export function normalizeConflicts(raw, data) {
 
 // A conflict's option → the field's value: a list field's names split at "; ".
 export function conflictValue(field, value) {
-  return ITEM_FIELDS[field]?.list ? String(value).split(/\s*;\s*/).filter(Boolean) : value;
+  return AI_FIELDS[field]?.list ? String(value).split(/\s*;\s*/).filter(Boolean) : value;
 }
 
 // --- Tools ------------------------------------------------------------------------------------
@@ -494,7 +498,7 @@ export function evidenceText(values) {
 export function valueSource(field, value, evidence) {
   const needles = (Array.isArray(value) ? value : [value]).map((item) => {
     const text = String(item);
-    return evidenceText([ITEM_FIELDS[field]?.list && text.includes(",") ? text.split(",")[0] : text]);
+    return evidenceText([AI_FIELDS[field]?.list && text.includes(",") ? text.split(",")[0] : text]);
   }).filter((needle) => needle.trim());
   if (needles.length === 0) return "inferred";
   const found = (haystack) => needles.every((needle) => haystack.includes(needle) || (/[\u3400-\u9fff]/.test(needle) && haystack.replace(/ /g, "").includes(needle.replace(/ /g, ""))));

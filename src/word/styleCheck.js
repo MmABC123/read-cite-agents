@@ -6,7 +6,9 @@ import { STYLES_FOLDER, collectStyles, parseStyleInfo } from "./styles.js";
 // collectStyles: an in-text style with a citation format, its parent at hand when it has one), and
 // the add-in's own citeproc renders a citation and a reference list from sample references with it.
 // The samples are made up and cover what styles treat differently: a journal article with three
-// authors and a DOI, a book, a chapter in an edited book, and two works in Chinese.
+// authors and a DOI, a book, a chapter in an edited book, and two works in Chinese. As in Word,
+// a style in English cites the works in Chinese in English (citations.js itemsForStyle): the
+// article has an English title, the book has none.
 
 export const SAMPLE_REFERENCES = [
   {
@@ -55,7 +57,12 @@ export const SAMPLE_REFERENCES = [
     issue: "2",
     page: "10-20",
     issued: { "date-parts": [[2022]] },
-    language: "zh"
+    language: "zh",
+    "rca-english": {
+      author: [{ family: "Chen", given: "Ming" }, { family: "Liu", given: "Jia" }],
+      title: "A sample study: Analysing made-up data",
+      "container-title": "Acta Exempli Sinica"
+    }
   },
   {
     id: "sample-zh-book",
@@ -65,7 +72,8 @@ export const SAMPLE_REFERENCES = [
     publisher: "示例出版社",
     "publisher-place": "北京",
     issued: { "date-parts": [[2018]] },
-    language: "zh"
+    language: "zh",
+    "rca-english": { author: [{ family: "Wang", given: "Fang" }], "publisher-place": "Beijing" }
   }
 ];
 
@@ -119,6 +127,17 @@ export function loadCiteproc(addinFiles) {
   return cachedCiteproc;
 }
 
+// The task pane's helpers (integrations/word/citations.js, RcaCite), run like citeproc above.
+let cachedCite = null;
+export function loadCiteHelpers(addinFiles) {
+  if (cachedCite) return cachedCite;
+  const sandbox = { console };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(addinFiles["citations.js"][1], sandbox);
+  cachedCite = sandbox.RcaCite;
+  return cachedCite;
+}
+
 // The locales the add-in carries, by language: { "en-US": xml, "zh-CN": xml }.
 export function builtInLocales(addinFiles) {
   const locales = {};
@@ -132,8 +151,9 @@ export function builtInLocales(addinFiles) {
 // Checks `xml` as the style file `path` would be in the folder, next to the folder's other files.
 // → { ok, problems, warnings, style (collectStyles' entry), preview: { citation, bibliography } }.
 // `CSL` is citeproc (loadCiteproc), `builtIns` the add-in's styles (styles.js builtInStyles),
-// `locales` its locales (builtInLocales), `files` the folder's files ([{ path, text }]).
-export function checkStyle(xml, { CSL, builtIns, locales, files = [], path = `${STYLES_FOLDER}/new-style.csl` }) {
+// `locales` its locales (builtInLocales), `files` the folder's files ([{ path, text }]), `cite` the
+// task pane's helpers (loadCiteHelpers), which cite the samples in Chinese as the style would.
+export function checkStyle(xml, { CSL, cite = null, builtIns, locales, files = [], path = `${STYLES_FOLDER}/new-style.csl` }) {
   const fail = (problem, style = null) => ({ ok: false, problems: [problem], warnings: style?.warnings || [], style, preview: null });
   const structure = xmlProblem(xml);
   if (structure) return fail(`the XML is broken: ${structure}`);
@@ -152,7 +172,7 @@ export function checkStyle(xml, { CSL, builtIns, locales, files = [], path = `${
     const sameLanguage = Object.keys(locales).find((key) => key.split("-")[0] === wanted.split("-")[0]);
     return locales[sameLanguage] || locales["en-US"];
   };
-  const byId = new Map(SAMPLE_REFERENCES.map((reference) => [reference.id, reference]));
+  const byId = new Map(SAMPLE_REFERENCES.map((reference) => [reference.id, cite ? cite.itemForStyle(reference, style) : reference]));
   let citation;
   let bibliography;
   try {

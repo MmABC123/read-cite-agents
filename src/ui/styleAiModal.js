@@ -4,7 +4,7 @@ import { askAiJson } from "../literature/referenceAiEnv.js";
 import { elapsed, showBusy } from "./busy.js";
 import { webSearchToggle } from "./webToggle.js";
 import { STYLES_FOLDER, addStyleFiles, builtInStyles, collectStyles, parseStyleInfo, readStyleFiles } from "../word/styles.js";
-import { builtInLocales, checkStyle, loadCiteproc } from "../word/styleCheck.js";
+import { builtInLocales, checkStyle, loadCiteHelpers, loadCiteproc } from "../word/styleCheck.js";
 import { newStyleId, renameStyle, runStyleTurn, styleFileName } from "../word/styleAi.js";
 
 // "New citation style with AI" (Settings → Word citations → Citation styles): the user describes
@@ -100,8 +100,9 @@ export class StyleAiModal extends Modal {
       ...files.map((file) => `urn:rca:style:${file.path.split("/").pop().replace(/\.[^.]+$/, "")}`)
     ]);
     const CSL = loadCiteproc(addinFiles);
+    const cite = loadCiteHelpers(addinFiles);
     const locales = builtInLocales(addinFiles);
-    const check = (xml) => checkStyle(xml, { CSL, builtIns, locales, files, path: `${STYLES_FOLDER}/${styleFileName(parseStyleInfo(xml)?.id || "style")}` });
+    const check = (xml) => checkStyle(xml, { CSL, cite, builtIns, locales, files, path: `${STYLES_FOLDER}/${styleFileName(parseStyleInfo(xml)?.id || "style")}` });
     return { styles, taken, check };
   }
 

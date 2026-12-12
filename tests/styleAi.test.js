@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import addinFiles from "rca:word-addin";
 import { APA_STYLE_ID, builtInStyles, collectStyles, parseStyleInfo } from "../src/word/styles.js";
-import { SAMPLE_REFERENCES, builtInLocales, checkStyle, loadCiteproc, xmlProblem } from "../src/word/styleCheck.js";
+import { SAMPLE_REFERENCES, builtInLocales, checkStyle, loadCiteHelpers, loadCiteproc, xmlProblem } from "../src/word/styleCheck.js";
 import {
   DRAFT_ID, applyProposal, buildStylePrompt, dependentStyle, finalizeStyle, newStyleId, renameStyle, runStyleTurn, styleFileName, styleSchema
 } from "../src/word/styleAi.js";
@@ -13,7 +13,8 @@ const CSL = loadCiteproc(addinFiles);
 const builtIns = builtInStyles(addinFiles);
 const locales = builtInLocales(addinFiles);
 const APA = addinFiles["csl/apa.csl"][1];
-const check = (xml, files = []) => checkStyle(xml, { CSL, builtIns, locales, files, path: "ReadCiteAgents/Styles/new.csl" });
+const cite = loadCiteHelpers(addinFiles);
+const check = (xml, files = []) => checkStyle(xml, { CSL, cite, builtIns, locales, files, path: "ReadCiteAgents/Styles/new.csl" });
 
 // A small made-up author-date style.
 const SIMPLE = `<?xml version="1.0" encoding="utf-8"?>
@@ -56,13 +57,17 @@ test("xmlProblem finds where a style's XML breaks", () => {
 test("a working style passes the check, rendered with the made-up samples", () => {
   const result = check(SIMPLE);
   assert.equal(result.ok, true, result.problems.join("; "));
-  assert.equal(result.preview.citation, "(Rivera, Okafor, & Lindqvist 2021; 陈明 & 刘佳 2022)");
+  assert.equal(result.preview.citation, "(Rivera, Okafor, & Lindqvist 2021; Chen & Liu 2022)", "a style in English cites a work in Chinese in English");
   assert.equal(result.preview.bibliography.length, SAMPLE_REFERENCES.length);
   assert.ok(result.preview.bibliography.some((entry) => entry.startsWith("Hart, Daniel (2019). A sample book about method")));
 
   const apa = check(APA);
   assert.equal(apa.ok, true, "the built-in APA style passes (a copy of it in the folder)");
-  assert.match(apa.preview.citation, /^\(Rivera et al\., 2021; 陈明 & 刘佳, 2022\)$/);
+  assert.match(apa.preview.citation, /^\(Chen & Liu, 2022; Rivera et al\., 2021\)$/, "in English, and in APA's alphabetical order");
+  assert.ok(apa.preview.bibliography.includes("Chen, M., & Liu, J. (2022). A sample study: Analysing made-up data (in Chinese). Acta Exempli Sinica, 8(2), 10–20."), apa.preview.bibliography.join("\n"));
+  assert.ok(apa.preview.bibliography.includes("Wang, F. (2018). 虚构的方法论. 示例出版社."), "without an English title the Chinese title stays");
+  const gbt = check(addinFiles["csl/china-national-standard-gb-t-7714-2015-author-date.csl"][1]);
+  assert.match(gbt.preview.citation, /陈明等, 2022\)$/, "a style in Chinese keeps the Chinese");
   const journal = check(dependentStyle({ id: "urn:rca:style:journal", title: "Journal of Sample Studies", parent: APA_STYLE_ID }));
   assert.equal(journal.ok, true, "a dependent style renders with its parent");
 });
@@ -96,9 +101,9 @@ test("APA with Chinese references first, by pinyin: edits on the built-in style,
   assert.doesNotMatch(xml, /rel="self"/);
   const result = check(xml);
   assert.equal(result.ok, true, result.problems.join("; "));
-  const firstAuthors = (bibliography) => bibliography.map((entry) => SAMPLE_REFERENCES.find((reference) => entry.startsWith(reference.author[0].family)).author[0].family);
-  assert.deepEqual(firstAuthors(result.preview.bibliography), ["陈明", "王芳", "Hart", "Moreau", "Rivera"], "Chinese first, by pinyin (chen < wang), then English");
-  assert.deepEqual(firstAuthors(check(APA).preview.bibliography), ["Hart", "Moreau", "Rivera", "王芳", "陈明"], "plain APA lists English first, Chinese not by pinyin");
+  const firstAuthors = (bibliography) => bibliography.map((entry) => entry.split(/[,.]/)[0]);
+  assert.deepEqual(firstAuthors(result.preview.bibliography), ["陈明", "王芳", "Hart", "Moreau", "Rivera"], "sorting as Chinese does makes it a style for papers in Chinese: Chinese first, by pinyin (chen < wang), then English");
+  assert.deepEqual(firstAuthors(check(APA).preview.bibliography), ["Chen", "Hart", "Moreau", "Rivera", "Wang"], "plain APA cites the works in Chinese in English, in one alphabetical list");
   const [style] = collectStyles([{ path: "ReadCiteAgents/Styles/a.csl", text: xml }], builtIns);
   assert.equal(style.apa, true, "the Word add-in keeps APA's own fixes for a changed copy of APA");
 });
