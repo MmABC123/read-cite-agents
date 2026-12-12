@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCodexReader, ensureLockedDown, forgetLockdownChecks, formatCliError, isTurnLimit, parseJsonOutput } from "../src/ai/cli.js";
-import { AI_PROVIDERS, CODEX_DISABLED_FEATURES, aiProvider, migrateModelSettings, providerConfig } from "../src/ai/providers.js";
+import { AI_PROVIDERS, CODEX_DISABLED_FEATURES, CODEX_WEB_FEATURES, aiProvider, migrateModelSettings, providerConfig } from "../src/ai/providers.js";
 
 const flag = (args, name) => args[args.indexOf(name) + 1];
 
@@ -92,7 +92,12 @@ test("Codex: every tool feature off, read-only, no user config, rules, AGENTS.md
   assert.ok(args.includes("model_reasoning_effort=high"));
   assert.equal(flag(args, "--output-schema"), "schema.json");
   assert.deepEqual(files, [{ name: "schema.json", content: JSON.stringify(strict) }]);
-  assert.ok(codex.command({ model: "m", web: true }).args.includes("web_search=live"), "web: web search only");
+  const web = codex.command({ model: "m", web: true }).args;
+  assert.ok(web.includes("web_search=live"), "web: web search");
+  // With web search on, only the code-mode host it needs is left on; every other tool stays off.
+  assert.deepEqual(CODEX_WEB_FEATURES, ["code_mode_host"]);
+  for (const feature of CODEX_DISABLED_FEATURES) assert.equal(web.includes(`--disable=${feature}`), !CODEX_WEB_FEATURES.includes(feature), feature);
+  assert.equal(flag(web, "--sandbox"), "read-only");
   // A schema strict structured output can't take goes into the prompt instead.
   const loose = { type: "object", properties: { a: { type: "string" } } };
   const plain = codex.command({ model: "m", schema: loose });
@@ -172,5 +177,22 @@ test("a Codex version that can read a file is refused; one that can't is checked
   const newer = async () => "codex-cli 2.0.0";
   await assert.rejects(ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: offline, version: newer }), /network down/);
   await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: cant, version: newer });
+
+  // Web search on is its own setup: checked on its own, with web search on.
+  calls = 0;
+  const webRuns = [];
+  const cantWeb = async (provider, { web }) => {
+    calls += 1;
+    webRuns.push(web);
+    return { result: "UNREADABLE" };
+  };
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: cantWeb, version: newer });
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { web: true, run: cantWeb, version: newer });
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { web: true, run: cantWeb, version: newer });
+  assert.deepEqual(webRuns, [true], "the plain setup was already checked; the web one once");
+  const readsWithWeb = async (provider, options) => (options.web ? reads(provider, options) : cant());
+  const newest = async () => "codex-cli 3.0.0";
+  await ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { run: readsWithWeb, version: newest });
+  await assert.rejects(ensureLockedDown(AI_PROVIDERS.codex, "codex", settings, { web: true, run: readsWithWeb, version: newest }), /could read a file/);
   forgetLockdownChecks();
 });

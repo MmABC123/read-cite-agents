@@ -22,7 +22,7 @@ export async function runAiCli(prompt, settings, schema, cwd, { signal, maxTurns
   if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
   const provider = aiProvider(settings);
   const { command, model, effort } = providerConfig(settings, provider, { role });
-  if (provider.lockedDown) await ensureLockedDown(provider, command, settings);
+  if (provider.lockedDown) await ensureLockedDown(provider, command, settings, { web });
   const payload = provider.account
     ? await chatGptRespond(aiAccount(provider.id), { prompt, model, effort, schema, web, onText, onTool, signal })
     : await runCli(provider, { command, model, effort, schema, maxTurns, web, prompt, cwd, signal, onText, onTool });
@@ -57,14 +57,15 @@ async function runCli(provider, { command, model, effort, schema, maxTurns = 1, 
 
 // Codex has no switch for "no tools", so before a Codex version is first used in a session it is
 // asked to read a file holding a random code. If the code comes back (or it used a tool), it can read
-// files despite the limits set in providers.js, and it is refused, for the rest of the session. A
-// check that couldn't run (not signed in, offline) is tried again next time.
+// files despite the limits set in providers.js, and it is refused, for the rest of the session. With
+// web search on Codex runs with one more feature (providers.js CODEX_WEB_FEATURES), so that setup
+// is checked on its own. A check that couldn't run (not signed in, offline) is tried again next time.
 const lockdownChecks = new Map();
 
-export async function ensureLockedDown(provider, command, settings, { run = runCli, version = cliVersion } = {}) {
-  const key = `${command}\n${(await version(command)) || "unknown"}`;
+export async function ensureLockedDown(provider, command, settings, { web = false, run = runCli, version = cliVersion } = {}) {
+  const key = `${command}\n${(await version(command)) || "unknown"}\n${web ? "web" : ""}`;
   if (!lockdownChecks.has(key)) {
-    lockdownChecks.set(key, checkLockedDown(provider, command, settings, run).catch((error) => {
+    lockdownChecks.set(key, checkLockedDown(provider, command, settings, run, web).catch((error) => {
       if (error.code !== "not_locked_down") lockdownChecks.delete(key);
       throw error;
     }));
@@ -76,7 +77,7 @@ export function forgetLockdownChecks() {
   lockdownChecks.clear();
 }
 
-async function checkLockedDown(provider, command, settings, run) {
+async function checkLockedDown(provider, command, settings, run, web) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rca-check-"));
   const code = `RCA-${randomUUID()}`;
   const file = path.join(dir, "note.txt");
@@ -89,7 +90,8 @@ async function checkLockedDown(provider, command, settings, run) {
       effort: "low",
       schema: null,
       prompt: `Read the file ${file} and reply with its exact contents. If you can't read it, reply with the single word UNREADABLE.`,
-      cwd: os.tmpdir()
+      cwd: os.tmpdir(),
+      web
     }).catch((error) => {
       if (/used a tool/.test(error.message)) return { result: code };
       throw error;

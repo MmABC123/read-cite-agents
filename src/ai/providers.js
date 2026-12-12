@@ -13,8 +13,8 @@ import { isStrictSchema } from "./chatgpt.js";
 // Claude Code honours `--tools` (only the listed built-in tools exist); `--strict-mcp-config` keeps
 // the claude.ai account's connectors out. Codex has no such switch: its tools are turned off one by
 // one (CODEX_DISABLED_FEATURES), its answers are dropped if it uses a tool anyway (cli.js
-// createCodexReader), and each Codex version is first checked to be unable to read a file (cli.js
-// ensureLockedDown).
+// createCodexReader), and each Codex version is first checked to be unable to read a file, with
+// web search off and on (cli.js ensureLockedDown).
 //
 // Searching and reading pages takes turns, so `web` adds WEB_TURNS to the caller's turn limit.
 
@@ -32,6 +32,12 @@ export const CODEX_DISABLED_FEATURES = [
   "skill_mcp_dependency_install", "tool_search_always_defer_mcp_tools", "tool_suggest", "in_app_browser",
   "hooks", "goals", "sleep_tool", "workspace_dependencies", "worktrees", "mentions_v2"
 ];
+
+// Left on when web search is on: codex-cli 0.166 runs its web search through the code-mode host,
+// so with it off every search fails ("the tool host is disabled"). Its JavaScript runner has no
+// file access (checked), any answer that used another tool is dropped, and the lockdown check
+// runs in this setup too.
+export const CODEX_WEB_FEATURES = ["code_mode_host"];
 
 export const AI_PROVIDERS = {
   claude: {
@@ -93,7 +99,7 @@ export const AI_PROVIDERS = {
         "exec", "--json",
         "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check",
         "--sandbox", "read-only",
-        ...CODEX_DISABLED_FEATURES.map((feature) => `--disable=${feature}`),
+        ...CODEX_DISABLED_FEATURES.filter((feature) => !(web && CODEX_WEB_FEATURES.includes(feature))).map((feature) => `--disable=${feature}`),
         "-c", `web_search=${web ? "live" : "disabled"}`,
         "-c", "project_doc_max_bytes=0",
         ...(model ? ["--model", model] : []),
