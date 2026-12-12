@@ -35,6 +35,20 @@ export function parseIdentifiers(text) {
   return found;
 }
 
+// The one DOI or ISBN that is all the text says (a bare DOI, a doi.org or publisher link with one, an
+// ISBN with or without "ISBN"), or null when the text says more, or names more than one work. Such
+// text needs no AI: the registry has the reference.
+export function soleIdentifier(text) {
+  const found = parseIdentifiers(text);
+  if (found.length !== 1) return null;
+  const rest = String(text || "")
+    .replace(DOI_PATTERN, " ")
+    .replace(/https?:\/\/\S*/gi, " ")
+    .replace(/\b(?:doi|isbn(?:-1[03])?)\b:?/gi, " ")
+    .replace(/[\d\-Xx\s.,;:()[\]]/g, "");
+  return rest.length <= 2 ? found[0] : null;
+}
+
 export function isValidIsbn(digits) {
   if (/^\d{9}[\dX]$/.test(digits)) {
     const sum = [...digits].reduce((total, char, index) => total + (char === "X" ? 10 : Number(char)) * (10 - index), 0);

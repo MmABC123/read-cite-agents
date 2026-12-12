@@ -47,7 +47,7 @@ export class AnnotationCommentModal extends Modal {
     };
     renderColors();
 
-    this.input = contentEl.createEl("textarea", { cls: "rca-annotation-input", placeholder: "Your comment on this passage (optional)" });
+    this.input = contentEl.createEl("textarea", { cls: "rca-annotation-input", attr: { placeholder: "Your comment on this passage (optional)" } });
     this.input.value = comment;
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {

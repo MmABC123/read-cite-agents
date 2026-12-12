@@ -252,7 +252,7 @@ export class BrowserConnector {
     this.focusObsidian();
     new ItemEditorModal(this.plugin.app, {
       mode: "create",
-      heading: "New reference from your browser",
+      heading: "Add a reference from your browser",
       email: this.plugin.settings.contactEmail,
       keep,
       onLearn: (words) => this.plugin.learnKeepCapitalized(words),

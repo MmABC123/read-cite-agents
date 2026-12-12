@@ -35,7 +35,7 @@ export async function askAiJson(plugin, prompt, schema, signal, { web = false } 
   }
 }
 
-// A web page for "New reference with AI" (only public pages, see isPublicUrl), given up after 20 s.
+// A web page for "Add a reference with AI" (only public pages, see isPublicUrl), given up after 20 s.
 async function fetchPage(url) {
   const timeout = new Promise((_, reject) => window.setTimeout(() => reject(new Error("the page took too long")), 20000));
   const response = await Promise.race([requestUrl({ url, throw: false, headers: { Accept: "text/html,application/xhtml+xml" } }), timeout]);

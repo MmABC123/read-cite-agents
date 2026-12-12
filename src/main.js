@@ -298,7 +298,8 @@ export default class RcaPlugin extends Plugin {
     }, delay);
   }
 
-  // New reference: the editor, with the AI chat beside the form (`ai: true` starts in the chat).
+  // Add a reference: the editor, the AI beside the form (`ai: true` starts typing in the AI's box,
+  // otherwise in the form).
   // `onCreated(file)` runs after creating; without it the new note opens.
   newReference({ ai = false, collection = null, onCreated = null } = {}) {
     const created = onCreated || ((file) => void this.app.workspace.getLeaf("tab").openFile(file));

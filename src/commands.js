@@ -77,12 +77,12 @@ export function registerCommands(plugin) {
     });
     plugin.addCommand({
       id: "new-reference",
-      name: "New reference",
+      name: "Add a reference by hand",
       callback: () => plugin.newReference({ ai: false })
     });
     if (on("referenceAi")) plugin.addCommand({
       id: "new-reference-ai",
-      name: "New reference with AI help",
+      name: "Add a reference with AI",
       callback: () => plugin.newReference({ ai: true })
     });
     if (on("fulltext")) plugin.addCommand({

@@ -1571,13 +1571,14 @@ button.rca-history-foot-delete svg {
   opacity: 0.45;
 }
 
-/* Reference editor: the form, and the AI chat beside it (itemEditor.js, aiChatPanel.js) */
+/* Reference editor (itemEditor.js, aiChatPanel.js): with the AI, finding the work comes first, on the
+   left, and the form it fills is on the right; without it, the form alone. */
 .rca-editor-modal {
   width: min(720px, 94vw);
 }
 
 .rca-editor-modal.has-ai.is-ai-open {
-  width: min(1180px, 96vw);
+  width: min(1100px, 96vw);
 }
 
 /* The dialog is a fixed frame (Obsidian caps it at 85% of the window): the header and the Save row
@@ -1651,7 +1652,7 @@ button.rca-history-foot-delete svg {
 }
 
 .rca-editor-modal.is-ai-open .rca-editor-body {
-  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 1fr);
 }
 
 .rca-editor-form {
@@ -1665,12 +1666,69 @@ button.rca-history-foot-delete svg {
 }
 
 .rca-editor-modal.is-ai-open .rca-editor-chat {
-  border-left: 1px solid var(--background-modifier-border);
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+}
+
+/* Beside the AI, the form is the narrower column: labels above the fields. */
+.rca-editor-modal.is-ai-open .rca-editor-form {
+  border-left: 1px solid var(--background-modifier-border);
   padding-left: var(--mms-space-xl);
+}
+
+/* Editing: the form first, on the left, the AI on the right. */
+.rca-editor-modal.is-edit.is-ai-open .rca-editor-body {
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+}
+
+.rca-editor-modal.is-edit.is-ai-open .rca-editor-chat {
+  border-left: 1px solid var(--background-modifier-border);
+  order: 2;
+  padding-left: var(--mms-space-xl);
+}
+
+.rca-editor-modal.is-edit.is-ai-open .rca-editor-form {
+  border-left: none;
+  padding-left: 0;
+}
+
+.rca-editor-modal.is-ai-open .rca-editor-row {
+  gap: var(--mms-space-2xs);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rca-editor-modal.is-ai-open .rca-editor-row label {
+  min-height: 0;
+}
+
+.rca-editor-modal.is-ai-open .rca-editor-citekey .rca-editor-link {
+  grid-column: auto;
+}
+
+.rca-editor-pane-title {
+  align-items: center;
+  color: var(--text-normal);
+  display: flex;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  gap: var(--mms-space-s);
+}
+
+.rca-editor-form-head {
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--mms-space-m);
+}
+
+.rca-editor-more {
+  margin: var(--mms-space-xs) 0 var(--mms-space-s);
+}
+
+.rca-editor-more > summary {
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
 }
 
 /* Compact form: labels beside the fields; short fields two to a line. */
@@ -1720,6 +1778,12 @@ button.rca-history-foot-delete svg {
 .rca-editor-title,
 .rca-editor-list {
   resize: vertical;
+}
+
+/* A long title wraps to as many lines as it needs, in the narrow column too. */
+.rca-editor-title {
+  field-sizing: content;
+  max-height: 8lh;
 }
 
 /* The title in the reading font, as everywhere else it is shown. */
@@ -1874,10 +1938,6 @@ button.rca-history-foot-delete svg {
   user-select: text;
 }
 
-.rca-ai-chat-intro {
-  font-size: var(--font-ui-small);
-}
-
 .rca-ai-chat-bubble {
   border-radius: var(--mms-radius-l);
   overflow-wrap: anywhere;
@@ -2016,20 +2076,66 @@ button.rca-history-foot-delete svg {
   font-size: var(--font-ui-smaller);
 }
 
+.rca-ai-chat-head {
+  flex: 0 0 auto;
+  margin-bottom: var(--mms-space-m);
+}
+
+/* Before the first message: what to type, just above the box. */
+.rca-ai-chat-welcome {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-ui-small);
+  gap: var(--mms-space-m);
+  margin-top: auto;
+}
+
+.rca-ai-chat-head-icon {
+  color: var(--text-accent);
+  display: inline-flex;
+}
+
+.rca-ai-chat-head-icon svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+
 .rca-ai-chat-composer {
-  display: grid;
-  gap: var(--mms-space-xs) var(--mms-space-m);
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--mms-space-s);
   margin-top: var(--mms-space-m);
 }
 
-.rca-ai-chat-composer textarea {
-  resize: vertical;
-  width: 100%;
+/* The box: one field and its button, the first thing to see. */
+.rca-ai-chat-box {
+  align-items: flex-end;
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+  border-radius: var(--mms-radius-l);
+  display: flex;
+  gap: var(--mms-space-m);
+  padding: var(--mms-space-s) var(--mms-space-s) var(--mms-space-s) var(--mms-space-m);
 }
 
-.rca-ai-chat-composer button {
-  align-self: end;
+.rca-ai-chat-box:focus-within {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+
+.rca-ai-chat-box textarea {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  flex: 1 1 auto;
+  font-size: var(--font-ui-medium);
+  padding: var(--mms-space-xs) 0;
+  resize: none;
+}
+
+.rca-ai-chat-box textarea:focus {
+  box-shadow: none;
 }
 
 .rca-ai-chat-hint {
@@ -2037,7 +2143,36 @@ button.rca-history-foot-delete svg {
   display: flex;
   font-size: var(--font-ui-smaller);
   gap: var(--mms-space-m);
-  grid-column: 1 / -1;
+}
+
+.rca-ai-chat-examples {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-s);
+}
+
+.rca-editor-modal button.rca-ai-chat-example {
+  background: var(--background-secondary);
+  border: none;
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: var(--mms-space-2xs) var(--mms-space-m);
+}
+
+.rca-editor-modal button.rca-ai-chat-example:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* The plugin's own lines (a lookup's progress and result), quieter than the AI's. */
+.rca-ai-chat-bubble.rca-ai-chat-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 
 /* Inside the editor the chat log gives way to the Save row on a short window. */
@@ -2051,7 +2186,18 @@ button.rca-history-foot-delete svg {
     grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
   }
 
-  .rca-editor-modal.is-ai-open .rca-editor-chat {
+  .rca-editor-modal.is-ai-open .rca-editor-form {
+    border-left: none;
+    border-top: 1px solid var(--background-modifier-border);
+    padding: var(--mms-space-l) 0 0;
+  }
+
+  .rca-editor-modal.is-edit.is-ai-open .rca-editor-form {
+    border-top: none;
+    padding-top: 0;
+  }
+
+  .rca-editor-modal.is-edit.is-ai-open .rca-editor-chat {
     border-left: none;
     border-top: 1px solid var(--background-modifier-border);
     padding: var(--mms-space-l) 0 0;
@@ -2976,6 +3122,102 @@ button.rca-pdf-color-customize:hover {
 }
 .rca-paper-chat-quote-chip .rca-paper-chat-quote {
   flex: 1;
+}
+/* A quoted answer (ui/replyQuote.js): in a question, and above the input until it is sent. */
+.rca-reply-quote {
+  border-left: 3px solid var(--color-accent);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  padding: var(--mms-space-2xs) 0 var(--mms-space-2xs) var(--mms-space-m);
+}
+.rca-message.user .rca-reply-quote {
+  margin-bottom: var(--mms-space-s);
+}
+.rca-composer > .rca-reply-quote {
+  margin: var(--mms-space-m) var(--mms-space-l) 0;
+}
+.rca-reply-quote-head {
+  align-items: center;
+  display: flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  margin-bottom: var(--mms-space-2xs);
+}
+.rca-reply-quote-icon {
+  display: inline-flex;
+}
+.rca-reply-quote-icon svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+.rca-reply-quote-label {
+  font-weight: var(--font-semibold);
+  margin-right: auto;
+}
+a.rca-reply-quote-label {
+  color: var(--text-accent);
+  text-decoration: none;
+}
+a.rca-reply-quote-label:hover {
+  text-decoration: underline;
+}
+.rca-reply-quote-remove {
+  height: var(--mms-icon-button-s);
+  padding: 0;
+  width: var(--mms-icon-button-s);
+}
+.rca-reply-quote-remove svg {
+  height: var(--mms-icon-s);
+  width: var(--mms-icon-s);
+}
+.rca-reply-quote-text {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  cursor: pointer;
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-line;
+}
+.rca-reply-quote-text.is-expanded {
+  -webkit-line-clamp: unset;
+}
+/* The "Ask about this" button over words selected in an answer. */
+.rca-quotable {
+  position: relative;
+}
+.rca-quotable .rca-quote-selection {
+  align-items: center;
+  background: var(--interactive-accent);
+  border-radius: var(--mms-radius-m);
+  box-shadow: var(--shadow-s);
+  color: var(--text-on-accent);
+  display: inline-flex;
+  font-size: var(--font-ui-smaller);
+  gap: var(--mms-space-xs);
+  height: auto;
+  padding: var(--mms-space-2xs) var(--mms-space-m);
+  position: absolute;
+  white-space: nowrap;
+  z-index: 5;
+}
+.rca-quotable .rca-quote-selection:hover {
+  background: var(--interactive-accent-hover);
+}
+.rca-quote-selection-icon {
+  display: inline-flex;
+}
+.rca-quote-selection-icon svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+/* An answer shown from a quote ("Answer 2"), marked for a moment. */
+.rca-message.is-flash {
+  animation: rca-flash 1.4s var(--mms-ease);
+}
+@keyframes rca-flash {
+  0%, 40% { background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); }
+  100% { background: transparent; }
 }
 /* Waiting for the answer. */
 .rca-message.is-pending .rca-message-content {
@@ -4048,6 +4290,7 @@ button.rca-web-toggle.is-active {
   .rca-spinner,
   .rca-pdf-found-hit.is-cited,
   .rca-pdf-hl.is-flash,
+  .rca-message.is-flash,
   .rca-paper-chat-dots::after,
   .rca-message-content.is-streaming > :last-child::after,
   .rca-settings-section.is-flash {

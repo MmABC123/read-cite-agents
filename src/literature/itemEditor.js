@@ -3,7 +3,7 @@ import { AiChatPanel } from "./aiChatPanel.js";
 import { conflictValue } from "./aiReference.js";
 import { citekeyBase, generateCitekey, isValidCitekey } from "./citekeys.js";
 import { ITEM_FIELDS, ITEM_TYPES, fieldHint, fieldLabel, fieldsLostBy, itemTypeById, parseDate, withDateYear } from "./itemTypes.js";
-import { lookupIdentifier, parseIdentifiers } from "./lookup.js";
+import { lookupIdentifier, parseIdentifiers, soleIdentifier } from "./lookup.js";
 import { formatCreatorsShort } from "./entries.js";
 import { findDuplicates } from "./importFormats.js";
 import { keepSet, toSentenceCase } from "./titleCase.js";
@@ -29,6 +29,9 @@ import { busyButton, showBusy, showDone } from "../ui/busy.js";
 // From a PDF (addFromPdf.js), `pdf: { name, text, check(field, value) }` gives the first pages'
 // text to the AI chat and marks values the PDF has too; `autoAsk` sends the chat a first message.
 
+// The fields shown first; a type's others fold under "More fields".
+const KEY_FIELDS = new Set(["title", "authors", "editors", "year", "date", "container-title", "volume", "issue", "pages", "edition", "version", "publisher", "doi", "isbn", "url"]);
+
 const SOURCES = {
   verified: { icon: "check-check", label: "From the registry record, and the PDF has it too" },
   record: { icon: "badge-check", label: "From the registry record" },
@@ -41,7 +44,7 @@ const SOURCES = {
 export class ItemEditorModal extends Modal {
   // ai: { ask, env, library } enables the chat; aiOpen: whether it starts open (default: when
   // creating); focusAi: start typing in the chat.
-  constructor(app, { mode = "create", data = {}, abstract = "", takenCitekeys = new Set(), email = "", ai = null, aiOpen = null, focusAi = false, keep = keepSet(), onLearn = async () => {}, onSubmit, heading = "", sources = {}, status = "", pdf = null, autoAsk = null }) {
+  constructor(app, { mode = "create", data = {}, abstract = "", takenCitekeys = new Set(), email = "", ai = null, aiOpen = null, focusAi = null, keep = keepSet(), onLearn = async () => {}, onSubmit, heading = "", sources = {}, status = "", pdf = null, autoAsk = null }) {
     super(app);
     this.ai = ai;
     this.heading = heading;
@@ -49,7 +52,8 @@ export class ItemEditorModal extends Modal {
     this.pdf = pdf;
     this.autoAsk = ai ? autoAsk : null;
     if (this.autoAsk) aiOpen = true;
-    this.aiOpen = ai ? (aiOpen ?? storedAiOpen(app, mode)) : false;
+    // Adding always shows the AI; editing opens it as the user left it last time.
+    this.aiOpen = ai ? (mode === "create" ? true : (aiOpen ?? storedAiOpen(app, mode))) : false;
     this.focusAi = focusAi;
     this.keep = keep;
     this.onLearn = onLearn;
@@ -65,34 +69,70 @@ export class ItemEditorModal extends Modal {
     this.customCitekey = null;
   }
 
+  // With the AI: the AI's side comes first, on the left (one box takes a citation, a DOI, a link or
+  // a description; a lone DOI or ISBN is looked up without the AI), and the form is on the right,
+  // filled in as the work is found. Without the AI: the form, with a DOI / ISBN box above it.
   onOpen() {
     this.modalEl.addClass("rca-editor-modal");
     this.modalEl.toggleClass("has-ai", Boolean(this.ai));
     this.modalEl.toggleClass("is-ai-open", this.aiOpen);
+    // Editing: the form comes first, on the left, and the AI is beside it.
+    this.modalEl.toggleClass("is-edit", this.mode !== "create");
     const { contentEl } = this;
     const header = contentEl.createDiv({ cls: "rca-editor-header" });
-    header.createDiv({ cls: "modal-title", text: this.heading || (this.mode === "create" ? "New reference" : "Edit reference") });
-    if (this.ai) {
+    header.createDiv({ cls: "modal-title", text: this.heading || (this.mode === "create" ? "Add a reference" : "Edit reference") });
+    // Editing starts on the form; the AI is a click away. Adding always shows it.
+    if (this.ai && this.mode !== "create") {
       const toggle = header.createEl("button", { cls: "rca-editor-ai-toggle" });
       setIcon(toggle.createSpan(), "sparkles");
-      toggle.createSpan({ text: "AI help" });
+      toggle.createSpan({ text: "Check with AI" });
       toggle.onclick = () => this.setAiOpen(!this.aiOpen);
     }
 
     const body = contentEl.createDiv({ cls: "rca-editor-body" });
+    if (this.ai) {
+      const chat = body.createDiv({ cls: "rca-editor-chat" });
+      this.chat = new AiChatPanel(chat, {
+        ask: this.ai.ask,
+        env: this.ai.env,
+        plugin: this.ai.plugin,
+        editing: this.mode === "create" ? null : this.data.citekey,
+        document: this.pdf ? { name: this.pdf.name, text: this.pdf.text } : null,
+        getForm: () => this.formData(),
+        onProposal: (proposal) => this.applyProposal(proposal),
+        onChoose: (field, value) => this.chooseValue(field, value),
+        // A lone DOI or ISBN: straight to the registry.
+        route: (text, button) => {
+          if (!soleIdentifier(text)) return false;
+          this.fillStatus = this.chat.note();
+          void this.fillFrom(text, button);
+          return true;
+        },
+        status: this.initialStatus
+      });
+      this.fillStatus = this.chat.statusEl ?? null;
+    }
+
     const form = body.createDiv({ cls: "rca-editor-form" });
-    const fill = form.createDiv({ cls: "rca-editor-fill" });
-    const fillInput = fill.createEl("input", { type: "text", placeholder: "DOI or ISBN, e.g. 10.1037/0022-3514.84.1.97" });
-    const fillButton = fill.createEl("button", { text: "Fill" });
-    this.fillStatus = form.createDiv({ cls: "rca-editor-fill-status rca-lib-muted", text: this.initialStatus });
-    const runFill = () => void this.fillFrom(fillInput.value, fillButton);
-    fillButton.onclick = runFill;
-    fillInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        runFill();
-      }
-    });
+    let fillInput = null;
+    if (this.ai) {
+      const head = form.createDiv({ cls: "rca-editor-form-head" });
+      head.createDiv({ cls: "rca-editor-pane-title", text: "Details" });
+      if (this.mode === "create") head.createDiv({ cls: "rca-lib-muted", text: "Filled in as the work is found, or type here." });
+    } else {
+      const fill = form.createDiv({ cls: "rca-editor-fill" });
+      fillInput = fill.createEl("input", { type: "text", placeholder: "DOI or ISBN, e.g. 10.1037/0022-3514.84.1.97" });
+      const fillButton = fill.createEl("button", { text: "Fill" });
+      this.fillStatus = form.createDiv({ cls: "rca-editor-fill-status rca-lib-muted", text: this.initialStatus });
+      const runFill = () => void this.fillFrom(fillInput.value, fillButton);
+      fillButton.onclick = runFill;
+      fillInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          runFill();
+        }
+      });
+    }
 
     const typeRow = form.createDiv({ cls: "rca-editor-row is-wide" });
     typeRow.createEl("label", { text: "Type" });
@@ -106,6 +146,10 @@ export class ItemEditorModal extends Modal {
     };
 
     this.fieldsEl = form.createDiv({ cls: "rca-editor-fields" });
+    // The fields most references don't need, folded away (opened when one needs checking).
+    this.moreDetails = form.createEl("details", { cls: "rca-editor-more" });
+    this.moreSummary = this.moreDetails.createEl("summary");
+    this.moreFieldsEl = this.moreDetails.createDiv({ cls: "rca-editor-fields" });
 
     this.abstractDetails = form.createEl("details", { cls: "rca-editor-abstract-details" });
     this.abstractSummary = this.abstractDetails.createEl("summary");
@@ -117,20 +161,6 @@ export class ItemEditorModal extends Modal {
 
     this.citekeyRow = form.createDiv({ cls: "rca-editor-row is-wide rca-editor-citekey" });
 
-    if (this.ai) {
-      const chat = body.createDiv({ cls: "rca-editor-chat" });
-      this.chat = new AiChatPanel(chat, {
-        ask: this.ai.ask,
-        env: this.ai.env,
-        plugin: this.ai.plugin,
-        editing: this.mode === "create" ? null : this.data.citekey,
-        document: this.pdf ? { name: this.pdf.name, text: this.pdf.text } : null,
-        getForm: () => this.formData(),
-        onProposal: (proposal) => this.applyProposal(proposal),
-        onChoose: (field, value) => this.chooseValue(field, value)
-      });
-    }
-
     const footer = contentEl.createDiv({ cls: "rca-editor-footer" });
     this.errorEl = footer.createDiv({ cls: "rca-editor-error" });
     footer.createEl("button", { text: "Cancel" }).onclick = () => this.close();
@@ -138,7 +168,11 @@ export class ItemEditorModal extends Modal {
     this.submitButton.onclick = () => void this.submit();
 
     this.renderAll();
-    window.setTimeout(() => (this.focusAi && this.chat && this.aiOpen ? this.chat.focus() : fillInput.focus()), 0);
+    window.setTimeout(() => {
+      if (this.chat && this.aiOpen && (this.focusAi ?? this.mode === "create")) this.chat.focus();
+      else if (fillInput) fillInput.focus();
+      else this.inputs.title?.focus();
+    }, 0);
     if (this.autoAsk && this.chat) void this.chat.send(this.autoAsk);
   }
 
@@ -173,11 +207,17 @@ export class ItemEditorModal extends Modal {
   renderFields() {
     const type = itemTypeById(this.data.type);
     this.fieldsEl.empty();
+    this.moreFieldsEl.empty();
     this.inputs = {};
+    const more = type.fields.filter((field) => !KEY_FIELDS.has(field));
+    const filled = more.filter((field) => String(this.data[field] ?? "").trim() !== "" && !(Array.isArray(this.data[field]) && this.data[field].length === 0));
+    this.moreDetails.toggle(more.length > 0);
+    this.moreSummary.setText(`More fields (${more.length})${filled.length ? ` · ${filled.length} filled` : ""}`);
+    if (more.some((field) => this.sources[field] === "inferred")) this.moreDetails.open = true;
     for (const field of type.fields) {
       const definition = ITEM_FIELDS[field];
       const source = SOURCES[this.sources[field]];
-      const row = this.fieldsEl.createDiv({ cls: `rca-editor-row${definition.list || definition.multiline || field === "title" ? " is-wide" : ""}${this.sources[field] === "inferred" ? " is-ai" : ""}` });
+      const row = (KEY_FIELDS.has(field) ? this.fieldsEl : this.moreFieldsEl).createDiv({ cls: `rca-editor-row${definition.list || definition.multiline || field === "title" ? " is-wide" : ""}${this.sources[field] === "inferred" ? " is-ai" : ""}` });
       const label = row.createEl("label", { text: fieldLabel(type, field) });
       const cell = row.createDiv({ cls: "rca-editor-cell" });
       const value = this.data[field];
@@ -309,7 +349,7 @@ export class ItemEditorModal extends Modal {
       this.fillStatus.setText("Enter a DOI (10.xxxx/…) or a valid ISBN.");
       return;
     }
-    const done = busyButton(button, "Fill");
+    const done = busyButton(button, "Looking up…");
     showBusy(this.fillStatus, `Looking up ${identifier.value}…`);
     const result = await lookupIdentifier(identifier, { email: this.email });
     done();

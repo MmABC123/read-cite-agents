@@ -8,6 +8,7 @@ import {
   isValidIsbn,
   lookupIdentifier,
   parseIdentifiers,
+  soleIdentifier,
   personName,
   rankSearchResults,
   rebuildInvertedIndex,
@@ -160,4 +161,16 @@ test("search results are ranked by the query words they contain, Chinese names t
   ];
   assert.deepEqual(rankSearchResults(results, "王伟 李娜", 2020).map((result) => result.title), ["价值观的代际变迁"]);
   assert.deepEqual(rankSearchResults(results, "", 2020), []);
+});
+
+test("text that is only a DOI or ISBN is looked up without the AI; anything more goes to the AI", () => {
+  assert.deepEqual(soleIdentifier("10.1037/0022-3514.84.1.97"), { kind: "doi", value: "10.1037/0022-3514.84.1.97" });
+  assert.equal(soleIdentifier("https://doi.org/10.1037/0022-3514.84.1.97")?.kind, "doi");
+  assert.equal(soleIdentifier("doi: 10.1037/0022-3514.84.1.97")?.kind, "doi");
+  assert.equal(soleIdentifier("https://onlinelibrary.wiley.com/doi/10.1002/ejsp.2049")?.kind, "doi");
+  assert.equal(soleIdentifier("ISBN 978-1-4625-2876-9")?.kind, "isbn");
+  assert.equal(soleIdentifier("Todd & Tamir, 2024"), null);
+  assert.equal(soleIdentifier("the 2021 meta-analysis, 10.1037/0022-3514.84.1.97"), null);
+  assert.equal(soleIdentifier("10.1037/0022-3514.84.1.97 and 10.1146/annurev-psych-020821-125100"), null);
+  assert.equal(soleIdentifier("https://example.org/paper"), null);
 });

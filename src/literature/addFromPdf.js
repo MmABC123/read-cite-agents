@@ -244,7 +244,7 @@ export class AddFromPdfModal extends Modal {
     const data = result.data ? { ...result.data, title: row.title ? reviewedTitle(row.title) : result.data.title } : result.guessedTitle ? { title: result.guessedTitle } : {};
     new ItemEditorModal(this.app, {
       mode: "create",
-      heading: `New reference from ${row.file.name}`,
+      heading: `Add a reference from ${row.file.name}`,
       email: this.email,
       ai,
       aiOpen: ai && !result.data ? true : null,

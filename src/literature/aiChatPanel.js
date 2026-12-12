@@ -24,27 +24,49 @@ export class AiChatPanel {
   // { changed: [text], duplicate: text | null }; onChoose(field, value) puts a value the user picked
   // in the form. `editing`: the citekey when editing a reference.
   // `document`: { name, text }, the first pages of a PDF being added, which Claude sees in every turn.
-  constructor(container, { ask, env, getForm, onProposal, onChoose, editing = null, plugin = null, document = null }) {
-    Object.assign(this, { ask, env, getForm, onProposal, onChoose, editing, plugin });
+  // route(text, button): handles a message without the AI and returns true (a lone DOI or ISBN,
+  // looked up in the registry); it reports in a note(). `status`: a first note, if any.
+  constructor(container, { ask, env, getForm, onProposal, onChoose, editing = null, plugin = null, document = null, route = null, status = "" }) {
+    Object.assign(this, { ask, env, getForm, onProposal, onChoose, editing, plugin, route });
     this.conversation = newConversation();
     this.conversation.document = document;
     this.controller = null;
-    this.render(container);
+    this.render(container, status);
   }
 
-  render(container) {
+  // A chat: the conversation scrolls in the middle and the box stays at the bottom, for follow-ups.
+  // Before the first message the conversation's place holds what to type, with examples to click.
+  render(container, status) {
     container.addClass("rca-ai-chat");
+    const title = container.createDiv({ cls: "rca-editor-pane-title rca-ai-chat-head" });
+    setIcon(title.createSpan({ cls: "rca-ai-chat-head-icon" }), "sparkles");
+    title.createSpan({ text: this.editing ? "Check or fix with AI" : "Find it with AI" });
     this.log = container.createDiv({ cls: "rca-ai-chat-log" });
-    this.log.createDiv({
-      cls: "rca-ai-chat-intro rca-lib-muted",
+    this.welcome = this.log.createDiv({ cls: "rca-ai-chat-welcome" });
+    this.welcome.createDiv({
+      cls: "rca-lib-muted",
       text: this.editing
-        ? "Tell the AI what to check or correct. It looks up the DOI or ISBN, reads links you give and fills the form; nothing is saved until you click Save."
-        : "Tell the AI about the work: paste its citation, a DOI or a link, or just authors and a year (Todd & Tamir, 2024), and add what it should know (the version you used, what kind of work it is). The AI looks things up, lets you choose when several works fit, checks your library and fills the form. Fields you typed are kept. Nothing is saved until you click Create."
+        ? "Say what to check or correct, and keep talking until it is right. Nothing is saved until you click Save."
+        : "Paste a citation or a title, or say what you know: authors, year, topic. A DOI or a link works too. Then keep talking: choose among matches, add details, ask for corrections."
     });
+    if (!this.editing) {
+      // What can go in the box, by example; a click puts one in it.
+      const examples = this.welcome.createDiv({ cls: "rca-ai-chat-examples" });
+      examples.createSpan({ cls: "rca-lib-muted", text: "Try:" });
+      for (const example of ["Todd & Tamir, 2024", "Differentiating autonomy from individualism and independence", "the World Values Survey wave 7 data, version 6.0"]) {
+        const chip = examples.createEl("button", { cls: "rca-ai-chat-example", text: example });
+        chip.onclick = () => {
+          this.input.value = example;
+          this.input.focus();
+        };
+      }
+    }
+    if (status) this.statusEl = this.note(status);
     const composer = container.createDiv({ cls: "rca-ai-chat-composer" });
-    this.input = composer.createEl("textarea", { placeholder: this.editing ? "e.g. check the pages against the DOI" : "e.g. the World Values Survey wave 7 data, version 6.0, as its website asks to cite it" });
-    this.input.rows = 3;
-    this.sendButton = composer.createEl("button", { cls: "mod-cta rca-ai-chat-send", text: "Send" });
+    const box = composer.createDiv({ cls: "rca-ai-chat-box" });
+    this.input = box.createEl("textarea", { attr: { placeholder: this.editing ? "e.g. check the pages against the DOI" : "e.g. a reference from a paper's reference list, or a title" } });
+    this.input.rows = 2;
+    this.sendButton = box.createEl("button", { cls: "mod-cta rca-ai-chat-send", text: this.editing ? "Send" : "Find" });
     this.sendButton.onclick = () => (this.controller ? this.controller.abort() : void this.send());
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -55,6 +77,13 @@ export class AiChatPanel {
     const footer = composer.createDiv({ cls: "rca-ai-chat-hint rca-lib-muted" });
     if (this.plugin) this.web = webSearchToggle(footer, this.plugin, "webSearchReference");
     footer.createSpan({ text: "Enter to send · Shift+Enter for a new line" });
+  }
+
+  // A line in the conversation from the plugin itself (a lookup's progress and result).
+  note(text = "") {
+    const el = this.log.createDiv({ cls: "rca-ai-chat-bubble is-assistant rca-ai-chat-note", text });
+    this.scroll();
+    return el;
   }
 
   focus() {
@@ -69,10 +98,19 @@ export class AiChatPanel {
   async send(typed = null) {
     const text = (typed ?? this.input.value).trim();
     if (!text) return;
+    // Once the conversation has started, the box is for follow-ups.
+    this.welcome?.remove();
+    this.welcome = null;
     if (typed === null) this.input.value = "";
+    this.input.placeholder = this.editing ? "e.g. check the pages against the DOI" : "Add what you know, or ask for a correction…";
+    this.sendButton.setText("Send");
     this.choices?.addClass("is-done");
     this.choices = null;
     this.bubble("user", text);
+    if (typed === null && this.route?.(text, this.sendButton)) {
+      this.scroll();
+      return;
+    }
     const steps = this.log.createDiv({ cls: "rca-ai-chat-steps" });
     // At work: the ring, the time taken and how long it usually takes.
     const thinking = this.log.createDiv({ cls: "rca-ai-chat-thinking rca-lib-muted" });

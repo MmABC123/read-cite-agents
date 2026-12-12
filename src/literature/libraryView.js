@@ -123,7 +123,8 @@ export class LiteratureLibraryView extends ItemView {
       const menu = new Menu();
       menu.addItem((item) => item.setTitle("Add from PDF…").setIcon("file-search").onClick(() => void this.addFromPdf()));
       menu.addItem((item) => item.setTitle("Add by DOI / ISBN…").setIcon("wand-2").onClick(() => this.addByIdentifier()));
-      menu.addItem((item) => item.setTitle("New reference…").setIcon("file-plus").onClick(() => this.newReference()));
+      const ai = this.plugin.isEnabled("referenceAi");
+      menu.addItem((item) => item.setTitle(ai ? "Find with AI or enter by hand…" : "Enter by hand…").setIcon(ai ? "sparkles" : "file-plus").onClick(() => this.newReference()));
       menu.addItem((item) => item.setTitle("Import RIS, BibTeX, CSL-JSON or EndNote file…").setIcon("file-input").onClick(() => this.importReferences()));
       menu.showAtMouseEvent(event);
     }, { tooltip: "Add references" });
@@ -732,6 +733,7 @@ export class LiteratureLibraryView extends ItemView {
     const collection = this.currentCollection();
     const collectionPathValue = collection ? this.store.pathOf(collection.id) : null;
     this.plugin.newReference({
+      ai: true,
       collection: collectionPathValue,
       onCreated: (file) => {
         this.selected = new Set([file.path]);
