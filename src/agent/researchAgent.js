@@ -10,6 +10,7 @@
 import { estimateTokens } from "../ai/usage.js";
 import { quoteParam } from "../literature/paperChat.js";
 import { localMinute } from "../format.js";
+import { replyQuoteNote } from "../ai/replyQuote.js";
 
 export { estimateTokens };
 
@@ -247,7 +248,8 @@ export function linkCitationsForNote(markdown, sources) {
 }
 
 // A question, its answer and the agent's working memory → a note for ReadCiteAgents/Chats.
-export function renderResearchNote({ question, answer, memory, steps = [], sources = [], date = new Date() }) {
+// `replyTo`: the part of an earlier answer the question followed up (ai/replyQuote.js), or null.
+export function renderResearchNote({ question, replyTo = null, answer, memory, steps = [], sources = [], date = new Date() }) {
   const stamp = localMinute(date);
   const link = (text) => linkCitationsForNote(text, sources);
   const lines = [
@@ -256,6 +258,7 @@ export function renderResearchNote({ question, answer, memory, steps = [], sourc
     "---",
     `# ${question.split("\n")[0].slice(0, 120)}`,
     "",
+    ...(replyTo?.text ? [replyQuoteNote(replyTo), ""] : []),
     question.includes("\n") ? `${question}\n` : "",
     "## Answer",
     "",

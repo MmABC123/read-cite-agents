@@ -1,5 +1,6 @@
 import { KNOWLEDGE_WEB_RULE, parseStructuredOutput, runAiCli } from "../ai/cli.js";
 import { usageMeter } from "../ai/usage.js";
+import { answerNumbers, historyLine } from "../ai/replyQuote.js";
 import { authorDisplayName } from "../literature/entries.js";
 import { ABSTRACT_HEADING, readSection } from "../literature/itemNote.js";
 import { fulltextBody } from "../literature/paperChat.js";
@@ -164,22 +165,26 @@ export function libraryCatalog(documents) {
 
 // The conversation the Agent is given: user and assistant messages, without the turns that failed
 // or were stopped (their question included), which would only tell it that something went wrong.
+// Answers keep their number in the conversation (replyQuote.js) as `answer`, and a question that
+// quoted an earlier answer its `replyTo`.
 export function agentHistory(messages, limit = 16) {
   const kept = [];
-  for (const message of messages || []) {
-    if (message.role !== "user" && message.role !== "assistant") continue;
+  const numbers = answerNumbers(messages);
+  (messages || []).forEach((message, index) => {
+    if (message.role !== "user" && message.role !== "assistant") return;
     const content = String(message.content || "");
     if (message.role === "assistant" && (message.failed || message.stopped || /^Error: /.test(content) || /^Stopped\./.test(content))) {
       if (kept.at(-1)?.role === "user") kept.pop();
-      continue;
+      return;
     }
-    kept.push({ role: message.role, content });
-  }
+    if (message.role === "assistant") kept.push({ role: "assistant", content, answer: numbers[index] });
+    else kept.push(message.replyTo?.text ? { role: "user", content, replyTo: message.replyTo } : { role: "user", content });
+  });
   return kept.slice(-limit);
 }
 
 const conversation = (history) => history.length
-  ? `## Conversation so far\n${history.slice(-HISTORY_MESSAGES).map((message) => `${message.role === "user" ? "Researcher" : "Assistant"}: ${message.content.length > 3000 ? `${message.content.slice(0, 3000)}…` : message.content}`).join("\n\n")}`
+  ? `## Conversation so far\n${history.slice(-HISTORY_MESSAGES).map((message) => historyLine(message, { you: "Assistant", max: 3000 })).join("\n\n")}`
   : "";
 
 // The library comes first, so a follow-up question in the same conversation can reuse the cached

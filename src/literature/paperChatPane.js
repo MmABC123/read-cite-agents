@@ -9,6 +9,8 @@ import { webSearchToggle } from "../ui/webToggle.js";
 import { HistoryModal } from "../ui/historyModal.js";
 import { buildPaperPrompt, linkPageCitations, quotedQuestion, renderChatNote, splitQuotedQuestion } from "./paperChat.js";
 import { fileStamp } from "../format.js";
+import { answerNumbers, makeReplyQuote, numberAnswers } from "../ai/replyQuote.js";
+import { AnswerQuoter, renderReplyQuote, showAnswer } from "../ui/replyQuote.js";
 
 export const CHATS_FOLDER = `${RCA_ROOT_FOLDER}/Chats`;
 const PAGE_LINK = "obsidian://rca-pdf";
@@ -25,6 +27,8 @@ export class PaperChatPane {
     this.container = null;
     this.drafts = new Map();
     this.quotes = new Map(); // citekey → { text, page }: the passage the next question is about
+    this.replies = new Map(); // citekey → { answer, text, whole }: the part of an answer it follows up
+    this.quoter = new AnswerQuoter(view, (answer, text) => this.entry && this.quoteAnswer(this.entry, answer, text));
     this.running = new Map(); // citekey → AbortController
   }
 
@@ -62,6 +66,7 @@ export class PaperChatPane {
       // The current conversation stays in the history; the next question starts a new one.
       this.running.get(entry.citekey)?.abort();
       this.plugin.paperChats.delete(entry.citekey);
+      this.replies.delete(entry.citekey);
       this.render(container, entry);
     });
     this.toolButton(tools, "file-down", "Save as note", () => void this.save(entry));
@@ -75,7 +80,9 @@ export class PaperChatPane {
         text: "Ask about the paper's argument, method, sample, results or limitations. To ask about a passage, select it in the PDF and choose “Ask”."
       });
     }
-    for (const message of messages) this.renderMessage(message, entry);
+    const numbers = answerNumbers(messages);
+    messages.forEach((message, index) => this.renderMessage(message, entry, numbers[index]));
+    this.quoter.attach(this.listEl);
 
     const composer = container.createDiv({ cls: "rca-paper-chat-composer" });
     const quote = this.quotes.get(entry.citekey);
@@ -90,9 +97,21 @@ export class PaperChatPane {
         this.focus();
       };
     }
+    const reply = this.replies.get(entry.citekey);
+    if (reply) {
+      renderReplyQuote(composer, reply, {
+        onJump: (answer) => showAnswer(this.listEl, answer),
+        onRemove: () => {
+          this.replies.delete(entry.citekey);
+          this.render(container, entry);
+          this.focus();
+        }
+      });
+    }
     // The input card: the text, then the web switch and the send button under it.
     const row = composer.createDiv({ cls: "rca-paper-chat-composer-row" });
-    this.input = row.createEl("textarea", { attr: { placeholder: quote ? "Ask about this passage…" : "Ask this paper…", rows: "2" } });
+    const placeholder = reply ? (reply.whole ? "Ask about this answer…" : "Ask about the quoted words…") : quote ? "Ask about this passage…" : "Ask this paper…";
+    this.input = row.createEl("textarea", { attr: { placeholder, rows: "2" } });
     this.input.value = this.drafts.get(entry.citekey) || "";
     this.input.addEventListener("input", () => this.drafts.set(entry.citekey, this.input.value));
     this.input.addEventListener("keydown", (event) => {
@@ -137,9 +156,11 @@ export class PaperChatPane {
     }
   }
 
-  renderMessage(message, entry) {
+  // `answer`: an answer's number in the conversation (which a follow-up quotes it by).
+  renderMessage(message, entry, answer = null) {
     const el = this.listEl.createDiv({ cls: `rca-message ${message.role}${message.error ? " is-error" : ""}${message.pending ? " is-pending" : ""}` });
     if (message.role === "user") {
+      if (message.replyTo?.text) renderReplyQuote(el, message.replyTo, { onJump: (number) => showAnswer(this.listEl, number) });
       const { quote, page, question } = splitQuotedQuestion(message.content);
       if (quote) this.renderQuote(el, entry, quote, page);
       if (question) el.createDiv({ cls: "rca-message-content is-plain", text: question });
@@ -162,6 +183,8 @@ export class PaperChatPane {
       content.setText(message.content);
       return;
     }
+    // Finished answers can be quoted (selected words, or the whole answer with the button below).
+    if (answer) el.setAttribute("data-answer", String(answer));
     this.renderAnswer(content, message.content, entry, { check: true });
     if (message.note) el.createDiv({ cls: "rca-lib-muted", text: message.note });
     if (message.usage) renderUsageLine(el, message.usage);
@@ -169,6 +192,7 @@ export class PaperChatPane {
     this.toolButton(actions, "copy", "Copy answer", () => {
       void navigator.clipboard.writeText(linkPageCitations(message.content, entry.citekey)).then(() => new Notice("Answer copied."));
     });
+    if (answer) this.toolButton(actions, "reply", "Reply to this answer", () => this.quoteAnswer(entry, answer, message.content, { whole: true }));
   }
 
   // `check`: check each citation's quote against the full text (not while the answer streams).
@@ -197,6 +221,15 @@ export class PaperChatPane {
     if (this.entry?.citekey === entry.citekey) this.focus();
   }
 
+  // Part of an earlier answer (or all of it) shows above the input, for the next question to follow up.
+  quoteAnswer(entry, answer, text, { whole = false } = {}) {
+    const reply = makeReplyQuote(answer, text, { whole });
+    if (!reply) return;
+    this.replies.set(entry.citekey, reply);
+    this.rerender(entry);
+    this.focus();
+  }
+
   rerender(entry) {
     if (this.container && this.entry?.citekey === entry.citekey && this.container.isConnected) this.render(this.container, this.entry);
   }
@@ -206,13 +239,15 @@ export class PaperChatPane {
     if (!typed || this.running.has(entry.citekey)) return;
     const quote = this.quotes.get(entry.citekey);
     const question = quote ? quotedQuestion(quote.text, quote.page, typed) : typed;
+    const replyTo = this.replies.get(entry.citekey) || null;
     const web = this.web?.isOn() ?? false;
     const conversation = this.plugin.paperChats.conversation(entry.citekey);
     const messages = conversation.messages;
-    const history = messages.filter((message) => !message.error);
-    messages.push({ role: "user", content: question });
+    const history = numberAnswers(messages).filter((message) => !message.error);
+    messages.push(replyTo ? { role: "user", content: question, replyTo } : { role: "user", content: question });
     this.drafts.set(entry.citekey, "");
     this.quotes.delete(entry.citekey);
+    this.replies.delete(entry.citekey);
     const waiting = { role: "assistant", content: "Reading the paper…", pending: true };
     messages.push(waiting);
     const controller = new AbortController();
@@ -230,6 +265,7 @@ export class PaperChatPane {
         myNotes: readSection(note, MY_NOTES_HEADING).replace(/%%[\s\S]*?%%/g, "").trim(),
         history,
         question,
+        replyTo,
         web
       });
       const usage = usageMeter();

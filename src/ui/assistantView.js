@@ -12,6 +12,8 @@ import { HistoryModal } from "./historyModal.js";
 import { renderUsageLine } from "./usageLine.js";
 import { newConversation } from "../history.js";
 import { agentHistory, askLibrary } from "../agent/recall.js";
+import { answerNumbers, makeReplyQuote, questionWithReplyQuote } from "../ai/replyQuote.js";
+import { AnswerQuoter, renderReplyQuote, showAnswer } from "./replyQuote.js";
 
 // The assistant is the Agent: it screens the whole library for the question, reads the candidate
 // papers and answers from them (agent/recall.js askLibrary). Single-paper questions are the reference
@@ -23,6 +25,9 @@ export class AssistantView extends ItemView {
     this.plugin = plugin;
     // The current conversation (history.js), saved after every answer.
     this.conversation = null;
+    // The part of an answer (or all of it) the next question follows up (ai/replyQuote.js).
+    this.replyTo = null;
+    this.quoter = new AnswerQuoter(this, (answer, text) => this.quoteAnswer(answer, text));
   }
 
   getViewType() {
@@ -61,12 +66,16 @@ export class AssistantView extends ItemView {
   async showConversation(conversation) {
     conversation.mode = "agent";
     this.conversation = conversation;
+    this.replyTo = null;
     this.render();
   }
 
   // After a conversation was deleted from the history.
   forgetConversation(id) {
-    if (this.conversation?.id === id) this.conversation = null;
+    if (this.conversation?.id === id) {
+      this.conversation = null;
+      this.replyTo = null;
+    }
     this.render();
   }
 
@@ -98,6 +107,7 @@ export class AssistantView extends ItemView {
     this.renderMessages();
 
     const composer = contentEl.createDiv({ cls: "rca-composer" });
+    this.renderReplyDraft(composer);
     this.inputEl = composer.createEl("textarea");
     this.inputEl.rows = 3;
     this.inputEl.placeholder = this.getPlaceholder();
@@ -119,6 +129,33 @@ export class AssistantView extends ItemView {
     this.updateSendButton();
   }
 
+  // The quoted answer above the input, until the question is sent (or the quote removed).
+  renderReplyDraft(composer) {
+    composer.querySelector(":scope > .rca-reply-quote")?.remove();
+    composer.toggleClass("has-reply", Boolean(this.replyTo));
+    if (!this.replyTo) return;
+    const box = renderReplyQuote(composer, this.replyTo, {
+      onJump: (answer) => showAnswer(this.outputEl, answer),
+      onRemove: () => {
+        this.replyTo = null;
+        this.renderReplyDraft(composer);
+        this.inputEl.placeholder = this.getPlaceholder();
+        this.inputEl.focus();
+      }
+    });
+    composer.prepend(box);
+  }
+
+  // Part of answer N (or all of it): quoted above the input for the next question.
+  quoteAnswer(answer, text, { whole = false } = {}) {
+    const reply = makeReplyQuote(answer, text, { whole });
+    if (!reply || !this.inputEl) return;
+    this.replyTo = reply;
+    this.renderReplyDraft(this.inputEl.parentElement);
+    this.inputEl.placeholder = this.getPlaceholder();
+    this.inputEl.focus();
+  }
+
   updateSendButton() {
     if (!this.sendButton) return;
     const stop = Boolean(this.isSubmitting);
@@ -134,6 +171,7 @@ export class AssistantView extends ItemView {
     if (this.isSubmitting) this.submitController?.abort();
     const hadMessages = this.current().messages.length > 0;
     this.conversation = null;
+    this.replyTo = null;
     this.render();
     this.inputEl.focus();
     new Notice(`Started a new conversation.${hadMessages ? " The previous one is in the history." : ""}`);
@@ -159,6 +197,7 @@ export class AssistantView extends ItemView {
   }
 
   getPlaceholder() {
+    if (this.replyTo) return this.replyTo.whole ? "Ask about this answer…" : "Ask about the quoted words…";
     return "Ask a research question; I'll search and read your documents. Name a collection to stay within it...";
   }
 
@@ -172,8 +211,12 @@ export class AssistantView extends ItemView {
       empty.createDiv({ text: "The AI searches and reads your documents to answer" });
       return;
     }
-    for (const message of scoped) {
+    const numbers = answerNumbers(scoped);
+    scoped.forEach((message, index) => {
       const item = this.outputEl.createDiv({ cls: `rca-message ${message.role}` });
+      // Finished answers can be quoted: selected words ("Ask about this"), or all of it (the reply button).
+      const quotable = message.role === "assistant" && !message.working && !message.pending && !message.failed && !message.stopped;
+      if (quotable) item.setAttribute("data-answer", String(numbers[index]));
       const messageHeader = item.createDiv({ cls: "rca-message-header" });
       messageHeader.createSpan({ text: message.role === "user" ? "You" : "Agent" });
       const copyButton = messageHeader.createEl("button", { cls: "rca-message-copy" });
@@ -188,13 +231,22 @@ export class AssistantView extends ItemView {
         saveButton.setAttribute("title", "Save research notes");
         saveButton.onclick = () => void this.plugin.agent.saveResearchNote(message).catch((error) => new Notice(`Read Cite + Agents: ${error.message}`, 10000));
       }
+      if (quotable) {
+        const replyButton = messageHeader.createEl("button", { cls: "rca-message-copy" });
+        setIcon(replyButton, "reply");
+        replyButton.setAttribute("aria-label", "Reply to this answer");
+        replyButton.setAttribute("title", "Reply to this answer");
+        replyButton.onclick = () => this.quoteAnswer(numbers[index], message.content, { whole: true });
+      }
+      if (message.role === "user" && message.replyTo?.text) renderReplyQuote(item, message.replyTo, { onJump: (answer) => showAnswer(this.outputEl, answer) });
       const messageContent = item.createDiv({ cls: "rca-message-content" });
       this.renderMessageContent(messageContent, message);
       if (message.cited && message.cited.length > 0) this.renderCited(item, message);
       if (message.memory && (message.memory.plan.length || message.memory.findings.length || message.memory.questions.length)) this.renderMemory(item, message);
       if (message.steps && message.steps.length > 0) this.renderSteps(item, message);
       if (message.usage && message.usage.calls > 0) renderUsageLine(item, message.usage);
-    }
+    });
+    this.quoter.attach(this.outputEl);
     this.outputEl.scrollTop = this.outputEl.scrollHeight;
   }
 
@@ -338,8 +390,14 @@ export class AssistantView extends ItemView {
     this.updateSendButton();
     const conversation = this.current();
     const history = agentHistory(conversation.messages);
+    const replyTo = this.replyTo;
+    // The question as the Agent gets it: with the quoted answer, so screening and the answer follow it up.
+    const question = questionWithReplyQuote(input, replyTo);
     this.inputEl.value = "";
-    conversation.messages.push({ mode: "agent", role: "user", content: input });
+    conversation.messages.push(replyTo ? { mode: "agent", role: "user", content: input, replyTo } : { mode: "agent", role: "user", content: input });
+    this.replyTo = null;
+    this.renderReplyDraft(this.inputEl.parentElement);
+    this.inputEl.placeholder = this.getPlaceholder();
     const pending = { mode: "agent", role: "assistant", content: "Thinking…", pending: true, startedAt: Date.now() };
     conversation.messages.push(pending);
     this.renderMessages();
@@ -351,9 +409,9 @@ export class AssistantView extends ItemView {
       const web = this.web?.isOn() ?? false;
       // The steps show as they happen; the answer comes at the end.
       let timer = null;
-      Object.assign(pending, { content: "Looking through the documents…", working: true, steps: [], question: input });
+      Object.assign(pending, { content: "Looking through the documents…", working: true, steps: [], question: input, replyTo });
       this.renderMessages();
-      const response = await askLibrary(this.plugin, input, history, {
+      const response = await askLibrary(this.plugin, question, history, {
         web,
         signal,
         onUsage: (usage) => {

@@ -25,6 +25,7 @@ export class AgentPanel {
     const now = new Date();
     const text = renderResearchNote({
       question: message.question || "",
+      replyTo: message.replyTo || null,
       answer: message.content,
       memory: message.memory,
       steps: message.steps || [],

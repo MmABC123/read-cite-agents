@@ -263,7 +263,7 @@ test("the Agent's history leaves out turns that failed or were stopped, with the
     { role: "system", content: "x" },
     { role: "user", content: "Perceived values?" },
     { role: "assistant", content: "They differ." }
-  ]), [{ role: "user", content: "Perceived values?" }, { role: "assistant", content: "They differ." }]);
+  ]), [{ role: "user", content: "Perceived values?" }, { role: "assistant", content: "They differ.", answer: 4 }]);
 });
 
 test("askLibrary answers a question about the library from its overview and list, reading no papers", async () => {
