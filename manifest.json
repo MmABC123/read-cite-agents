@@ -1,7 +1,7 @@
 {
   "id": "rca",
   "name": "Read Cite + Agents",
-  "version": "2.0.6",
+  "version": "2.1.0",
   "minAppVersion": "1.6.6",
   "description": "Read, cite and ask: a reference library with a PDF reader for highlights and notes, Word citations, and an AI agent (also in Claude via MCP) that searches and reads your papers.",
   "author": "Mm",
