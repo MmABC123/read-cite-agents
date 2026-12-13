@@ -3,6 +3,7 @@ import { RENEW_WITHIN_DAYS } from "../../word/certificate.js";
 import { STYLES_FOLDER, addStyleFiles, localeOfFile, pickStyleFiles, readStyleFiles, removeStyleFile } from "../../word/styles.js";
 import { revealInSystem } from "../../util.js";
 import { StyleAiModal } from "../styleAiModal.js";
+import { FindStyleModal } from "../findStyleModal.js";
 
 // The Word citations module: the localhost certificate and installing the add-in. Word loads the
 // task pane from https://localhost, so it needs this machine's localhost certificate trusted. The
@@ -51,8 +52,9 @@ export function renderWordSettings(containerEl, { plugin, refresh, checks }) {
 
 // The citation styles, all in one card: the list Word picks from (the two built-in styles, then
 // those in the vault's Styles folder, word/styles.js, each with what keeps it out of Word's list or
-// what it lacks, and a button to remove it), and under it the ways to add one: describe it to the AI
-// (StyleAiModal, with the AI module on) or add a .csl file from the CSL style repository.
+// what it lacks, and a button to remove it), and under it the ways to add one: find it in the official
+// CSL style repository (FindStyleModal), describe it to the AI (StyleAiModal, with the AI module on),
+// or add a .csl file the user has.
 const BUILT_IN_STYLES = ["APA 7th edition", "GB/T 7714-2015 (author-date)"];
 
 function renderStyleSettings(containerEl, plugin, refresh) {
@@ -60,7 +62,7 @@ function renderStyleSettings(containerEl, plugin, refresh) {
   const ai = plugin.isEnabled("ai");
   const setting = new Setting(containerEl)
     .setName("Citation styles")
-    .setDesc("The styles Word offers under Style → Change…. Need your journal's style? Add it here.")
+    .setDesc("The styles Word offers under Style → Change…. Need another, or your journal's? Add it here.")
     .setClass("rca-style-setting");
   const panel = setting.descEl.createDiv({ cls: "rca-style-panel" });
   const list = panel.createDiv({ cls: "rca-style-list", attr: { role: "list" } });
@@ -92,18 +94,20 @@ function renderStyleSettings(containerEl, plugin, refresh) {
     }
     refresh();
   };
+  const askAi = ai ? (text = "") => new StyleAiModal(plugin, { onSaved: refresh, text }).open() : null;
   const actions = panel.createDiv({ cls: "rca-style-actions" });
+  const find = actions.createEl("button", { cls: "mod-cta rca-style-find" });
+  setIcon(find.createSpan({ cls: "rca-style-button-icon" }), "search");
+  find.createSpan({ text: "Find a style…" });
+  find.onclick = () => new FindStyleModal(plugin, { onSaved: refresh, askAi }).open();
   if (ai) {
-    const create = actions.createEl("button", { cls: "mod-cta rca-style-add-ai" });
+    const create = actions.createEl("button", { cls: "rca-style-add-ai" });
     setIcon(create.createSpan({ cls: "rca-style-button-icon" }), "sparkles");
     create.createSpan({ text: "New style with AI…" });
-    create.onclick = () => new StyleAiModal(plugin, { onSaved: refresh }).open();
+    create.onclick = () => askAi();
   }
-  const fromFile = actions.createEl("button", { cls: ai ? "" : "mod-cta", text: "Add .csl file…" });
+  const fromFile = actions.createEl("button", { text: "Add .csl file…" });
   fromFile.onclick = () => void addFromFile();
-  const browse = actions.createEl("button", { cls: "clickable-icon rca-style-icon-button", attr: { "aria-label": "Find .csl files at zotero.org/styles" } });
-  setIcon(browse, "globe");
-  browse.onclick = () => window.open("https://www.zotero.org/styles");
   const folder = actions.createEl("button", { cls: "clickable-icon rca-style-icon-button", attr: { "aria-label": "Open the Styles folder" } });
   setIcon(folder, "folder-open");
   folder.onclick = async () => {
@@ -115,8 +119,9 @@ function renderStyleSettings(containerEl, plugin, refresh) {
     }
   };
   const help = panel.createDiv({ cls: "rca-style-help" });
-  if (ai) help.createDiv({ text: "With AI: name the journal you're submitting to, or describe the style (\"APA 7, Chinese references first by pinyin\"). With Web on, it looks up the journal's reference rules. The style is checked with sample references before you save it." });
-  help.createDiv({ text: "From a file: download the journal's .csl from zotero.org/styles. If it only names a parent style (such as APA), add that too; a style in a language other than English or Chinese also needs its locales-xx-XX.xml." });
+  help.createDiv({ text: "Find a style: search the official CSL style repository (zotero.org/styles) for a general style (Chicago, Harvard, Vancouver…) or your journal's, see it with sample references, and add it. The style it is based on and its language come with it." });
+  if (ai) help.createDiv({ text: "With AI: for a style the repository lacks, or a change to one (\"APA 7, Chinese references first by pinyin\"). With Web on, it looks up the journal's reference rules. The style is checked with sample references before you save it." });
+  help.createDiv({ text: "From a file: a .csl you have. If it only names a parent style (such as APA), add that too; a style in a language other than English or Chinese also needs its locales-xx-XX.xml." });
 
   const removable = (item, path, label) => {
     const remove = item.createEl("button", { cls: "rca-style-remove clickable-icon", attr: { "aria-label": `Remove ${label}` } });

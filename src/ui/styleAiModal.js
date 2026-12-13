@@ -1,17 +1,18 @@
 import { Modal, Notice } from "obsidian";
-import addinFiles from "rca:word-addin";
 import { askAiJson } from "../literature/referenceAiEnv.js";
 import { elapsed, showBusy } from "./busy.js";
 import { webSearchToggle } from "./webToggle.js";
-import { STYLES_FOLDER, addStyleFiles, builtInStyles, collectStyles, parseStyleInfo, readStyleFiles } from "../word/styles.js";
-import { builtInLocales, checkStyle, loadCiteHelpers, loadCiteproc } from "../word/styleCheck.js";
+import { FindStyleModal } from "./findStyleModal.js";
+import { loadStyleContext } from "./styleContext.js";
+import { STYLES_FOLDER, addStyleFiles, collectStyles, parseStyleInfo } from "../word/styles.js";
 import { newStyleId, renameStyle, runStyleTurn, styleFileName } from "../word/styleAi.js";
 
 // "New citation style with AI" (Settings → Word citations → Citation styles): the user describes
 // the style they want, the AI builds it (word/styleAi.js), the plugin checks it with sample
 // references (word/styleCheck.js) and shows the result. The user can ask for changes, rename it,
 // and save it to the Styles folder, where Word offers it under Style → Change…. A style that
-// failed the check can't be saved.
+// failed the check can't be saved. When the official repository has the style as asked, the AI
+// names it and the user adds the original (FindStyleModal).
 
 const EXAMPLES = [
   "APA 7, but Chinese references first, sorted by pinyin",
@@ -20,11 +21,13 @@ const EXAMPLES = [
 ];
 
 export class StyleAiModal extends Modal {
-  // onSaved(): after a style was saved (the settings redraw their list).
-  constructor(plugin, { onSaved = null } = {}) {
+  // onSaved(): after a style was saved (the settings redraw their list). text: the request to start
+  // with (what the user searched for in FindStyleModal).
+  constructor(plugin, { onSaved = null, text = "" } = {}) {
     super(plugin.app);
     this.plugin = plugin;
     this.onSaved = onSaved;
+    this.startText = text;
     this.transcript = [];
     this.draft = null;
     this.id = null;
@@ -37,7 +40,7 @@ export class StyleAiModal extends Modal {
     const { contentEl } = this;
     contentEl.createEl("p", {
       cls: "rca-style-ai-intro",
-      text: "Describe the style you want: a known style, a journal's name, or how citations and the reference list should look. The AI writes it as a CSL style, which is checked here with sample references before you can save it. Nothing from your library is sent."
+      text: "Describe the style you want: a journal's name, a change to a known style, or how citations and the reference list should look. The AI writes it as a CSL style, which is checked here with sample references before you can save it; when the official style repository has it as you asked, the AI points you to the original. Nothing from your library is sent."
     });
     this.examples = contentEl.createDiv({ cls: "rca-style-ai-examples" });
     this.examples.createSpan({ cls: "rca-style-ai-examples-label", text: "For example:" });
@@ -75,6 +78,7 @@ export class StyleAiModal extends Modal {
     this.saveButton = actions.createEl("button", { text: "Save style" });
     this.saveButton.disabled = true;
     this.saveButton.onclick = () => void this.save();
+    if (this.startText) this.input.value = this.startText;
     window.setTimeout(() => this.input.focus(), 0);
   }
 
@@ -85,24 +89,21 @@ export class StyleAiModal extends Modal {
 
   // The styles at hand and the check, from the add-in's files and the Styles folder as it is now.
   async context() {
-    const builtIns = builtInStyles(addinFiles);
-    const files = await readStyleFiles(this.app.vault);
-    const fromFolder = collectStyles(files, builtIns).filter((style) => style.problems.length === 0);
+    const { builtIns, files, check: checkAt } = await loadStyleContext(this.app);
+    const collected = collectStyles(files, builtIns);
     const styles = [
       ...builtIns.map(({ text }) => {
         const info = parseStyleInfo(text);
         return { id: info.id, title: info.title, locale: info.locale, builtIn: true, xml: text };
       }),
-      ...fromFolder.map((style) => ({ id: style.id, title: style.label, locale: style.locale, builtIn: false, xml: files.find((file) => file.path === style.path).text }))
+      ...collected.filter((style) => style.problems.length === 0)
+        .map((style) => ({ id: style.id, title: style.label, locale: style.locale, builtIn: false, xml: files.find((file) => file.path === style.path).text }))
     ];
     const taken = new Set([
-      ...collectStyles(files, builtIns).map((style) => style.id).filter(Boolean),
+      ...collected.map((style) => style.id).filter(Boolean),
       ...files.map((file) => `urn:rca:style:${file.path.split("/").pop().replace(/\.[^.]+$/, "")}`)
     ]);
-    const CSL = loadCiteproc(addinFiles);
-    const cite = loadCiteHelpers(addinFiles);
-    const locales = builtInLocales(addinFiles);
-    const check = (xml) => checkStyle(xml, { CSL, cite, builtIns, locales, files, path: `${STYLES_FOLDER}/${styleFileName(parseStyleInfo(xml)?.id || "style")}` });
+    const check = (xml) => checkAt(xml, { path: `${STYLES_FOLDER}/${styleFileName(parseStyleInfo(xml)?.id || "style")}` });
     return { styles, taken, check };
   }
 
@@ -141,6 +142,8 @@ export class StyleAiModal extends Modal {
         this.draft = { xml: result.xml, base: result.base, title: result.title, notes: result.notes, check: result.check };
         if (result.message) this.bubble("ai", result.message);
         this.showDraft();
+      } else if (result.action === "found") {
+        this.showFound(result);
       } else if (result.action === "failed") {
         this.bubble("ai", `${result.message} Last problem: ${result.problem}. Try describing it another way.`, true);
       } else {
@@ -161,6 +164,18 @@ export class StyleAiModal extends Modal {
 
   bubble(who, text, isError = false) {
     const bubble = this.log.createDiv({ cls: `rca-style-ai-bubble is-${who}${isError ? " is-error" : ""}`, text });
+    bubble.scrollIntoView({ block: "nearest" });
+  }
+
+  // The AI's answer that the repository has the style: a button to see and add the original.
+  showFound({ name, message }) {
+    const bubble = this.log.createDiv({ cls: "rca-style-ai-bubble is-ai" });
+    if (message) bubble.createDiv({ text: message });
+    const open = bubble.createEl("button", { cls: "mod-cta rca-style-ai-found", text: "See it in the style repository…" });
+    open.onclick = () => {
+      this.close();
+      new FindStyleModal(this.plugin, { name, onSaved: this.onSaved }).open();
+    };
     bubble.scrollIntoView({ block: "nearest" });
   }
 

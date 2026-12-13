@@ -79,7 +79,7 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 - **The Agent:** questions about your whole library ("What do these studies say about sleep before learning?"), answered from the papers with page citations. It also answers questions about the library itself, such as what a collection holds.
 - **Ask this paper:** questions about the paper you're reading, or about a passage you select.
 - **Add a reference with AI:** give it a loose citation, a title or a link, and it finds the work and fills in the form. A message that is only a DOI or ISBN is looked up without the AI.
-- **New citation styles:** tell it your journal or the style you want, and it writes a citation style for Word, checked on sample references before you save it. See [Word citations](word.md).
+- **New citation styles:** for a style the official style repository lacks, or a change to one, tell it your journal or the style you want, and it writes a citation style for Word, checked on sample references before you save it. See [Word citations](word.md).
 - **AI search profiles:** a search card per paper, made from its full text, which helps the Agent find every paper that bears on a question. See [below](#ai-search-profiles).
 
 ![Add a reference with AI: a loose citation becomes a filled reference form, which is then created](../assets/demo/howto-ai-reference.webp)

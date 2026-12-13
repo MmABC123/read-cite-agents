@@ -4489,6 +4489,109 @@ input.rca-style-ai-name {
   font-size: var(--font-ui-small);
 }
 
+/* "Find a citation style" (ui/findStyleModal.js). */
+.rca-find-style-modal {
+  width: min(680px, 92vw);
+}
+
+input.rca-find-style-input {
+  width: 100%;
+}
+
+.rca-find-style-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: var(--size-4-2) 0;
+}
+
+.rca-find-style-status.is-error {
+  color: var(--text-error);
+}
+
+.rca-find-style-results {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.rca-find-style-results:empty {
+  display: none;
+}
+
+button.rca-find-style-row {
+  align-items: flex-start;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  gap: 0 var(--size-4-2);
+  grid-template-columns: 1fr auto;
+  height: auto;
+  justify-content: stretch;
+  padding: var(--size-4-2) var(--size-4-3);
+  text-align: left;
+  white-space: normal;
+}
+
+button.rca-find-style-row + button.rca-find-style-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+button.rca-find-style-row:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+button.rca-find-style-row.is-picked {
+  background: var(--background-modifier-active-hover);
+}
+
+button.rca-find-style-row.is-unavailable {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.rca-find-style-title {
+  grid-column: 1;
+}
+
+.rca-find-style-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  grid-column: 1;
+}
+
+.rca-find-style-row .rca-style-badge {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.rca-find-style-preview {
+  margin-top: var(--size-4-3);
+}
+
+.rca-find-style-name {
+  font-weight: var(--font-semibold);
+}
+
+.rca-find-style-bad {
+  color: var(--text-error);
+  flex: none;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.rca-find-style-actions .rca-find-style-ai {
+  margin-right: auto;
+}
+
+button.rca-style-ai-found {
+  display: block;
+  margin-top: var(--size-4-2);
+}
+
 /* --- Reduced motion ------------------------------------------------------------------------------
    Last in the file, so it wins over the rules above at the same specificity. Transitions take
    --mms-duration; the animations are named here. */
