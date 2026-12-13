@@ -42,7 +42,7 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 **Why it's needed.** A PDF is made for printing, not for reading by a program. Its text is letters placed on a page: two-column layouts, running heads, footnotes, tables and hyphenated line breaks come out jumbled when the text is simply copied out. Docling reads the layout the way a person does: columns in order, headings as headings, tables as tables, and scanned pages with OCR. The plugin saves the result as Markdown next to the reference, with a marker at the start of each page.
 
 **What you get.**
-- **Search inside your papers**, not just their titles and abstracts.
+- **Search inside your papers** from the library's search box, not just their titles and abstracts. Each paper found by its text shows the passage and its page; click the page to open the PDF there.
 - **AI answers from the papers themselves.** The AI reads whole papers and quotes the exact sentence with its page; clicking a citation opens the PDF on that sentence. The plugin checks that every quote really is in the paper and drops any that isn't.
 - **The Agent finds papers by what they say**, however a question is worded, not only by their titles.
 - **Citation links:** which papers in your library each paper cites, recorded in its note.

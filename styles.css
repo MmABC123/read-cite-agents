@@ -1278,6 +1278,33 @@ button.rca-history-foot-delete svg {
 .rca-lib-row-meta .is-type {
   color: var(--text-faint);
 }
+/* A reference found by its abstract or full text: where, and the passage with the words marked. */
+.rca-lib-row-match {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-lib-match-where {
+  color: var(--text-faint);
+  margin-right: var(--mms-space-s);
+}
+a.rca-lib-match-where {
+  color: var(--text-accent);
+  cursor: pointer;
+  text-decoration: none;
+}
+a.rca-lib-match-where:hover {
+  text-decoration: underline;
+}
+.rca-lib-match-text mark {
+  background-color: var(--text-highlight-bg);
+  border-radius: 2px;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
 /* Two-line cells (Added, Text): the main value, and a quieter line under it. */
 .rca-lib-cell-main,
 .rca-lib-cell-sub {

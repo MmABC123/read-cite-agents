@@ -6,6 +6,9 @@ import { ImportReferencesModal } from "./importModal.js";
 import { descendantIds, isPathWithin } from "./collections.js";
 import { addedTime, creatorsOf, filterLiteratureEntries, findDuplicatePaths, formatCreatorsShort, isRecentlyAdded } from "./entries.js";
 import { itemTypeById } from "./itemTypes.js";
+import { ABSTRACT_HEADING, readSection } from "./itemNote.js";
+import { MATCH_ORDER, markedSnippet, searchLibrary, searchesText } from "./librarySearch.js";
+import { fulltextBody } from "./paperChat.js";
 import { addActionButton } from "./referenceActions.js";
 import { PROFILE_HEADING, hasCurrentProfile, hasProfile } from "./searchProfile.js";
 import { isInsideFolder } from "../paths.js";
@@ -52,6 +55,12 @@ export class LiteratureLibraryView extends ItemView {
     this.entries = [];
     this.viewId = "__all__";
     this.query = "";
+    // The search's results (librarySearch.js) and the query they are for; the texts it searches,
+    // read once and again only when a file changes: citekey → { stamp, abstract, body }.
+    this.matches = null;
+    this.matchesQuery = null;
+    this.texts = new Map();
+    this.runSearch = debounce(() => void this.search(), 200, true);
     this.evidence = "__any__";
     this.sort = { key: "year", direction: -1 };
     this.selected = new Set();
@@ -105,6 +114,7 @@ export class LiteratureLibraryView extends ItemView {
     if (this.primaryPath && !livePaths.has(this.primaryPath)) this.primaryPath = null;
     this.renderCollections();
     this.renderTable();
+    if (this.query) this.runSearch();
     // New references are selected once the metadata cache knows them.
     if (this.publishAfterRefresh && this.entries.some((entry) => entry.file.path === this.primaryPath)) {
       this.publishAfterRefresh = false;
@@ -129,11 +139,16 @@ export class LiteratureLibraryView extends ItemView {
       menu.showAtMouseEvent(event);
     }, { tooltip: "Add references" });
     add.addClass("rca-lib-add");
-    const search = toolbar.createEl("input", { type: "search", cls: "rca-lib-search", placeholder: "Search title, author, year, journal, citekey…" });
+    const search = toolbar.createEl("input", { type: "search", cls: "rca-lib-search", placeholder: "Search titles, authors, abstracts, full texts…" });
     search.value = this.query;
     search.addEventListener("input", () => {
       this.query = search.value;
-      this.renderTable();
+      if (this.query.trim()) {
+        this.runSearch();
+      } else {
+        this.matches = null;
+        this.renderTable();
+      }
     });
     const evidence = toolbar.createEl("select", { cls: "dropdown rca-lib-evidence" });
     for (const [value, label] of [["__any__", "Any text"], ["fulltext", "PDF + Markdown"], ["pdf", "PDF, no Markdown"], ["abstract", "No PDF: abstract"], ["metadata", "No PDF: metadata only"]]) {
@@ -404,6 +419,30 @@ export class LiteratureLibraryView extends ItemView {
     await this.actions.addToCollection(this.entriesForPaths(paths), collectionPathValue);
   }
 
+  // --- Search -------------------------------------------------------------------------------
+
+  // Searches the metadata, abstracts and full texts, then shows what matched. The texts are read
+  // first (only those that changed since the last search).
+  async search() {
+    const query = this.query;
+    if (!query.trim()) return;
+    if (searchesText(query)) await this.loadTexts();
+    if (query !== this.query) return;
+    this.matches = searchLibrary(this.entries, query, this.texts);
+    this.matchesQuery = query;
+    this.renderTable();
+  }
+
+  async loadTexts() {
+    const { vault } = this.app;
+    await Promise.all(this.entries.map(async (entry) => {
+      const stamp = `${entry.file.stat.mtime}:${entry.fulltext?.path || ""}:${entry.fulltext?.stat.mtime || 0}`;
+      if (this.texts.get(entry.citekey)?.stamp === stamp) return;
+      const [note, raw] = await Promise.all([vault.cachedRead(entry.file), entry.fulltext ? vault.cachedRead(entry.fulltext) : ""]);
+      this.texts.set(entry.citekey, { stamp, abstract: readSection(note, ABSTRACT_HEADING).trim(), body: fulltextBody(raw) });
+    }));
+  }
+
   // --- Item table ---------------------------------------------------------------------------
 
   visibleEntries() {
@@ -418,7 +457,12 @@ export class LiteratureLibraryView extends ItemView {
       : sortKey === "evidence" ? EVIDENCE_ORDER.indexOf(entry.evidence)
         : sortKey === "dateAdded" ? addedTime(entry)
           : (entry[sortKey] ?? "");
-    return filterLiteratureEntries(this.entries.filter(inView), this.query)
+    // While a new query is still being searched, its metadata matches stand in.
+    const matches = this.query.trim() && this.matchesQuery === this.query ? this.matches : null;
+    const found = matches ? this.entries.filter((entry) => matches.has(entry.file.path)) : filterLiteratureEntries(this.entries, this.query);
+    // Metadata matches first, then abstract, then full text; each in the chosen order.
+    const rank = (entry) => (matches ? MATCH_ORDER[matches.get(entry.file.path).where] : 0);
+    return found.filter(inView)
       .filter((entry) => this.evidence === "__any__" || entry.evidence === this.evidence)
       .sort((a, b) => {
         const left = value(a);
@@ -426,7 +470,7 @@ export class LiteratureLibraryView extends ItemView {
         const order = typeof left === "number" && typeof right === "number"
           ? left - right
           : String(left).localeCompare(String(right));
-        return order * direction || a.citekey.localeCompare(b.citekey);
+        return rank(a) - rank(b) || order * direction || a.citekey.localeCompare(b.citekey);
       });
   }
 
@@ -470,6 +514,7 @@ export class LiteratureLibraryView extends ItemView {
       const who = [formatCreatorsShort(entry), entry.year].filter(Boolean).join(" · ");
       if (who) meta.createSpan({ cls: "rca-lib-row-who", text: where ? `${who} · ` : who });
       if (where) meta.createSpan({ cls: entry.container ? "" : "is-type", text: where });
+      this.renderMatch(title, entry);
       row.createEl("td", { text: formatCreatorsShort(entry), cls: "rca-lib-col-authors" });
       row.createEl("td", { text: entry.year ? String(entry.year) : "", cls: "rca-lib-col-year" });
       this.renderDateAdded(row.createEl("td", { cls: "rca-lib-col-dateAdded" }), entry.dateAdded);
@@ -495,6 +540,39 @@ export class LiteratureLibraryView extends ItemView {
       row.addEventListener("dragend", () => {
         for (const draggedRow of body.querySelectorAll("tr.is-dragging")) draggedRow.removeClass("is-dragging");
       });
+    }
+  }
+
+  // Under a reference found by its abstract or full text: where, and the passage with the words
+  // marked. The full text's label opens the PDF at that page (or else the Markdown).
+  renderMatch(cell, entry) {
+    const match = this.matchesQuery === this.query ? this.matches?.get(entry.file.path) : null;
+    if (!match || match.where === "metadata") return;
+    const line = cell.createDiv({ cls: "rca-lib-row-match", attr: { "aria-label": match.snippet } });
+    const more = match.paragraphs > 1 ? ` · ${match.paragraphs} paragraphs` : "";
+    const label = match.where === "abstract" ? "Abstract" : `Full text${match.page ? ` p. ${match.page}` : ""}${more}`;
+    const parts = markedSnippet(match.snippet, this.query);
+    // Start the line a little before the first match, so the match is seen.
+    const first = parts.findIndex((part) => part.mark);
+    if (first > 0 && parts[first - 1].text.length > 40) parts[first - 1] = { text: `…${parts[first - 1].text.slice(-40).replace(/^\S*\s/, "")}`, mark: false };
+    if (match.where === "fulltext") {
+      const open = line.createEl("a", { cls: "rca-lib-match-where is-openable", text: label, attr: { role: "button", "aria-label": entry.pdf ? "Open the PDF here" : "Open the full text" } });
+      open.onclick = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const newLeaf = event.metaKey || event.ctrlKey;
+        const quote = first >= 0 ? parts[first].text : null;
+        if (entry.pdf) void this.plugin.references.openPdf(entry, { page: match.page, quote, newLeaf });
+        else void this.actions.openFulltext(entry, newLeaf);
+      };
+      open.ondblclick = (event) => event.stopPropagation();
+    } else {
+      line.createSpan({ cls: "rca-lib-match-where", text: label });
+    }
+    const text = line.createSpan({ cls: "rca-lib-match-text" });
+    for (const part of parts) {
+      if (part.mark) text.createEl("mark", { text: part.text });
+      else text.appendText(part.text);
     }
   }
 

@@ -33,14 +33,35 @@ export function readLiteratureEntry(file, frontmatter) {
   };
 }
 
-// Every whitespace-separated term must appear somewhere in the entry.
+// A search box's terms: words, or "quoted phrases" kept together, in lower case.
+export function queryTerms(query) {
+  return Array.from(String(query || "").toLowerCase().matchAll(/"([^"]+)"|(\S+)/g)).map((match) => (match[1] || match[2]).trim()).filter(Boolean);
+}
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Where a term may match: at the start of a word ("schw" finds Schwartz, "ccr" doesn't find
+// "accrual"), digits at the start of a number ("2022" finds sagiv2022). Chinese anywhere.
+export function termMatcher(term) {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(term)) return (haystack) => haystack.includes(term);
+  const before = /^\p{N}/u.test(term) ? "(?<!\\p{N})" : /^\p{L}/u.test(term) ? "(?<!\\p{L})" : "";
+  const regex = new RegExp(`${before}${escapeRegex(term)}`, "u");
+  return (haystack) => regex.test(haystack);
+}
+
+// The fields searched in a reference's metadata, in lower case.
+export function metadataText(entry) {
+  return [entry.citekey, entry.title, entry.authors.join(" "), entry.editors.join(" "), entry.year, entry.container, entry.doi, entry.keywords.join(" ")]
+    .join(" ").toLowerCase();
+}
+
+// Every term must appear somewhere in the entry's metadata.
 export function filterLiteratureEntries(entries, query) {
-  const terms = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return entries;
+  const matchers = queryTerms(query).map(termMatcher);
+  if (matchers.length === 0) return entries;
   return entries.filter((entry) => {
-    const haystack = [entry.citekey, entry.title, entry.authors.join(" "), entry.editors.join(" "), entry.year, entry.container, entry.doi, entry.keywords.join(" ")]
-      .join(" ").toLowerCase();
-    return terms.every((term) => haystack.includes(term));
+    const haystack = metadataText(entry);
+    return matchers.every((matches) => matches(haystack));
   });
 }
 
