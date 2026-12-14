@@ -105,8 +105,9 @@ Office.onReady(({ host }) => {
 
 async function connect() {
   try {
-    const { references } = await fetchJson("/api/ping");
-    setStatus(`Connected to Obsidian · ${references} references`);
+    const { vault, references } = await fetchJson("/api/ping");
+    // The vault whose library this is: the one open in Obsidian that holds the port.
+    setStatus(`Connected to Obsidian${vault ? ` · vault ${vault}` : ""} · ${references} references`);
   } catch {
     setStatus("Can't reach Obsidian. Existing citations still refresh from the data saved in this document, but new references can't be inserted. Check that Obsidian is open and the Read Cite + Agents plugin is enabled.", true);
   }

@@ -28,7 +28,9 @@ async function request(method, url, { headers = { host: "localhost:23121" }, bod
 }
 
 test("the Word task pane can search and fetch CSL items", async () => {
-  assert.deepEqual(JSON.parse((await request("GET", "/api/ping")).body), { ok: true, references: 3 });
+  const named = plugin();
+  named.app.vault.getName = () => "Sample Vault";
+  assert.deepEqual(JSON.parse((await request("GET", "/api/ping", { target: new WordServer(named) })).body), { ok: true, vault: "Sample Vault", references: 3 });
   const search = JSON.parse((await request("GET", "/api/search?q=values")).body);
   assert.deepEqual(search.map((entry) => entry.citekey), ["sagiv2022", "schwartz2012"]);
   const items = JSON.parse((await request("GET", "/api/items?keys=lin2023,missing")).body);

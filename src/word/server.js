@@ -120,7 +120,8 @@ export class WordServer {
     const url = new URL(request.url, `https://localhost:${CITATION_SERVER_PORT}`);
     if (request.method !== "GET") return sendJson(response, 405, { error: "Method not allowed" });
     if (url.pathname === "/api/ping") {
-      return sendJson(response, 200, { ok: true, references: this.plugin.getLiteratureEntries().length });
+      // The vault's name, so the add-in shows which library it reads (one vault serves Word at a time).
+      return sendJson(response, 200, { ok: true, vault: this.plugin.app.vault.getName?.() || "", references: this.plugin.getLiteratureEntries().length });
     }
     const summary = (entry) => ({
       citekey: entry.citekey,
