@@ -1110,11 +1110,53 @@ button.rca-history-foot-delete svg {
   box-shadow: var(--shadow-s);
   color: var(--text-normal);
 }
-.rca-lib-toolbar select.rca-lib-evidence {
-  background-color: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
+/* The Text column's filter: an icon in its header, and a chip by the count while it is on. */
+.rca-lib-filter-button {
+  border-radius: var(--mms-radius-s);
+  color: var(--text-faint);
+  cursor: pointer;
+  display: inline-flex;
+  margin-left: 4px;
+  padding: 2px;
+  vertical-align: middle;
+}
+.rca-lib-filter-button svg {
+  height: 13px;
+  width: 13px;
+}
+.rca-lib-filter-button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.rca-lib-filter-button.is-active {
+  color: var(--interactive-accent);
+}
+.rca-lib-filter-chip {
+  align-items: center;
+  background: var(--background-secondary);
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-normal);
+  display: flex;
+  flex: 0 0 auto;
   font-size: var(--font-ui-smaller);
+  gap: 4px;
+  padding: 2px 4px 2px var(--mms-space-m);
+  white-space: nowrap;
+}
+.rca-lib-filter-clear {
+  border-radius: var(--mms-radius-pill);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
+}
+.rca-lib-filter-clear svg {
+  height: 12px;
+  width: 12px;
+}
+.rca-lib-filter-clear:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
 }
 .rca-lib-toolbar button.rca-lib-action {
   background: transparent;

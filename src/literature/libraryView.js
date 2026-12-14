@@ -30,6 +30,14 @@ const SPECIAL_VIEWS = [
 // Lists PDFs instead of references, so it is handled apart from SPECIAL_VIEWS.
 const EVIDENCE_ORDER = ["fulltext", "pdf", "abstract", "metadata"];
 const EVIDENCE_LABELS = { fulltext: "Full text", pdf: "PDF only", abstract: "Abstract", metadata: "Metadata" };
+// The Text column's filter.
+const EVIDENCE_FILTER_LABELS = {
+  __any__: "All references",
+  fulltext: "Full text only (PDF + Markdown)",
+  pdf: "PDF only, not converted",
+  abstract: "No PDF: abstract only",
+  metadata: "No PDF: details only"
+};
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // Table columns. The title is always shown; the others can be hidden from the header's menu, and
 // narrow tables drop them on their own (see the container queries in styles.css). The journal is
@@ -167,15 +175,8 @@ export class LiteratureLibraryView extends ItemView {
         this.renderTable();
       }
     });
-    const evidence = toolbar.createEl("select", { cls: "dropdown rca-lib-evidence" });
-    for (const [value, label] of [["__any__", "Any text"], ["fulltext", "PDF + Markdown"], ["pdf", "PDF, no Markdown"], ["abstract", "No PDF: abstract"], ["metadata", "No PDF: metadata only"]]) {
-      evidence.createEl("option", { value, text: label });
-    }
-    evidence.value = this.evidence;
-    evidence.onchange = () => {
-      this.evidence = evidence.value;
-      this.renderTable();
-    };
+    // The Text column's filter, set from its header: shown here while on, with a button to clear it.
+    this.filterChipEl = toolbar.createDiv({ cls: "rca-lib-filter-chip" });
     this.countEl = toolbar.createSpan({ cls: "rca-lib-count" });
     addActionButton(toolbar, "panel-right", "", () => void this.plugin.ensureReferencePanel({ reveal: true }), { tooltip: "Show the reference panel" });
 
@@ -517,6 +518,7 @@ export class LiteratureLibraryView extends ItemView {
     const current = this.currentCollection();
     const nested = current && this.plugin.settings.showSubcollectionItems && this.store.children(current.id).length > 0;
     this.countEl.setText(`${this.visible.length} / ${this.entries.length}${nested ? " · incl. subcollections" : ""}`);
+    this.renderFilterChip();
     if (this.entries.length === 0) {
       el.createDiv({ cls: "rca-lib-empty", text: `No references yet. Import references into ${REFERENCE_ITEMS_FOLDER} first.` });
       return;
@@ -528,6 +530,7 @@ export class LiteratureLibraryView extends ItemView {
     for (const { key, label } of COLUMNS) {
       const th = headRow.createEl("th", { text: label, cls: `rca-lib-col-${key}` });
       if (this.sort.key === key) th.createSpan({ cls: "rca-lib-sort", text: this.sort.direction > 0 ? " ▲" : " ▼" });
+      if (key === "evidence") this.renderEvidenceFilterButton(th);
       th.onclick = () => {
         // Years and dates start with the newest.
         this.sort = this.sort.key === key ? { key, direction: -this.sort.direction } : { key, direction: key === "year" || key === "dateAdded" ? -1 : 1 };
@@ -619,6 +622,40 @@ export class LiteratureLibraryView extends ItemView {
     chip.createSpan({ cls: "rca-drag-chip-label", text: entries.length > 1 ? `${entries.length} references` : entries[0]?.title || entries[0]?.citekey || "Reference" });
     event.dataTransfer.setDragImage(chip, -12, -6);
     window.setTimeout(() => chip.remove(), 0);
+  }
+
+  // The filter icon in the Text column's header: which references to list by what can be read.
+  renderEvidenceFilterButton(th) {
+    const on = this.evidence !== "__any__";
+    const button = th.createSpan({ cls: `rca-lib-filter-button${on ? " is-active" : ""}`, attr: { role: "button", "aria-label": on ? `Filtered: ${EVIDENCE_FILTER_LABELS[this.evidence]}` : "Filter by text" } });
+    setIcon(button, "list-filter");
+    button.onclick = (event) => {
+      event.stopPropagation();
+      const menu = new Menu();
+      for (const [value, label] of Object.entries(EVIDENCE_FILTER_LABELS)) {
+        menu.addItem((item) => item.setTitle(label).setChecked(this.evidence === value).onClick(() => this.setEvidenceFilter(value)));
+      }
+      menu.showAtMouseEvent(event);
+    };
+  }
+
+  setEvidenceFilter(value) {
+    this.evidence = value;
+    this.renderTable();
+  }
+
+  // "Text: Full text ×" next to the count while the Text filter is on, even if the column is hidden.
+  renderFilterChip() {
+    const chip = this.filterChipEl;
+    if (!chip) return;
+    chip.empty();
+    chip.toggle(this.evidence !== "__any__");
+    if (this.evidence === "__any__") return;
+    chip.createSpan({ text: `Text: ${EVIDENCE_LABELS[this.evidence] || this.evidence}` });
+    chip.setAttribute("aria-label", `Filtered by the Text column: ${EVIDENCE_FILTER_LABELS[this.evidence]}`);
+    const clear = chip.createSpan({ cls: "rca-lib-filter-clear", attr: { role: "button", "aria-label": "Show all references" } });
+    setIcon(clear, "x");
+    clear.onclick = () => this.setEvidenceFilter("__any__");
   }
 
   // Right-click on the header: choose the columns (the title is always shown).
