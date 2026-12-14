@@ -5,6 +5,7 @@ import { CITATION_SERVER_PORT, REFERENCE_ITEMS_FOLDER } from "../constants.js";
 import { literatureToCsl } from "../literature/csl.js";
 import { addedTime, filterLiteratureEntries, formatCreatorsShort } from "../literature/entries.js";
 import { filesInFolder } from "../paths.js";
+import { showAddinFile } from "./addinFile.js";
 import { RENEW_WITHIN_DAYS, ensureCertificate, isCertificateTrusted, trustCertificate, untrustCertificate } from "./certificate.js";
 import { contentTypeFor, sendJson } from "./http.js";
 import { builtInStyles, collectStyles, readStyleFiles } from "./styles.js";
@@ -83,6 +84,17 @@ export class WordServer {
     this.certificate = await ensureCertificate({ renew: true });
     this.server?.setSecureContext({ key: this.certificate.key, cert: this.certificate.cert });
     await this.trustCertificate();
+  }
+
+  // The add-in's manifest, as served at /manifest.xml.
+  manifestXml(files = addinFiles) {
+    const [encoding, data] = files["manifest.xml"];
+    return Buffer.from(data, encoding).toString("utf8");
+  }
+
+  // Saves the manifest and shows it for the user to install (word/addinFile.js).
+  showAddinFile() {
+    return showAddinFile(this.manifestXml());
   }
 
   async untrustCertificate() {

@@ -1,4 +1,6 @@
 import { Notice, Setting, setIcon } from "obsidian";
+import { WORD_GUIDE_URL } from "../../constants.js";
+import { canShowAddinFile } from "../../word/addinFile.js";
 import { RENEW_WITHIN_DAYS } from "../../word/certificate.js";
 import { STYLES_FOLDER, addStyleFiles, localeOfFile, pickStyleFiles, readStyleFiles, removeStyleFile } from "../../word/styles.js";
 import { revealInSystem } from "../../util.js";
@@ -19,11 +21,13 @@ export function renderWordSettings(containerEl, { plugin, refresh, checks }) {
   }
   const expiry = `Valid until ${certificate.notAfter.toLocaleDateString()}.`;
   setting.setDesc("Checking…");
+  // done: the notice, or a function of what the action returned → [notice, seconds].
   const run = (button, label, action, done) => button.setButtonText(label).onClick(async () => {
     button.setDisabled(true);
     try {
-      await action();
-      new Notice(done);
+      const result = await action();
+      const [message, seconds] = typeof done === "function" ? done(result) : [done, 5];
+      new Notice(message, seconds * 1000);
     } catch (error) {
       new Notice(`Read Cite + Agents: ${error.message}`, 10000);
     }
@@ -47,7 +51,25 @@ export function renderWordSettings(containerEl, { plugin, refresh, checks }) {
     });
     setting.addButton((button) => run(button, "Remove trust", () => plugin.wordServer.untrustCertificate(), "Certificate no longer trusted."));
   });
+  renderAddinSetting(containerEl, plugin, run);
   renderStyleSettings(containerEl, plugin, refresh);
+}
+
+// Installing the add-in in Word is done by hand, with the Word guide: Setup guide opens it, and
+// Show the add-in file saves the manifest and shows it next to where it goes (word/addinFile.js).
+function renderAddinSetting(containerEl, plugin, run) {
+  if (!canShowAddinFile()) return;
+  const mac = process.platform === "darwin";
+  new Setting(containerEl)
+    .setName("Add-in in Word")
+    .setDesc(`Install it once, by hand: the guide shows each step. Show the add-in file saves it and opens ${mac ? "Finder at Word's add-in folder" : "File Explorer"}, ready to ${mac ? "drag it in" : "put it in place"}.`)
+    .addButton((button) => button.setButtonText("Setup guide").onClick(() => window.open(WORD_GUIDE_URL)))
+    .addButton((button) => run(button.setCta(), "Show the add-in file", () => plugin.wordServer.showAddinFile(), ({ needsFolder }) => [
+      mac
+        ? `${needsFolder ? "Word has no wef folder yet: make one in the Documents folder Finder shows, then drag" : "Drag"} read-cite-agents.xml into the wef folder, then restart Word. The add-in is under Home → Add-ins.`
+        : "Put read-cite-agents.xml in your shared add-in folder, as the Setup guide shows, then restart Word.",
+      30
+    ]));
 }
 
 // The citation styles, all in one card: the list Word picks from (the two built-in styles, then

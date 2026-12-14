@@ -8,18 +8,27 @@
 
 **它能做什么。** 在 Word 里边写边引用：从侧边栏搜索文献库，插入引用，生成参考文献列表，随时切换格式。内置 APA 7 和 GB/T 7714，也可以添加其他 CSL 格式。
 
-**设置。**
+## 安装加载项
+
+只需安装一次。引用时 Obsidian 必须保持运行。
 
 1. 在设置的 Features 里开启 Word citations。
-2. 点证书旁边的 Trust，系统询问时确认。
-3. 旁加载（sideload）插件提供的加载项清单，地址是 `https://localhost:23121/manifest.xml`：
-   - macOS：把它保存到 `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/`，然后重启 Word。
-   - Windows：把它放进一个共享文件夹，再把这个文件夹添加为受信任的加载项目录（文件 → 选项 → 信任中心 → 受信任的加载项目录）。
-4. 在 Word 里，从"开始 → 加载项"打开它。
+2. 点证书旁边的 **Trust**，系统询问时确认。
+3. 点 Add-in in Word 旁边的 **Show the add-in file**。插件会把加载项存为 `read-cite-agents.xml`，并在 Finder（Windows 上是文件资源管理器）里显示它。
 
-引用时 Obsidian 必须保持运行。
+   ![设置里的 Word citations：Setup guide 打开本页，Show the add-in file 显示加载项文件](../assets/setup/word-settings.png)
 
-**为什么要这几步设置。** Word 只通过安全连接（HTTPS）加载加载项，即使加载项就在你自己的电脑上，所以插件会生成一个只对 `localhost` 有效的证书，并由系统请你确认信任它。这个加载项不在微软的应用商店里，所以要"旁加载"：把它的一个小清单文件放到 Word 查找加载项的位置。
+4. **macOS：** Finder 还会打开 Word 的加载项文件夹 `wef`，把 `read-cite-agents.xml` 拖进去。如果 Finder 打开的是一个 `Documents` 文件夹，说明 Word 还没建 `wef`：在那里新建一个名为 `wef` 的文件夹，再把文件拖进去。如果 `wef` 里已经有你以前从本插件保存的 `manifest.xml`，把它删掉，否则加载项会出现两次。
+
+   ![Finder：把 read-cite-agents.xml 从它所在的文件夹拖进 Word 的 wef 文件夹](../assets/setup/word-finder.png)
+
+   **Windows：** 新建一个放加载项的文件夹（比如 `C:\Word add-ins`），把它共享出来（右键 → 属性 → 共享 → 共享），把 `read-cite-agents.xml` 放进去。在 Word 里打开 文件 → 选项 → 信任中心 → 信任中心设置 → 受信任的加载项目录，添加这个文件夹的网络路径（比如 `\\你的电脑名\Word add-ins`），勾选"显示在菜单中"，点确定。
+
+5. 重启 Word。打开一个文档，点"开始 → **加载项**"，选择 Read Cite + Agents（Windows 上在"共享文件夹"下）。
+
+   ![Word 的"开始"选项卡和"加载项"按钮](../assets/setup/word-addins.png)
+
+**为什么要这几步。** Word 只通过安全连接（HTTPS）加载加载项，即使加载项就在你自己的电脑上，所以插件会生成一个只对 `localhost` 有效的证书，并由系统请你确认信任它。这个加载项不在微软的应用商店里，所以要"旁加载"：把它的一个小清单文件放到 Word 查找加载项的位置。较新的 macOS 不允许其他 App 写入 Word 的文件夹，所以这一步由你自己来做。要移除加载项，删掉这个文件并重启 Word。插件也在 `https://localhost:23121/manifest.xml` 提供这个清单。
 
 **其他引用格式。** 内置 APA 第 7 版和 GB/T 7714-2015（著者-出版年制）。其他格式都在 Obsidian 的 Settings → Word citations → Citation styles 里添加和管理；Word 加载项只在这些格式之间选择（Style → Change…），并用你的文献做预览。
 

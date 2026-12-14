@@ -510,7 +510,7 @@ async function changeStyle() {
   // Styles are added in Obsidian only: the pane just picks among them.
   const howToAdd = document.createElement("li");
   howToAdd.className = "dialog-group";
-  howToAdd.textContent = "Need another style? Add it in Obsidian: Settings → Read Cite + Agents → Citation styles. Tell the AI your journal, or add a .csl file.";
+  howToAdd.textContent = "Need another style? Add it in Obsidian, under Settings → Read Cite + Agents → Citation styles: find it in the official style repository, have the AI write one it lacks (such as your journal's), or add a .csl file.";
   rows.push(howToAdd);
   // How references in Chinese are cited in this document.
   const modeNow = chineseMode();

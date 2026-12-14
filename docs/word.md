@@ -8,18 +8,27 @@ English | [简体中文](word.zh-CN.md) · [Back to the README](../README.md)
 
 **What it's for.** Cite while you write in Word: search your library from a side panel, insert citations, add the bibliography, and switch styles at any time. APA 7 and GB/T 7714 are built in, and you can add other CSL styles.
 
-**Set it up.**
+## Install the add-in
+
+You do this once. Obsidian must be running while you cite.
 
 1. In the settings, turn on Word citations under Features.
-2. Click Trust next to the certificate, and confirm when your system asks.
-3. Sideload the add-in's manifest, which the plugin serves at `https://localhost:23121/manifest.xml`:
-   - macOS: save it to `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` and restart Word.
-   - Windows: put it in a shared folder and add that folder as a trusted add-in catalog (File → Options → Trust Center → Trusted Add-in Catalogs).
-4. In Word, open the add-in under Home → Add-ins.
+2. Click **Trust** next to the certificate, and confirm when your system asks.
+3. Click **Show the add-in file** next to Add-in in Word. The plugin saves the add-in as `read-cite-agents.xml` and shows it in Finder (on Windows, File Explorer).
 
-Obsidian must be running while you cite.
+   ![Under Word citations in the settings: Setup guide opens this page, and Show the add-in file shows the add-in](../assets/setup/word-settings.png)
 
-**Why the setup steps.** Word only loads add-ins over a secure (HTTPS) connection, even from your own computer, so the plugin makes a certificate that is valid for `localhost` only, and your system asks you to trust it. The add-in isn't in Microsoft's store, so you install it by "sideloading": putting its small manifest file where Word looks for add-ins.
+4. **On macOS,** Finder also opens Word's add-in folder, `wef`. Drag `read-cite-agents.xml` into it. If Finder opened a `Documents` folder instead, Word hasn't made `wef` yet: make a folder named `wef` there and drag the file into it. If `wef` already has a `manifest.xml` you saved from this plugin before, delete it, or the add-in is listed twice.
+
+   ![Finder: read-cite-agents.xml is dragged from its folder into Word's wef folder](../assets/setup/word-finder.png)
+
+   **On Windows,** make a folder for add-ins (for example `C:\Word add-ins`), share it (right-click → Properties → Sharing → Share), and put `read-cite-agents.xml` in it. In Word, go to File → Options → Trust Center → Trust Center Settings → Trusted Add-in Catalogs, add the folder's network path (such as `\\YOUR-PC\Word add-ins`), tick Show in Menu, and click OK.
+
+5. Restart Word. Open a document, then Home → **Add-ins**, and pick Read Cite + Agents (on Windows, under Shared Folder).
+
+   ![Word's Home tab, with the Add-ins button](../assets/setup/word-addins.png)
+
+**Why these steps.** Word only loads add-ins over a secure (HTTPS) connection, even from your own computer, so the plugin makes a certificate that is valid for `localhost` only, and your system asks you to trust it. The add-in isn't in Microsoft's store, so it is "sideloaded": its small manifest file goes where Word looks for add-ins. Recent macOS doesn't let other apps into Word's folder, so you put it there yourself. To remove the add-in, delete the file and restart Word. The plugin also serves the manifest at `https://localhost:23121/manifest.xml`.
 
 **Other citation styles.** APA 7th edition and GB/T 7714-2015 (author-date) are built in. Every other style is added and managed in Obsidian, under Settings → Word citations → Citation styles; the add-in only picks among them, under Style → Change…, with a preview from your references.
 

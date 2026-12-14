@@ -81,6 +81,8 @@ export const CITATION_SERVER_PORT = 23121;
 export const CONNECTOR_PORT = 23122;
 // Where the browser extension (rca-browser.zip) and the Claude Desktop extension (rca.mcpb) are.
 export const RELEASES_URL = "https://github.com/MmABC123/read-cite-agents/releases/latest";
+// The Word guide's steps for installing the add-in.
+export const WORD_GUIDE_URL = "https://github.com/MmABC123/read-cite-agents/blob/main/docs/word.md#install-the-add-in";
 
 // Read Cite + Agents keeps everything it manages under one vault folder:
 //   References/ the reference library: Items/ (one note per reference, the hub for its PDF,
