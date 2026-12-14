@@ -7,7 +7,7 @@ import { descendantIds, isPathWithin } from "./collections.js";
 import { addedTime, creatorsOf, filterLiteratureEntries, findDuplicatePaths, formatCreatorsShort, isRecentlyAdded } from "./entries.js";
 import { itemTypeById } from "./itemTypes.js";
 import { ABSTRACT_HEADING, readSection } from "./itemNote.js";
-import { MATCH_ORDER, markedSnippet, searchLibrary, searchesText } from "./librarySearch.js";
+import { MATCH_ORDER, SEARCH_SCOPES, markedSnippet, searchLibrary, searchesTextIn } from "./librarySearch.js";
 import { fulltextBody } from "./paperChat.js";
 import { addActionButton } from "./referenceActions.js";
 import { PROFILE_HEADING, hasCurrentProfile, hasProfile } from "./searchProfile.js";
@@ -139,8 +139,25 @@ export class LiteratureLibraryView extends ItemView {
       menu.showAtMouseEvent(event);
     }, { tooltip: "Add references" });
     add.addClass("rca-lib-add");
-    const search = toolbar.createEl("input", { type: "search", cls: "rca-lib-search", placeholder: "Search titles, authors, abstracts, full texts…" });
+    const search = toolbar.createEl("input", { type: "search", cls: "rca-lib-search" });
     search.value = this.query;
+    // All, or the details a citation has: then "Smith" or "2020" doesn't find papers that cite them.
+    const scopes = toolbar.createDiv({ cls: "rca-lib-scope", attr: { role: "group", "aria-label": "Search in" } });
+    const scopeButtons = SEARCH_SCOPES.map((scope) => {
+      const button = scopes.createEl("button", { text: scope === "all" ? "All" : "Citation info" });
+      button.setAttribute("aria-label", scope === "all" ? "Search everything: details, abstracts and full texts" : "Search only the citation details: authors, year, journal, title, DOI, keywords");
+      button.onclick = () => void this.setSearchScope(scope);
+      return button;
+    });
+    this.showScope = () => {
+      const scope = this.searchScope();
+      scopeButtons.forEach((button, index) => {
+        button.toggleClass("is-active", SEARCH_SCOPES[index] === scope);
+        button.setAttribute("aria-pressed", String(SEARCH_SCOPES[index] === scope));
+      });
+      search.placeholder = scope === "citation" ? "Search authors, years, journals, titles…" : "Search titles, authors, abstracts, full texts…";
+    };
+    this.showScope();
     search.addEventListener("input", () => {
       this.query = search.value;
       if (this.query.trim()) {
@@ -425,12 +442,29 @@ export class LiteratureLibraryView extends ItemView {
   // first (only those that changed since the last search).
   async search() {
     const query = this.query;
+    const scope = this.searchScope();
     if (!query.trim()) return;
-    if (searchesText(query)) await this.loadTexts();
-    if (query !== this.query) return;
-    this.matches = searchLibrary(this.entries, query, this.texts);
+    if (searchesTextIn(scope, query)) await this.loadTexts();
+    if (query !== this.query || scope !== this.searchScope()) return;
+    this.matches = searchLibrary(this.entries, query, this.texts, scope);
     this.matchesQuery = query;
     this.renderTable();
+  }
+
+  searchScope() {
+    return SEARCH_SCOPES.includes(this.plugin.settings.librarySearchScope) ? this.plugin.settings.librarySearchScope : "all";
+  }
+
+  // The switch next to the search box, kept for next time.
+  async setSearchScope(scope) {
+    if (scope === this.searchScope()) return;
+    this.plugin.settings.librarySearchScope = scope;
+    this.showScope?.();
+    this.matches = null;
+    this.matchesQuery = null;
+    this.renderTable();
+    if (this.query.trim()) void this.search();
+    await this.plugin.saveSettings();
   }
 
   async loadTexts() {

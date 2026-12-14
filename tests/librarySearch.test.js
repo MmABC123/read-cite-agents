@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { filterLiteratureEntries, readLiteratureEntry } from "../src/literature/entries.js";
-import { markedSnippet, searchLibrary, searchesText } from "../src/literature/librarySearch.js";
+import { markedSnippet, searchLibrary, searchesText, searchesTextIn } from "../src/literature/librarySearch.js";
 import { FIXTURE_ITEMS, fixtureVault } from "./helpers.js";
 
 const { files } = fixtureVault(FIXTURE_ITEMS, "ReadCiteAgents/References/Items");
@@ -35,6 +35,16 @@ test("the search finds references by metadata, then abstract, then full text", (
   assert.equal(found.has(pathOf("lin2023")), false, "\"Accrual\" is not CCR");
   assert.equal(searchLibrary(entries, "values", texts).get(pathOf("sagiv2022")).where, "metadata", "a title match comes first");
   assert.equal(searchLibrary(entries, "情绪", texts).get(pathOf("lin2023")).where, "fulltext");
+});
+
+test("the citation scope searches the details only, not the texts", () => {
+  assert.equal(searchLibrary(entries, "CCR", texts, "citation").size, 0, "only abstracts and full texts mention it");
+  const found = searchLibrary(entries, "values", texts, "citation");
+  assert.equal(found.get(pathOf("sagiv2022")).where, "metadata");
+  assert.equal(found.has(pathOf("schwartz2012")), searchLibrary(entries, "values", new Map()).has(pathOf("schwartz2012")), "as without texts");
+  assert.equal(searchLibrary(entries, "情绪", texts, "citation").has(pathOf("lin2023")), false);
+  assert.equal(searchesTextIn("citation", "values"), false);
+  assert.equal(searchesTextIn("all", "values"), true);
 });
 
 test("the words of a text search must be in one paragraph", () => {

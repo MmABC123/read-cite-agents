@@ -4,6 +4,9 @@ export const DEFAULT_SETTINGS = {
   modules: {},
   // Which viewer opens reference PDFs: "reader" (Read Cite + Agents) or "obsidian".
   pdfViewer: "reader",
+  // What the library's search box looks through: "all" (details, abstracts, full texts) or
+  // "citation" (the details only: authors, year, journal, title…).
+  librarySearchScope: "all",
   // The AI for chat, paper Q&A and structured tasks (see src/ai/providers.js): ChatGPT (the user's
   // ChatGPT plan, after Continue with ChatGPT) by default, an API key for OpenAI or OpenRouter,
   // Claude Code or Codex.

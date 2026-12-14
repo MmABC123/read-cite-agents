@@ -1084,6 +1084,32 @@ button.rca-history-foot-delete svg {
   background: var(--background-primary);
   border-color: var(--background-modifier-border-hover);
 }
+/* All / Citation info: what the search box looks through. */
+.rca-lib-scope {
+  background: var(--background-secondary);
+  border-radius: var(--mms-radius-pill);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+}
+.rca-lib-toolbar .rca-lib-scope button {
+  background: transparent;
+  border-radius: var(--mms-radius-pill);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: 3px var(--mms-space-m);
+}
+.rca-lib-toolbar .rca-lib-scope button:hover {
+  color: var(--text-normal);
+}
+.rca-lib-toolbar .rca-lib-scope button.is-active {
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+}
 .rca-lib-toolbar select.rca-lib-evidence {
   background-color: transparent;
   box-shadow: none;

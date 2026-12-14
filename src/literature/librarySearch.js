@@ -2,7 +2,8 @@
 // DOI, keywords, citekey), else by its abstract, else by its full text (the Markdown converted
 // from its PDF or Word file). Metadata matches as you type, at the start of words; the abstract
 // and full text are searched paragraph by paragraph with the Agent's search (textSearch.js), so
-// all the words must be in one paragraph, and a word finds its other forms.
+// all the words must be in one paragraph, and a word finds its other forms. The "citation" scope
+// searches the metadata only, for an author, a journal or a year without the papers that cite them.
 
 import { searchClauses, searchDocuments } from "../agent/textSearch.js";
 import { metadataText, queryTerms, termMatcher } from "./entries.js";
@@ -17,10 +18,15 @@ export function searchesText(query) {
   return value.length >= 3 || (CJK.test(value) && value.length >= 2);
 }
 
-// entries: the references; texts: citekey → { abstract, body }.
+export const SEARCH_SCOPES = ["all", "citation"];
+
+// Whether the abstracts and full texts are read for this query.
+export const searchesTextIn = (scope, query) => scope !== "citation" && searchesText(query);
+
+// entries: the references; texts: citekey → { abstract, body }; scope: "all" or "citation".
 // → Map of note path → { where: "metadata" }
 //                   | { where: "abstract" | "fulltext", paragraphs, pages, snippet, page }
-export function searchLibrary(entries, query, texts = new Map()) {
+export function searchLibrary(entries, query, texts = new Map(), scope = "all") {
   const matches = new Map();
   const matchers = queryTerms(query).map(termMatcher);
   if (matchers.length === 0) return matches;
@@ -30,7 +36,7 @@ export function searchLibrary(entries, query, texts = new Map()) {
     if (matchers.every((matches) => matches(haystack))) matches.set(entry.file.path, { where: "metadata" });
     else rest.push(entry);
   }
-  if (!searchesText(query)) return matches;
+  if (!searchesTextIn(scope, query)) return matches;
   try {
     searchClauses(query);
   } catch {
