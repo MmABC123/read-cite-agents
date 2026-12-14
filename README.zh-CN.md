@@ -29,6 +29,8 @@
 
 ## 看看它怎么用
 
+▶ **75 秒介绍视频：**[B 站](https://www.bilibili.com/video/BV1vrCXzTEC9/) · [YouTube](https://youtu.be/wbcoir139xQ)
+
 ### Read：选中一段，直接问 AI
 
 选中一段，点 Ask，AI 会结合整篇论文用平白的话回答。点一下页码就能看到原文。

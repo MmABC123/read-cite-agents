@@ -29,6 +29,8 @@ Your references, PDFs and notes are plain files in your vault.
 
 ## See it work
 
+▶ **Watch the 75-second overview:** [YouTube](https://youtu.be/wbcoir139xQ) · [Bilibili](https://www.bilibili.com/video/BV1vrCXzTEC9/)
+
 ### Read: ask AI about any passage
 
 Select a passage, choose Ask, and get a plain-words answer from the whole paper. Click a page to see the source.
