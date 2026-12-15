@@ -92,4 +92,4 @@ Read Cite + Agents is free, and it has no account or payment of its own. If it h
 
 Read Cite + Agents is under the MIT License (see [`LICENSE`](LICENSE)). `main.js` also bundles citeproc-js (CPAL 1.0 or AGPL 3.0), CSL styles and locales (CC BY-SA 3.0; the APA style is modified), fflate, pinyin-pro and yaml; the full notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Customizing the plugin, what an update keeps, keeping your own copy without updates, and building it from source: [Customizing, updates and development](docs/development.md).
+Changing the plugin with your own coding AI (Settings → Make it work your way), what an update keeps, keeping your own copy without updates, and building it from source: [Customizing, updates and development](docs/development.md).

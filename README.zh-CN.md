@@ -92,4 +92,4 @@ Read Cite + Agents 免费使用，没有自己的账号或付费。如果它对�
 
 Read Cite + Agents 采用 MIT 许可证（见 [`LICENSE`](LICENSE)）。`main.js` 还打包了 citeproc-js（CPAL 1.0 或 AGPL 3.0）、CSL 格式和语言文件（CC BY-SA 3.0；APA 格式有改动）、fflate、pinyin-pro 和 yaml；完整的许可声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
-修改插件、更新会保留什么、保留自己的版本不再更新、从源码构建：见[自定义、更新与开发](docs/development.zh-CN.md)。
+用你自己的写代码 AI 修改插件（Settings → Make it work your way）、更新会保留什么、保留自己的版本不再更新、从源码构建：见[自定义、更新与开发](docs/development.zh-CN.md)。

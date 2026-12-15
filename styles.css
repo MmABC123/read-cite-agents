@@ -4723,3 +4723,39 @@ button.rca-style-ai-found {
   color: var(--text-normal);
   user-select: text;
 }
+
+/* "Make it work your way" on the settings page: a card in the accent colour, with a button that
+   copies instructions for the user's coding AI. */
+.rca-customize-card {
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--mms-radius-l);
+  background: hsla(var(--interactive-accent-hsl), 0.06);
+  padding: var(--size-4-3, 12px) var(--size-4-4, 16px);
+  margin: var(--size-4-4, 16px) 0;
+}
+.rca-customize-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2, 8px);
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+}
+.rca-customize-icon {
+  display: inline-flex;
+  color: var(--interactive-accent);
+}
+.rca-customize-text {
+  margin: var(--size-4-2, 8px) 0 var(--size-4-3, 12px);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.rca-customize-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2, 8px);
+}
+.rca-customize-link {
+  margin-left: var(--size-4-1, 4px);
+  font-size: var(--font-ui-small);
+}

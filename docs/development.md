@@ -14,6 +14,8 @@ An update from Obsidian replaces `main.js`, `manifest.json` and `styles.css` in 
 | `main.js` or `styles.css` in the plugin's folder | **Replaced, and your edits are lost** |
 | Your own build from a fork, still with the id `rca` | **Replaced** by the release once its version is higher |
 
+**The quick way: let an AI change it.** Under Settings → Make it work your way, click **Copy instructions for your AI** (or run the command "Change this plugin with AI: copy instructions"), paste them into Claude Code, Codex or another coding AI, and add what you want changed. The instructions tell it to take the source of the version you have, change `src/`, test and build it, and install the result as your own copy (`rca-custom`, as in "Keep your own copy, without updates" below), without touching your notes, settings or conversations. Then turn the original off and your copy on. If the change would help others too, **Suggest it to everyone** opens a new issue here.
+
 To change the code, fork this repository and keep your changes as commits on top of it. When a new version comes out, pull it into your fork, resolve any conflicts and build again. If you give your build a different `id` in `manifest.json`, Obsidian treats it as a separate plugin: updates from here never touch it, and it doesn't get them either. If your change would help others too, open an issue or a pull request, so it can go into the plugin itself and you don't have to carry it.
 
 Each version reads the notes and settings written by earlier versions. When a release changes what it writes (a new frontmatter format, a renamed setting), its release notes say so.

@@ -6,6 +6,7 @@ import { renderConnectorSettings } from "./settings/connector.js";
 import { renderFulltextOptions, renderFulltextSettings } from "./settings/fulltext.js";
 import { renderLibrarySettings } from "./settings/library.js";
 import { renderReaderSettings } from "./settings/reader.js";
+import { renderCustomizeCard } from "./settings/customize.js";
 import { createChecks, renderStatus } from "./settings/status.js";
 import { renderWordSettings } from "./settings/word.js";
 
@@ -31,7 +32,7 @@ const ADVANCED = [
 // The settings page, from what needs attention to what is rarely changed:
 //   the reload notice (after a feature was switched), the status of each feature that is on,
 //   each feature's setup, Reading (the PDF viewer and highlight colours), the feature switches,
-//   and Advanced (folded).
+//   "Make it work your way" (changing the plugin with a coding AI), and Advanced (folded).
 export class RcaSettingTab extends PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
@@ -55,6 +56,7 @@ export class RcaSettingTab extends PluginSettingTab {
     }
     renderReaderSettings(containerEl.createDiv({ cls: "rca-settings-section" }), context);
     this.renderFeatures(containerEl.createDiv({ cls: "rca-settings-section" }));
+    renderCustomizeCard(containerEl.createDiv({ cls: "rca-settings-section" }), context);
     this.group(containerEl, {
       id: "advanced",
       name: "Advanced",

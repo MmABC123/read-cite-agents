@@ -8,11 +8,17 @@ import { filesInFolder, isInsideFolder } from "./paths.js";
 import { hasCurrentProfile } from "./literature/searchProfile.js";
 import { citationLinksSummary, updateCitationLinks } from "./literature/citationLinks.js";
 import { RCA_ICON, registerRcaIcon } from "./ui/logo.js";
+import { copyCustomizeInstructions } from "./ui/settings/customize.js";
 
 // The plugin's commands and ribbon icons: the reference library's always, each module's while it
 // is on (modules.js).
 export function registerCommands(plugin) {
     const on = (id) => plugin.isEnabled(id);
+    plugin.addCommand({
+      id: "copy-customize-instructions",
+      name: "Change this plugin with AI: copy instructions",
+      callback: () => void copyCustomizeInstructions(plugin)
+    });
     plugin.addCommand({
       id: "show-reference-panel",
       name: "Show the reference panel",

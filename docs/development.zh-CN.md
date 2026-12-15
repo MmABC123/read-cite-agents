@@ -14,6 +14,8 @@
 | 插件文件夹里的 `main.js` 或 `styles.css` | **被替换，你的修改会丢失** |
 | 你从 fork 自己构建、id 仍为 `rca` 的版本 | 发布版版本号更高时**被替换** |
 
+**最快的办法：让 AI 来改。** 在 Settings → Make it work your way 里点 **Copy instructions for your AI**（也可以运行命令 "Change this plugin with AI: copy instructions"），把复制下来的指令粘贴到 Claude Code、Codex 或其他写代码的 AI 里，再补一句你想改什么。这段指令会让 AI 取你所装版本的源码，在 `src/` 里修改、测试并构建，然后装成你自己的副本（`rca-custom`，做法见下面的"保留自己的版本，不再更新"），不会动你的笔记、设置和对话。之后关掉原插件、打开你的副本即可。如果这个改动对别人也有用，点 **Suggest it to everyone** 会在这里新建一个 issue。
+
 要改代码，请 fork 这个仓库，把你的修改作为提交放在它之上。新版本发布后，把它合并进你的 fork，解决冲突后重新构建。如果你在 `manifest.json` 里给自己的构建换一个 `id`，Obsidian 会把它当作另一个插件：这里的更新永远不会覆盖它，它也收不到这些更新。如果你的修改对别人也有用，欢迎提 issue 或 pull request，这样它可以进入插件本身，你也就不用一直自己维护。
 
 每个版本都能读取早期版本写下的笔记和设置。如果某个版本改变了写入的内容（新的 frontmatter 格式、改名的设置），它的发布说明会写明。
