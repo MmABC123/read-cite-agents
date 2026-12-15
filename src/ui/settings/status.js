@@ -1,7 +1,7 @@
-import { existsSync } from "fs";
 import { detectCli } from "../../ai/cli.js";
 import { aiProvider, providerConfig } from "../../ai/providers.js";
 import { mcpSetup } from "../../mcp/codex.js";
+import { checkDoclingPython, keepFoundDocling } from "../../pdf/docling.js";
 import { RENEW_WITHIN_DAYS, isCertificateTrusted } from "../../word/certificate.js";
 import { spinner } from "../busy.js";
 
@@ -56,12 +56,14 @@ const STATUS = [
     feature: "fulltext",
     name: "Full text",
     async check(plugin) {
-      const python = String(plugin.settings.doclingPythonPath || "").trim();
-      if (!python) return { state: "warn", text: "Docling's Python isn't set" };
-      if (python.includes("/") || python.includes("\\")) {
-        if (!existsSync(python)) return { state: "warn", text: `No Python at ${python}` };
+      const result = await checkDoclingPython(plugin);
+      if (result.version && result.found) {
+        // Found where the guide installs it: kept, as a conversion would.
+        await keepFoundDocling(plugin, result);
       }
-      return { state: "ok", text: "Docling's Python is set" };
+      if (result.version) return { state: "ok", text: `Docling ${result.version}` };
+      if (!result.python) return { state: "warn", text: "Docling not found: see How to install Docling" };
+      return { state: "warn", text: "Docling's Python doesn't work: click Test" };
     }
   },
   {

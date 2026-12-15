@@ -4716,3 +4716,10 @@ button.rca-style-ai-found {
     opacity: 1;
   }
 }
+
+/* The result of Test under a setting's description (Docling's Python). */
+.rca-setting-result {
+  margin-top: var(--size-4-1, 4px);
+  color: var(--text-normal);
+  user-select: text;
+}

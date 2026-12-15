@@ -1,10 +1,12 @@
 import * as childProcess from "child_process";
+import { doclingHint, explainDoclingError } from "./doclingHelp.js";
 
 // Spawns the bundled Docling converter.py and streams its newline-delimited JSON events
 // (progress/success/error), and resolves with the success event.
-function runConverter({ pythonPath, args, onProgress, signal }) {
+// Errors that say what to do are put that way (doclingHint).
+function runConverter({ pythonPath, args, env, onProgress, signal }) {
   return new Promise((resolve, reject) => {
-    const child = childProcess.spawn(pythonPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = childProcess.spawn(pythonPath, args, { stdio: ["ignore", "pipe", "pipe"], env });
     let stdoutBuffer = "";
     let stderrBuffer = "";
     let settled = false;
@@ -37,15 +39,15 @@ function runConverter({ pythonPath, args, onProgress, signal }) {
         try { event = JSON.parse(line); } catch { continue; }
         if (event.type === "progress" && onProgress) onProgress(event.message || "");
         else if (event.type === "success") finish(resolve, event);
-        else if (event.type === "error") finish(reject, new Error(event.message || "Docling conversion failed."));
+        else if (event.type === "error") finish(reject, new Error(doclingHint(event.message, pythonPath) || event.message || "Docling conversion failed."));
       }
     });
     child.stderr.on("data", (chunk) => { stderrBuffer += chunk.toString(); });
-    child.on("error", (error) => finish(reject, new Error(`Could not start Docling Python: ${error.message}`)));
+    child.on("error", (error) => finish(reject, new Error(explainDoclingError(error.message, pythonPath))));
     child.on("close", (code) => {
       if (settled) return;
       if (code === 0) finish(resolve, {});
-      else finish(reject, new Error(stderrBuffer.trim().slice(-1600) || `Docling conversion exited with code ${code}.`));
+      else finish(reject, new Error(stderrBuffer.trim() ? explainDoclingError(stderrBuffer.trim().slice(-1600), pythonPath) : `Docling conversion exited with code ${code}.`));
     });
   });
 }
@@ -54,12 +56,13 @@ function runConverter({ pythonPath, args, onProgress, signal }) {
 // ocr "auto" the converter checks each page and reads it the best way it allows, OCRing only the
 // pages that need it; "always" OCRs every page. Resolves with { output, pages, ocr, ocr_pages,
 // reread_pages (read with pypdfium2 instead of Docling's own reader), check_pages (still unusable) }.
-export function runFulltextConversion({ pythonPath, scriptPath, inputPath, outputPath, ocr = "auto", formulas = true, onProgress, signal }) {
+export function runFulltextConversion({ pythonPath, scriptPath, inputPath, outputPath, ocr = "auto", formulas = true, env, onProgress, signal }) {
   const args = [scriptPath, "--input", inputPath, "--fulltext", outputPath, "--ocr", ocr];
   if (formulas) args.push("--recognize-formulas");
-  return runConverter({ pythonPath, args, onProgress, signal });
+  return runConverter({ pythonPath, args, env, onProgress, signal });
 }
 
+// Whether Docling can be loaded in this Python → its version; rejects with what is wrong.
 export function testDoclingPython(pythonPath) {
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(pythonPath, [
@@ -70,10 +73,10 @@ export function testDoclingPython(pythonPath) {
     let stderr = "";
     child.stdout.on("data", (chunk) => { stdout += chunk; });
     child.stderr.on("data", (chunk) => { stderr += chunk; });
-    child.on("error", (error) => reject(new Error(`Could not start Python: ${error.message}`)));
+    child.on("error", (error) => reject(new Error(explainDoclingError(error.message, pythonPath))));
     child.on("close", (code) => {
       if (code !== 0) {
-        reject(new Error(stderr.trim().slice(-800) || "Docling is not installed in this Python."));
+        reject(new Error(stderr.trim() ? explainDoclingError(stderr.trim().slice(-1600), pythonPath) : "Docling is not installed in this Python."));
         return;
       }
       const version = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).pop() || "installed";

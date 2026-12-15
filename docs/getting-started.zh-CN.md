@@ -56,22 +56,47 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 
 **设置步骤。**
 
-1. 确认你有 Python 3。macOS 上在终端输入 `python3 --version` 就能看到；没有的话从 [python.org](https://www.python.org/downloads/) 安装。Docling 支持哪些版本，见它的[安装页面](https://docling-project.github.io/docling/installation/)。
-2. 把 Docling 装在一个单独的文件夹里（"虚拟环境"），和电脑上其他 Python 软件分开：
+1. **Python 3。** Docling 需要 Python 3.9 或更新的版本，3.10 到 3.12 最稳妥（详见 [Docling 的安装页面](https://docling-project.github.io/docling/installation/)）。在终端输入 `python3 --version` 可以看到你的版本（Windows 上在命令提示符里输入 `py --version`）。如果没有 Python，或者版本太旧，从 [python.org](https://www.python.org/downloads/) 安装。在 Mac 上，第一次运行 `python3` 时系统可能提示安装 Apple 的命令行开发者工具：点安装即可，也可以改为从 python.org 安装 Python。
+2. **安装 Docling**，装在一个单独的文件夹里（"虚拟环境"），和电脑上其他 Python 软件分开。在终端里依次运行：
 
    ```bash
    python3 -m venv ~/docling-env
-   ~/docling-env/bin/pip install docling
    ```
 
-   Windows 上：`py -m venv %USERPROFILE%\docling-env`，然后 `%USERPROFILE%\docling-env\Scripts\pip install docling`。
-3. 获取这个 Python 的完整路径（插件需要完整路径，`~` 不行）：
+   ```bash
+   ~/docling-env/bin/python -m pip install --upgrade pip
+   ```
+
+   ```bash
+   ~/docling-env/bin/python -m pip install docling
+   ```
+
+   Windows 上，在命令提示符里依次运行：`py -m venv %USERPROFILE%\docling-env`，然后 `%USERPROFILE%\docling-env\Scripts\python -m pip install --upgrade pip`，然后 `%USERPROFILE%\docling-env\Scripts\python -m pip install docling`。这一步要下载几个 GB，可能需要几分钟。在中国大陆，请看下面的 **在中国大陆**。
+3. **连接到插件。** 在 Settings → Full text (Docling) 里，Docling's Python 留空，点 **Test**。插件会在 `~/docling-env`（以及常见的 Python 安装位置）里找，自动填好路径，并显示 "✓ Found Docling … it's ready"。如果你把 Docling 装在了别处，就填那个 Python 的完整路径再点 Test；下面这条命令会打印出路径：
 
    ```bash
    ~/docling-env/bin/python -c "import sys; print(sys.executable)"
    ```
 
-4. 把路径粘贴到 Settings → Full text (Docling) → Docling's Python，点 Test。显示 "✓ Docling … is ready" 就说明可以用了。
+   （Windows 上：`%USERPROFILE%\docling-env\Scripts\python -c "import sys; print(sys.executable)"`。）
+
+第一次转换会慢一些：Docling 这时下载它的模型（几百 MB，只下载一次）。
+
+**在中国大陆。** 有两处下载可能很慢或失败：安装时从 PyPI 下载，以及 Docling 从 Hugging Face（`huggingface.co`）下载模型。
+- 安装时改用 PyPI 镜像，例如清华大学的：`~/docling-env/bin/python -m pip install docling -i https://pypi.tuna.tsinghua.edu.cn/simple`。
+- 模型方面，在第一次转换之前，到 Settings → Advanced → Full text → Model download address 填一个 Hugging Face 镜像，例如 `https://hf-mirror.com`。Docling 就会从那里下载模型；下载完之后，这个地址就用不到了。
+
+**如果用不了。** 点 Test 或者转换失败时，插件会说明出了什么问题、该怎么办：
+
+| 提示里说 | 怎么办 |
+|---|---|
+| There is no Python at … | 路径不对。清空这一栏再点 Test，或者用第 3 步的命令复制路径。 |
+| Docling isn't installed in this Python | 填的 Python 不是你装 Docling 的那个。运行提示里给出的命令，或者把路径改成 `~/docling-env/bin/python`。 |
+| Docling's install is incomplete | 之前的安装被中断了。运行提示里给出的命令。 |
+| Docling couldn't download its models | 检查网络，或者设置 Model download address（见上）。 |
+| This Python may be too old for Docling | 安装 Python 3.10 到 3.12，用它重新做第 2 步。 |
+
+如果 `pip install docling` 本身就失败了，先更新 pip（第 2 步的第二条命令）再试；如果提示 "No matching distribution"，通常是 Python 版本太旧或太新，Docling 不支持。
 
 **之后。** 此后添加的 PDF，无论是拖进来的还是用浏览器扩展保存的，都会自动转换。已有的文献，在文献库里选中它们，右键选 Convert to Markdown。转换完成后，参考面板里这条文献的状态会从 "PDF only" 变成 "full text"。
 

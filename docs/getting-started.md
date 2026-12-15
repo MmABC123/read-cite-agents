@@ -54,22 +54,47 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 
 **Set it up.**
 
-1. Make sure you have Python 3. On macOS, `python3 --version` in Terminal tells you; otherwise install it from [python.org](https://www.python.org/downloads/). Docling's [installation page](https://docling-project.github.io/docling/installation/) says which versions it supports.
-2. Install Docling in a folder of its own (a "virtual environment"), so it stays apart from other Python software:
+1. **Python 3.** Docling needs Python 3.9 or later; 3.10 to 3.12 are the safest choices ([Docling's installation page](https://docling-project.github.io/docling/installation/) has the details). See what you have in Terminal with `python3 --version` (on Windows, in Command Prompt: `py --version`). If there is none, or it is older, install one from [python.org](https://www.python.org/downloads/). On a Mac, the first `python3` may offer to install Apple's command line developer tools: accept, or install Python from python.org instead.
+2. **Install Docling** in a folder of its own (a "virtual environment"), so it stays apart from other Python software. In Terminal:
 
    ```bash
    python3 -m venv ~/docling-env
-   ~/docling-env/bin/pip install docling
    ```
 
-   On Windows: `py -m venv %USERPROFILE%\docling-env`, then `%USERPROFILE%\docling-env\Scripts\pip install docling`.
-3. Get the full path of that Python (the plugin needs the whole path; `~` won't do):
+   ```bash
+   ~/docling-env/bin/python -m pip install --upgrade pip
+   ```
+
+   ```bash
+   ~/docling-env/bin/python -m pip install docling
+   ```
+
+   On Windows, in Command Prompt: `py -m venv %USERPROFILE%\docling-env`, then `%USERPROFILE%\docling-env\Scripts\python -m pip install --upgrade pip`, then `%USERPROFILE%\docling-env\Scripts\python -m pip install docling`. This downloads a few gigabytes and can take several minutes. In mainland China, see **In mainland China** below.
+3. **Connect it.** In Settings → Full text (Docling), leave Docling's Python empty and click **Test**. The plugin looks in `~/docling-env` (and the usual Python installs), fills in the path, and shows "✓ Found Docling … it's ready". If you installed Docling somewhere else, enter that Python's full path and click Test; this command prints it:
 
    ```bash
    ~/docling-env/bin/python -c "import sys; print(sys.executable)"
    ```
 
-4. Paste the path into Settings → Full text (Docling) → Docling's Python, and click Test. "✓ Docling … is ready" means it works.
+   (On Windows: `%USERPROFILE%\docling-env\Scripts\python -c "import sys; print(sys.executable)"`.)
+
+The first conversion takes longer: Docling downloads its models then (a few hundred megabytes, once).
+
+**In mainland China.** Two downloads can be slow or fail there: the install, from PyPI, and Docling's models, from Hugging Face (`huggingface.co`).
+- Install from a PyPI mirror, such as Tsinghua University's: `~/docling-env/bin/python -m pip install docling -i https://pypi.tuna.tsinghua.edu.cn/simple`.
+- For the models, enter a Hugging Face mirror in Settings → Advanced → Full text → Model download address, such as `https://hf-mirror.com`, before the first conversion. Docling then downloads its models from there; once they are downloaded, the address is no longer needed.
+
+**If it doesn't work.** Test, and a conversion that fails, say what went wrong and what to do:
+
+| The message says | What to do |
+|---|---|
+| There is no Python at … | The path is wrong. Empty the field and click Test, or copy the path with the command in step 3. |
+| Docling isn't installed in this Python | The path is a different Python from the one you installed Docling in. Run the command the message shows, or set the path to `~/docling-env/bin/python`. |
+| Docling's install is incomplete | An install was interrupted. Run the command the message shows. |
+| Docling couldn't download its models | Check the internet connection, or set a Model download address (above). |
+| This Python may be too old for Docling | Install Python 3.10 to 3.12 and do step 2 again with it. |
+
+If `pip install docling` itself fails, update pip (the second command in step 2) and try again; "No matching distribution" usually means a Python that is too old or too new for Docling.
 
 **Then.** PDFs you add from now on, by dropping them or with the browser extension, are converted by themselves. For references you already have, select them in the library, right-click and choose Convert to Markdown. A reference's status in the reference panel changes from "PDF only" to "full text".
 

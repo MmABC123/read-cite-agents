@@ -4,7 +4,7 @@ import * as os from "os";
 import * as path from "path";
 import { REFERENCE_FULLTEXT_FOLDER } from "../constants.js";
 import { runFulltextConversion } from "../pdf/conversion.js";
-import { ensureConverterScript, resolveDoclingPython } from "../pdf/docling.js";
+import { doclingEnvironment, ensureConverterScript, resolveDoclingPython } from "../pdf/docling.js";
 import { attachmentKind, pdfLink } from "./attachments.js";
 import { yamlFrontmatter } from "./itemNote.js";
 import { updateCitationLinks } from "./citationLinks.js";
@@ -242,6 +242,7 @@ export class FulltextConverter {
         outputPath,
         ocr: job.ocr || "auto",
         formulas: this.plugin.settings.recognizeFormulas !== false,
+        env: doclingEnvironment(this.plugin),
         onProgress,
         signal
       });

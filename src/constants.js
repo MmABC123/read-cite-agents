@@ -50,6 +50,8 @@ export const DEFAULT_SETTINGS = {
   webSearchPaperChat: false,
   webSearchStyle: true,
   doclingPythonPath: "",
+  // Where Docling downloads its models from (HF_ENDPOINT), such as a mirror; empty: Hugging Face.
+  doclingModelEndpoint: "",
   pdfExtractImages: false,
   // Formulas become LaTeX in converted full texts. Papers
   // without formulas convert as fast as before; without it Docling drops formulas entirely.
