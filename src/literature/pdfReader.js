@@ -4,6 +4,7 @@ import { ConfirmModal } from "../ui/prompts.js";
 import { REVEAL_LABEL, revealInSystem } from "../util.js";
 import { AnnotationCommentModal } from "./annotationModal.js";
 import { ANNOTATION_COLORS, annotationColor, mergeRects, normalizeQuote, snapToWord } from "./annotations.js";
+import { pdfResources } from "./pdfDocument.js";
 import { buildPageIndex, findInPage, findQuote, normalizeQuery } from "./pdfSearch.js";
 import { positionAt, readingState, scrollTopFor } from "./pdfPosition.js";
 import { showBusy, showDone } from "../ui/busy.js";
@@ -271,7 +272,7 @@ export class PdfReaderView extends ItemView {
     try {
       this.pdfjs ??= await loadPdfJs();
       const data = new Uint8Array(await this.app.vault.readBinary(file));
-      const doc = await this.pdfjs.getDocument({ data }).promise;
+      const doc = await this.pdfjs.getDocument({ data, ...pdfResources() }).promise;
       if (token !== this.loadToken) {
         void doc.destroy();
         return;

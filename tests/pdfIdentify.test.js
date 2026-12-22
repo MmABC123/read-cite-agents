@@ -1,7 +1,7 @@
 // Sample data: the papers, people and DOIs here are made up (see tests/README.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkRecord, findPdfIdentifiers, identifyFromClues, inPdf, recordSources, textLines, titleCandidates } from "../src/literature/pdfIdentify.js";
+import { candidateText, checkRecord, findPdfIdentifiers, hasText, identifyFromClues, inPdf, readPdfClues, recordSources, textLines, titleCandidates, titleTogether } from "../src/literature/pdfIdentify.js";
 
 const line = (text, size = 10) => ({ text, size });
 const cluesTextOf = (clues) => clues.pages.flatMap((page) => page.lines.map((entry) => entry.text)).join("\n");
@@ -130,4 +130,96 @@ test("nothing fitting leaves it unidentified; a scan has no text", async () => {
   assert.equal(none.guessedTitle, "How Daily Routines Shape Value Priorities Over Time");
   const scan = await identifyFromClues({ metadata: [], pages: [{ lines: [line("at SOME UNIV LIBRARIES on February 17, 2015 journals.example.com Downloaded from", 5), line("from the Example Collections. All Rights Reserved.", 7)] }] }, { lookup: fakeLookup({}), search: async () => ({ ok: true, results: [] }) });
   assert.equal(scan.status, "no-text");
+});
+
+// A first page with the DOI in the top right corner, beside the title, and a section heading below.
+const at = (str, x, y, size, width = str.length * size * 0.5) => ({ str, transform: [size, 0, 0, size, x, y], width, height: size, hasEOL: false });
+const CORNER_ITEMS = [
+  at("Journal of Imaginary Psychology 00:00, Month 2021", 440, 700, 6.5),
+  at("DOI: 10.5555/jip.2021.0042", 440, 680, 7),
+  at("How Daily Routines Shape", 54, 678, 18),
+  at("Value Priorities Over Time", 54, 658, 18),
+  at("Jane Doe and Wei Zhang", 54, 620, 12),
+  ...Array.from({ length: 8 }, (_, index) => at("Numerous studies followed the values people hold and the structure of their days across many years", 54, 560 - index * 12, 10)),
+  at("Values and Their Structure", 54, 440, 12),
+  at("Values convey broad goals (Smith, 1973).", 54, 420, 10)
+];
+const CORNER = { title: "How Daily Routines Shape Value Priorities Over Time", metadata: [], pages: [{ lines: textLines(CORNER_ITEMS) }] };
+
+test("text beside the title is a line of its own, so its DOI and the title stay whole", () => {
+  assert.deepEqual(CORNER.pages[0].lines.slice(1, 4).map(({ text }) => text), ["DOI: 10.5555/jip.2021.0042", "How Daily Routines Shape", "Value Priorities Over Time"]);
+  assert.deepEqual(findPdfIdentifiers(CORNER).map(({ value }) => value), ["10.5555/jip.2021.0042"]);
+  assert.equal(textLines([at("Ordinary words", 54, 700, 10, 70), at("go on", 127, 700, 10, 25)]).length, 1);
+});
+
+test("the metadata's title comes first when the pages show it, a heading inside the text last", () => {
+  const titles = titleCandidates(CORNER, CORNER.title);
+  assert.equal(titles[0], CORNER.title);
+  assert.ok(titles.indexOf("Values and Their Structure") > 0);
+  assert.notEqual(titleCandidates(CORNER, "Some Template Name")[0], "Some Template Name");
+});
+
+test("a title's words must stand together", () => {
+  const text = "The values people hold differ. Their personal goals have a structure of their own.";
+  assert.ok(titleTogether("Personal values: Values and their structure", text) < 0.6);
+  assert.equal(titleTogether("Birds of a feather", "B IRDS OF A F EATHER: Homophily"), 1);
+  assert.ok(titleTogether("Universals in the content and structure of values", "the content and structure of the values in this study") < 0.85);
+  assert.equal(titleTogether("Emotion", "Emotional lives"), 0);
+});
+
+test("a work that only shares the topic is not taken for the PDF, nor confirmed without authors", async () => {
+  const book = { doi: "10.5555/book", title: "Personal Values: Values and Their Structure", authors: [], year: 2025, sources: ["Crossref"] };
+  const cited = { doi: "10.5555/heading", title: "Values and Their Structure", authors: ["Smith, Alan"], year: 1973, sources: ["Crossref"] };
+  const noDoi = { ...CORNER, title: "", pages: [{ lines: CORNER.pages[0].lines.filter(({ text }) => !/^DOI/.test(text)) }] };
+  const search = (results) => async () => ({ ok: true, results });
+  assert.equal((await identifyFromClues(noDoi, { lookup: fakeLookup({ [book.doi]: book }), search: search([book]) })).status, "unidentified");
+  const heading = await identifyFromClues(noDoi, { lookup: fakeLookup({ [cited.doi]: cited }), search: async (query) => ({ ok: true, results: query === cited.title ? [cited] : [] }) });
+  assert.equal(heading.status, "review");
+  assert.match(heading.notes[0], /heading inside the text/);
+  const anonymous = await identifyFromClues(CORNER, { lookup: fakeLookup({ "10.5555/jip.2021.0042": { ...RECORD, authors: [] } }), search: search([]) });
+  assert.equal(anonymous.status, "review");
+  assert.match(anonymous.how, /names no authors/);
+});
+
+test("a work found by its title needs a look when page 1 shows other years", async () => {
+  const old = { ...RECORD, year: 2009 };
+  const noDoi = { ...CORNER, pages: [{ lines: CORNER.pages[0].lines.filter(({ text }) => !/^DOI/.test(text)) }] };
+  const result = await identifyFromClues(noDoi, { lookup: fakeLookup({ [RECORD.doi]: old }), search: async () => ({ ok: true, results: [{ ...old, sources: ["OpenAlex"] }] }) });
+  assert.equal(result.status, "review");
+  assert.match(result.notes[0], /page 1 shows 2021/);
+});
+
+test("a download stamp repeated on every page is not text of the PDF's own", () => {
+  const stamp = { lines: [line("at SOME STATE UNIV LIBRARIES on February 17, 2015", 5), line("journals.example.com", 5), line("Downloaded from", 5)] };
+  assert.ok(!hasText({ metadata: [], pages: [stamp, stamp, stamp, stamp] }));
+});
+
+test("PDF.js gets the files Obsidian ships for it: Chinese PDFs need the character maps", async () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { value: { href: "app://obsidian.md/index.html" }, configurable: true });
+  try {
+    let options;
+    const doc = { numPages: 0, getMetadata: async () => ({}) };
+    await readPdfClues({ getDocument: (given) => { options = given; return { promise: Promise.resolve(doc), destroy() {} }; } }, new ArrayBuffer(4));
+    assert.equal(options.cMapUrl, "app://obsidian.md/lib/pdfjs/cmaps/");
+    assert.equal(options.cMapPacked, true);
+    assert.equal(options.standardFontDataUrl, "app://obsidian.md/lib/pdfjs/standard_fonts/");
+    assert.equal(options.wasmUrl, "app://obsidian.md/lib/pdfjs/wasm/");
+  } finally {
+    if (had) Object.defineProperty(globalThis, "location", had);
+    else delete globalThis.location;
+  }
+});
+
+test("a candidate is listed without the parts its record lacks", () => {
+  assert.equal(candidateText({ authors: [], year: "", title: "Examining Values", container: "Values and Culture" }), "No authors listed (no year). Examining Values. Values and Culture.");
+  assert.equal(candidateText({ authors: ["Doe, Jane", "Zhang, Wei"], year: 2021, title: "Do routines matter?", container: "" }), "Doe, Zhang (2021). Do routines matter?");
+});
+
+test("a work that fits but whose record can't be fetched is offered, not reported as missing", async () => {
+  const noDoi = { ...CORNER, pages: [{ lines: CORNER.pages[0].lines.filter(({ text }) => !/^DOI/.test(text)) }] };
+  const result = await identifyFromClues(noDoi, { lookup: async () => ({ ok: false, error: "Too many requests." }), search: async () => ({ ok: true, results: [{ ...RECORD, sources: ["OpenAlex"] }] }) });
+  assert.equal(result.status, "unidentified");
+  assert.match(result.notes[0], /fits this PDF, but its record couldn't be fetched: Too many requests/);
+  assert.equal(result.candidates.length, 1);
 });

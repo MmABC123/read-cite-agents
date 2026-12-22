@@ -81,6 +81,7 @@ export async function lookupIdentifier(identifier, { request = obsidianRequest, 
 async function lookupDoi(doi, request, email) {
   const response = await request({ url: `https://doi.org/${doiPath(doi)}`, headers: { Accept: "application/vnd.citationstyles.csl+json" } });
   if (response.status === 404) return { ok: false, error: "doi.org does not know this DOI." };
+  if (response.status === 429) return { ok: false, error: "The DOI service is getting too many requests. Try again in a minute." };
   if (response.json && typeof response.json === "object") {
     const data = cslToItemData(response.json);
     let abstract = cleanMarkup(response.json.abstract || "").replace(/^abstract\s*/i, "");
@@ -445,8 +446,23 @@ function compact(data) {
   return Object.fromEntries(Object.entries(data).filter(([, value]) => !(value === "" || value === undefined || value === null || (Array.isArray(value) && value.length === 0))));
 }
 
+const RETRY_WAITS = [1500, 4000];
+
+// A request asked again, twice at most, when doi.org or Crossref answers that it gets too many at
+// once (several PDFs being identified). Others' limits are daily quotas: waiting doesn't help.
+export async function patiently(url, send, wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))) {
+  let response = await send();
+  if (!/^https:\/\/(doi\.org|api\.crossref\.org)\//.test(url)) return response;
+  for (const ms of RETRY_WAITS) {
+    if (response.status !== 429) break;
+    await wait(ms);
+    response = await send();
+  }
+  return response;
+}
+
 async function obsidianRequest({ url, headers = {} }) {
-  const response = await requestUrl({ url, headers, throw: false });
+  const response = await patiently(url, () => requestUrl({ url, headers, throw: false }));
   let json = null;
   try {
     json = response.json;

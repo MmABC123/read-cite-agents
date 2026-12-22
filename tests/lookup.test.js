@@ -13,8 +13,7 @@ import {
   rankSearchResults,
   rebuildInvertedIndex,
   searchWorks,
-  toIsbn13
-} from "../src/literature/lookup.js";
+  toIsbn13, patiently } from "../src/literature/lookup.js";
 import { citekeyBase } from "../src/literature/citekeys.js";
 
 test("identifiers are found in messy pasted text", () => {
@@ -173,4 +172,16 @@ test("text that is only a DOI or ISBN is looked up without the AI; anything more
   assert.equal(soleIdentifier("the 2021 meta-analysis, 10.1037/0022-3514.84.1.97"), null);
   assert.equal(soleIdentifier("10.1037/0022-3514.84.1.97 and 10.1146/annurev-psych-020821-125100"), null);
   assert.equal(soleIdentifier("https://example.org/paper"), null);
+});
+
+test("doi.org and Crossref are asked again when they get too many requests, others are not", async () => {
+  const waits = [];
+  const wait = async (ms) => { waits.push(ms); };
+  const answers = (...statuses) => async () => ({ status: statuses.length > 1 ? statuses.shift() : statuses[0] });
+  assert.equal((await patiently("https://doi.org/10.5555/x", answers(429, 200), wait)).status, 200);
+  assert.equal(waits.length, 1);
+  assert.equal((await patiently("https://api.crossref.org/works?x", answers(429), wait)).status, 429);
+  assert.equal(waits.length, 3);
+  assert.equal((await patiently("https://www.googleapis.com/books/v1/volumes?q=x", answers(429, 200), wait)).status, 429);
+  assert.equal(waits.length, 3);
 });

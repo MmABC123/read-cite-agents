@@ -3,7 +3,7 @@ import { formatCreatorsShort } from "./entries.js";
 import { findDuplicates } from "./importFormats.js";
 import { ItemEditorModal } from "./itemEditor.js";
 import { lookupIdentifier, searchWorks } from "./lookup.js";
-import { aiText, checkRecord, cluesText, findSamePdf, identifyFromClues, inPdf, readPdfClues, recordSources, sha256 } from "./pdfIdentify.js";
+import { aiText, candidateText, checkRecord, cluesText, findSamePdf, identifyFromClues, inPdf, readPdfClues, recordSources, sha256 } from "./pdfIdentify.js";
 import { referenceAi } from "./referenceAiEnv.js";
 import { toSentenceCase } from "./titleCase.js";
 import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
@@ -209,7 +209,7 @@ export class AddFromPdfModal extends Modal {
     for (const candidate of row.result.candidates) {
       if (candidate.doi && candidate.doi === row.result.data?.doi) continue;
       const item = list.createDiv({ cls: "rca-pdf-add-candidate" });
-      item.createSpan({ text: `${candidate.authors.slice(0, 3).map((name) => name.split(",")[0]).join(", ")}${candidate.authors.length > 3 ? " et al." : ""} (${candidate.year}). ${candidate.title}. ${candidate.container || ""}` });
+      item.createSpan({ text: candidateText(candidate) });
       const use = item.createEl("a", { cls: "rca-editor-link", text: "Use this one" });
       use.onclick = () => void this.useCandidate(row, candidate);
     }
@@ -224,11 +224,11 @@ export class AddFromPdfModal extends Modal {
     const check = checkRecord(found.data, row.clues);
     row.result = {
       ...row.result,
-      status: check.fits ? "verified" : "review",
+      status: check.confirmed ? "verified" : "review",
       data: found.data,
       abstract: found.abstract || "",
       source: found.source,
-      how: check.fits ? `you chose it; checked against the PDF's text` : "you chose it; it only partly matches the PDF",
+      how: check.confirmed ? "you chose it; checked against the PDF's text" : check.fits ? "you chose it; its title is in the PDF, but the record names no authors to check" : "you chose it; it only partly matches the PDF",
       notes: check.notes,
       sources: recordSources(found.data, row.clues)
     };
