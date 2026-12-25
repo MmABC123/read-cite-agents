@@ -298,10 +298,11 @@ function familyName(name) {
   return text.includes(",") ? text.split(",")[0].trim() : /[㐀-鿿]/.test(text) ? text : text.split(/\s+/).pop();
 }
 
-// Whether a record ({ title, authors, editors, year }) is the work in the PDF.
+// Whether a record ({ title, authors, editors, year }) is the work in the PDF. firstYear: the year
+// it was first online, when that is not the record's (lookupIdentifier): its PDF may show either.
 // → { fits, confirmed (fits, and an author is there: a record without authors only fits), partly,
 //     unreadable, titleScore, authorFound (null without authors), pdfYears, otherYear, notes }
-export function checkRecord(record, clues) {
+export function checkRecord(record, clues, { firstYear = null } = {}) {
   const haystack = cluesText(clues);
   const title = String(record.title || "");
   const main = title.split(/[:?：？]\s*/)[0];
@@ -319,11 +320,12 @@ export function checkRecord(record, clues) {
   const pdfYears = Array.from(new Set((pageOne.match(/\b(19[5-9]\d|20\d{2})\b/g) || []).map(Number)));
   const year = Number(record.year) || null;
   const notes = [];
-  const otherYear = Boolean(year) && pdfYears.length > 0 && !pdfYears.some((value) => Math.abs(value - year) <= 1);
+  const near = pdfYears.filter((value) => Math.abs(value - year) <= 1 || value === firstYear);
+  const otherYear = Boolean(year) && pdfYears.length > 0 && near.length === 0;
   if (otherYear) {
     notes.push(`The record's year is ${year}, but page 1 shows ${pdfYears.slice(0, 3).join(", ")}.`);
   } else if (year && pdfYears.length > 0 && !pdfYears.includes(year)) {
-    notes.push(`The record's year is ${year}; page 1 shows ${pdfYears.filter((value) => Math.abs(value - year) <= 1).join(", ")} (online-first and issue years often differ).`);
+    notes.push(`The record's year is ${year}; page 1 shows ${near.join(", ")} (online-first and issue years often differ).`);
   }
   // A Chinese title against a PDF whose Chinese can't be extracted (fonts without a character map):
   // nothing to check it against, which is not the same as not matching.
@@ -410,7 +412,7 @@ export async function identifyFromClues(clues, { lookup, search }) {
   for (const identifier of identifiers.slice(0, MAX_LOOKUPS)) {
     const result = await lookup(identifier);
     if (!result.ok) continue;
-    const check = checkRecord(result.data, clues);
+    const check = checkRecord(result.data, clues, result);
     if (check.confirmed) return verified(result, `${identifierText(identifier)} from ${identifier.where}, checked against the PDF's text`, check, identifier);
     if (check.fits || check.partly) partial ||= { result, check, identifier };
     else notes.push(`${identifierText(identifier)} (${identifier.where}) is another work: “${shorten(result.data.title)}”.`);
@@ -439,7 +441,7 @@ export async function identifyFromClues(clues, { lookup, search }) {
     const [best] = fitting;
     const result = await lookup({ kind: "doi", value: best.doi });
     if (result.ok) {
-      const check = checkRecord(result.data, clues);
+      const check = checkRecord(result.data, clues, result);
       if (check.confirmed) {
         const answer = verified(result, `found by its title at ${best.sources.join(" and ")}, checked against the PDF's text`, check);
         if (fitting.length > 1) {

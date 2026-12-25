@@ -221,7 +221,7 @@ export class AddFromPdfModal extends Modal {
       new Notice(found.error, 6000);
       return;
     }
-    const check = checkRecord(found.data, row.clues);
+    const check = checkRecord(found.data, row.clues, found);
     row.result = {
       ...row.result,
       status: check.confirmed ? "verified" : "review",

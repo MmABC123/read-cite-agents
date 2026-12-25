@@ -57,6 +57,11 @@ test("a record fits when its title and an author are in the PDF", () => {
   assert.ok(!checkRecord({ ...RECORD, authors: ["Brown, Kim"] }, ARTICLE).fits, "the right title by other authors is another work");
   assert.match(checkRecord({ ...RECORD, year: 2015 }, ARTICLE).notes[0], /page 1 shows 2021/);
   assert.match(checkRecord({ ...RECORD, year: 2020 }, ARTICLE).notes[0], /online-first/);
+  const later = { ...RECORD, year: 2023 };
+  assert.ok(checkRecord(later, ARTICLE).otherYear);
+  const early = checkRecord(later, ARTICLE, { firstYear: 2021 });
+  assert.ok(!early.otherYear, "a PDF from before the issue shows the online-first year");
+  assert.match(early.notes[0], /page 1 shows 2021 \(online-first/);
 });
 
 test("affiliation marks glued to names don't hide the authors", () => {

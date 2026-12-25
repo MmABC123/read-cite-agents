@@ -237,7 +237,7 @@ export async function identifyPage(page, { lookup, search }) {
     tried.add(key);
     const found = await lookup(identifier);
     if (!found.ok) return null;
-    const check = checkRecord(found.data, clues);
+    const check = checkRecord(found.data, clues, found);
     if (check.fits) {
       const { data, filled } = fillFromPage(found.data, pageData);
       return result("verified", { data, filled, abstract: found.abstract || parsed.abstract, how, notes: [...notes, ...check.notes] });

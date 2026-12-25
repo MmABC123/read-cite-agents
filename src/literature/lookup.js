@@ -78,19 +78,31 @@ export async function lookupIdentifier(identifier, { request = obsidianRequest, 
   }
 }
 
+function requestDoi(doi, request) {
+  return request({ url: `https://doi.org/${doiPath(doi)}`, headers: { Accept: "application/vnd.citationstyles.csl+json" } });
+}
+
+// firstYear: the year an article was first online, when that is not its issue's; its PDF may show
+// that one.
+function doiRecord(csl) {
+  const data = cslToItemData(csl);
+  const firstYear = yearOf(csl.issued);
+  return { data, ...(firstYear && firstYear !== data.year ? { firstYear } : {}) };
+}
+
 async function lookupDoi(doi, request, email) {
-  const response = await request({ url: `https://doi.org/${doiPath(doi)}`, headers: { Accept: "application/vnd.citationstyles.csl+json" } });
+  const response = await requestDoi(doi, request);
   if (response.status === 404) return { ok: false, error: "doi.org does not know this DOI." };
   if (response.status === 429) return { ok: false, error: "The DOI service is getting too many requests. Try again in a minute." };
   if (response.json && typeof response.json === "object") {
-    const data = cslToItemData(response.json);
+    const record = doiRecord(response.json);
     let abstract = cleanMarkup(response.json.abstract || "").replace(/^abstract\s*/i, "");
     let abstractSource = abstract ? "Crossref" : "";
     if (!abstract) {
       abstract = await openAlexAbstract(doi, request, email);
       if (abstract) abstractSource = "OpenAlex";
     }
-    return { ok: true, data, abstract, source: "doi.org", abstractSource };
+    return { ok: true, ...record, abstract, source: "doi.org", abstractSource };
   }
   if (/题名|多重解析/.test(response.text || "")) {
     const data = cnkiResolverToItemData(response.text, doi);
@@ -288,7 +300,7 @@ export function cslToItemData(csl) {
 }
 
 // The CSL-JSON variables cslToFlat reads (the import preview lists the others as not imported).
-export const CSL_VARIABLES = ["type", "genre", "subtype", "title", "subtitle", "author", "editor", "translator", "issued", "published-print", "published-online",
+export const CSL_VARIABLES = ["type", "genre", "subtype", "title", "subtitle", "author", "editor", "translator", "issued", "published-print", "published-online", "journal-issue",
   "container-title", "volume", "volume-title", "number-of-volumes", "edition", "collection-title", "collection-number", "original-date", "version",
   "event-title", "event", "event-place", "number", "accessed", "issue", "page", "publisher", "publisher-place", "DOI", "ISBN", "URL",
   "title-short", "shortTitle", "ISSN", "PMID", "PMCID", "medium", "archive", "archive_location", "note", "language"];
@@ -307,7 +319,7 @@ export function cslToFlat(csl) {
     authors: cslNames(csl.author),
     editors: cslNames(csl.editor),
     translators: cslNames(csl.translator),
-    year: yearOf(csl.issued) || yearOf(csl["published-print"]) || yearOf(csl["published-online"]),
+    year: (CSL_TYPE_MAP[csl.type] === "article-journal" && issueYear(csl)) || yearOf(csl.issued) || yearOf(csl["published-print"]) || yearOf(csl["published-online"]),
     "container-title": cleanMarkup(first(csl["container-title"])),
     volume: String(csl.volume || ""),
     "volume-title": cleanMarkup(first(csl["volume-title"])),
@@ -423,6 +435,14 @@ function dateText(date, { day = false } = {}) {
   // "accessed" takes a full day only.
   if (day && parts[0].length < 3) return "";
   return parts.map((part) => part.map((value, index) => (index === 0 ? String(value) : String(value).padStart(2, "0"))).join("-")).join("/");
+}
+
+// The year of the issue a journal article is in, which citations use: Crossref's "issued" is the
+// earliest date, so for an article online first it is an earlier year than its volume and pages.
+// Journals without a print edition date the issue itself.
+function issueYear(csl) {
+  const issue = csl["journal-issue"];
+  return yearOf(csl["published-print"]) || yearOf(issue?.["published-print"]) || yearOf(issue?.["published-online"]);
 }
 
 function yearOf(date) {

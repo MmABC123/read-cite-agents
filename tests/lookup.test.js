@@ -51,6 +51,22 @@ test("CSL-JSON becomes flat reference fields", () => {
   assert.equal(cslToItemData({ type: "posted-content", title: "Preprint" }).type, "preprint");
 });
 
+test("a journal article's year is its issue's, not the year it was first online", async () => {
+  const dates = (year, month) => ({ "date-parts": [[year, month]] });
+  const online = { title: "X", issued: dates(2015, 10), "published-online": dates(2015, 10) };
+  const print = { ...online, type: "journal-article", "published-print": dates(2017, 4), volume: "85", issue: "2" };
+  assert.equal(cslToItemData(print).year, 2017);
+  assert.equal(cslToItemData({ ...online, type: "journal-article", "journal-issue": { issue: "3", "published-online": dates(2016, 3) } }).year, 2016, "a journal without a print edition");
+  assert.equal(cslToItemData({ ...online, type: "journal-article" }).year, 2015, "not in an issue yet");
+  const news = cslToItemData({ ...print, type: "article-newspaper" });
+  assert.deepEqual([news.year, news.date], [2015, "2015-10"], "types with a date keep it");
+
+  const lookup = (json) => lookupIdentifier({ kind: "doi", value: "10.5555/x" }, { request: fakeRequest({ "https://doi.org/10.5555/x": [200, json] }).request });
+  const found = await lookup(print);
+  assert.deepEqual([found.data.year, found.firstYear], [2017, 2015]);
+  assert.ok(!("firstYear" in await lookup({ ...online, type: "journal-article" })), "only when it differs");
+});
+
 test("CNKI resolver pages, OpenAlex abstracts and names", () => {
   const html = "<tr><td><label>题名：</label>“慢行”通勤更轻松吗?</td></tr><tr><td><label>作者：</label>林晓雨;李明;张华;</td></tr><tr><td><label>来源：</label></td></tr><tr><td><label>出版年:</label></td></tr><tr><td><label>注册时间：</label>2023-05-10 10:00:00</td></tr>";
   assert.deepEqual(cnkiResolverToItemData(html, "10.5555/j.cnki.example.202304012"), {
