@@ -24,7 +24,7 @@ The first time it runs, the plugin makes a `ReadCiteAgents` folder in your vault
 None of this needs extra software:
 
 - **By DOI or ISBN:** the library's Add button → Add by DOI / ISBN. The details are looked up for you.
-- **From another reference manager:** export from Zotero, EndNote or Mendeley as RIS, BibTeX or CSL-JSON, then Add → Import.
+- **From another reference manager:** export from Zotero, EndNote or Mendeley as RIS, BibTeX or CSL-JSON, then Add → Import. Journal articles with a DOI are then checked in the background: an empty volume, issue or pages is filled in, and an online-first year becomes the issue's year. Anything else stays as it was in the file.
 - **From PDFs:** drop PDF files on the library. Each is identified by its DOI or title and checked against its own text before it is added, and the PDF is copied in and linked.
 
 ![Three PDFs dropped on the library are identified, verified and added with their full text](../assets/demo/howto-add-from-pdf.webp)

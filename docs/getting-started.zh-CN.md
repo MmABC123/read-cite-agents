@@ -26,7 +26,7 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 下面这些都不需要额外软件：
 
 - **用 DOI 或 ISBN：** 文献库的 Add 按钮 → Add by DOI / ISBN，详细信息会自动查好。
-- **从其他文献管理软件迁移：** 从 Zotero、EndNote 或 Mendeley 导出 RIS、BibTeX 或 CSL-JSON 文件，然后 Add → Import。
+- **从其他文献管理软件迁移：** 从 Zotero、EndNote 或 Mendeley 导出 RIS、BibTeX 或 CSL-JSON 文件，然后 Add → Import。有 DOI 的期刊论文随后会在后台核实：补上空着的卷、期、页码，并把网络首发年改为刊期的年份。其他内容保持文件里的原样。
 - **从 PDF 添加：** 把 PDF 拖进文献库。每篇按 DOI 或标题识别，并与 PDF 自身的文字核对后才加入；PDF 会复制进文献库并建立链接。
 
 ![拖入三篇 PDF，逐篇识别、核实，连同全文加入文献库](../assets/demo/howto-add-from-pdf.webp)

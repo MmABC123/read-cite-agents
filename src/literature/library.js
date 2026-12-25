@@ -4,7 +4,7 @@ import { fulltextPath, fulltextSourceOf, supplementPath } from "./fulltext.js";
 import { attachmentFolder, attachmentKind, linkTarget, pdfLink, safeFileName } from "./attachments.js";
 import { generateCitekey, isValidCitekey } from "./citekeys.js";
 import { readLiteratureEntry } from "./entries.js";
-import { ABSTRACT_HEADING, renderItemNote, replaceHeader, replaceSection } from "./itemNote.js";
+import { ABSTRACT_HEADING, itemByline, renderItemNote, replaceHeader, replaceSection } from "./itemNote.js";
 import { ANNOTATION_ID, addAnnotationToNote, newAnnotationId, parseAnnotations, removeAnnotationFromNote, updateAnnotationInNote } from "./annotations.js";
 import { filesInFolder, isInsideFolder } from "../paths.js";
 import { localDateTime } from "../format.js";
@@ -115,6 +115,24 @@ export class ReferenceLibrary {
       merged = { ...frontmatter };
     });
     await this.app.vault.process(file, (text) => replaceHeader(text, merged));
+  }
+
+  // Changes the fields that change(frontmatter) returns, and the line under the title that repeats
+  // them (only while it is as written by the plugin); a note with nothing to change is not touched.
+  // → those fields.
+  async changeFields(file, change) {
+    if (Object.keys(change(this.app.metadataCache.getFileCache(file)?.frontmatter || {})).length === 0) return {};
+    let changes = {};
+    let before = "";
+    let after = "";
+    await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+      changes = change(frontmatter);
+      before = itemByline(frontmatter);
+      Object.assign(frontmatter, changes);
+      after = itemByline(frontmatter);
+    });
+    if (before && before !== after) await this.app.vault.process(file, (text) => text.replace(`\n${before}\n`, () => `\n${after}\n`));
+    return changes;
   }
 
   // source is { file } for a PDF already in the vault, or { data } for bytes from outside it.

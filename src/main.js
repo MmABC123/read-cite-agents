@@ -29,6 +29,7 @@ import { certificateDirectory } from "./word/certificate.js";
 import { registerCommands, registerEvents } from "./commands.js";
 import { activeFeatures, cleanSwitches } from "./modules.js";
 import { QuoteChecker } from "./literature/quoteCheck.js";
+import { IssueChecker } from "./literature/issueCheck.js";
 import { updateCitationLinks } from "./literature/citationLinks.js";
 
 // The plugin: the reference library (the core) and the services of the feature modules
@@ -123,6 +124,8 @@ export default class RcaPlugin extends Plugin {
     }
     this.references = new ReferenceLibrary(this.app);
     this.quoteChecker = new QuoteChecker(this.app);
+    this.issueChecker = new IssueChecker(this);
+    this.register(() => this.issueChecker.stop());
     this.references.useReader = this.settings.pdfViewer !== "obsidian";
     this.collections = new CollectionStore(this.app, () => this.references.itemFiles());
     this.collectionsReady = this.collections.load();

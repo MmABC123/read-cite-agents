@@ -71,6 +71,9 @@ export const DEFAULT_SETTINGS = {
   libraryHiddenColumns: [],
   libraryCollectionsCollapsed: false,
   contactEmail: "",
+  // When journal articles without an issue were last looked up (literature/issueCheck.js):
+  // citekey → time, 0 for ones just imported from a file.
+  issueChecks: {},
   // Words title conversions keep capitalized, on top of titleCase.js DEFAULT_KEEP_CAPITALIZED.
   keepCapitalizedWords: [],
   // SHA-256 fingerprint of the Word certificate the user last trusted, so startup can tell them when

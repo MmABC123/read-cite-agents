@@ -78,6 +78,14 @@ export async function lookupIdentifier(identifier, { request = obsidianRequest, 
   }
 }
 
+// A DOI's record at doi.org, and nothing else (issueCheck.js): only the DOI is sent.
+// → { ok: true, data, firstYear } or { ok: false, retry }, retry when it may answer later.
+export async function fetchDoiRecord(doi, { request = obsidianRequest } = {}) {
+  const response = await requestDoi(doi, request);
+  if (!response.json || typeof response.json !== "object") return { ok: false, retry: response.status === 429 || response.status >= 500 };
+  return { ok: true, ...doiRecord(response.json) };
+}
+
 function requestDoi(doi, request) {
   return request({ url: `https://doi.org/${doiPath(doi)}`, headers: { Accept: "application/vnd.citationstyles.csl+json" } });
 }

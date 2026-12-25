@@ -110,6 +110,7 @@ export class LiteratureLibraryView extends ItemView {
     for (const collection of this.store.children(null)) this.expanded.add(collection.id);
     this.render();
     void this.plugin.ensureReferencePanel({ reveal: false });
+    this.plugin.issueChecker.schedule();
   }
 
   async refresh() {
@@ -874,6 +875,7 @@ export class LiteratureLibraryView extends ItemView {
         this.primaryPath = files[0]?.path || null;
         this.anchorPath = this.primaryPath;
         this.publishAfterRefresh = true;
+        void this.plugin.issueChecker.imported(files);
       }
     }).open();
   }
