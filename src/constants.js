@@ -49,6 +49,12 @@ export const DEFAULT_SETTINGS = {
   webSearchKnowledge: false,
   webSearchPaperChat: false,
   webSearchStyle: true,
+  // The model of each chat (ai/chatModel.js): null for the main model, or { provider, model, effort },
+  // which counts while that provider is the one above.
+  // The ones chosen lately, for the menu.
+  agentChatModel: null,
+  paperChatModel: null,
+  recentChatModels: [],
   doclingPythonPath: "",
   // Where Docling downloads its models from (HF_ENDPOINT), such as a mirror; empty: Hugging Face.
   doclingModelEndpoint: "",

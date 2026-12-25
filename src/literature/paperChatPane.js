@@ -6,6 +6,8 @@ import { renderUsageLine } from "../ui/usageLine.js";
 import { parseAnnotations } from "./annotations.js";
 import { ABSTRACT_HEADING, MY_NOTES_HEADING, readSection } from "./itemNote.js";
 import { webSearchToggle } from "../ui/webToggle.js";
+import { modelPicker } from "../ui/modelPicker.js";
+import { chatSettings, modelUsed } from "../ai/chatModel.js";
 import { HistoryModal } from "../ui/historyModal.js";
 import { buildPaperPrompt, linkPageCitations, quotedQuestion, renderChatNote, splitQuotedQuestion } from "./paperChat.js";
 import { fileStamp } from "../format.js";
@@ -108,7 +110,7 @@ export class PaperChatPane {
         }
       });
     }
-    // The input card: the text, then the web switch and the send button under it.
+    // The input card: the text, then the web switch, the model and the send button under it.
     const row = composer.createDiv({ cls: "rca-paper-chat-composer-row" });
     const placeholder = reply ? (reply.whole ? "Ask about this answer…" : "Ask about the quoted words…") : quote ? "Ask about this passage…" : "Ask this paper…";
     this.input = row.createEl("textarea", { attr: { placeholder, rows: "2" } });
@@ -123,6 +125,7 @@ export class PaperChatPane {
     const running = this.running.get(entry.citekey);
     const side = row.createDiv({ cls: "rca-paper-chat-composer-side" });
     this.web = webSearchToggle(side, this.plugin, "webSearchPaperChat");
+    this.model = modelPicker(side, this.plugin, "paperChatModel");
     side.createSpan({ cls: "rca-paper-chat-keys", text: "Enter to send · Shift+Enter for a new line" });
     const send = side.createEl("button", { cls: `rca-paper-chat-send${running ? " is-running" : ""}`, attr: { "aria-label": running ? "Stop" : "Send" } });
     setIcon(send, running ? "square" : "arrow-up");
@@ -187,7 +190,7 @@ export class PaperChatPane {
     if (answer) el.setAttribute("data-answer", String(answer));
     this.renderAnswer(content, message.content, entry, { check: true });
     if (message.note) el.createDiv({ cls: "rca-lib-muted", text: message.note });
-    if (message.usage) renderUsageLine(el, message.usage);
+    if (message.usage) renderUsageLine(el, message.usage, message.model);
     const actions = el.createDiv({ cls: "rca-paper-chat-actions" });
     this.toolButton(actions, "copy", "Copy answer", () => {
       void navigator.clipboard.writeText(linkPageCitations(message.content, entry.citekey)).then(() => new Notice("Answer copied."));
@@ -241,6 +244,7 @@ export class PaperChatPane {
     const question = quote ? quotedQuestion(quote.text, quote.page, typed) : typed;
     const replyTo = this.replies.get(entry.citekey) || null;
     const web = this.web?.isOn() ?? false;
+    const settings = chatSettings(this.plugin.settings, this.model?.choice());
     const conversation = this.plugin.paperChats.conversation(entry.citekey);
     const messages = conversation.messages;
     const history = numberAnswers(messages).filter((message) => !message.error);
@@ -248,7 +252,7 @@ export class PaperChatPane {
     this.drafts.set(entry.citekey, "");
     this.quotes.delete(entry.citekey);
     this.replies.delete(entry.citekey);
-    const waiting = { role: "assistant", content: "Reading the paper…", pending: true };
+    const waiting = { role: "assistant", content: "Reading the paper…", pending: true, model: modelUsed(settings) };
     messages.push(waiting);
     const controller = new AbortController();
     this.running.set(entry.citekey, controller);
@@ -269,7 +273,7 @@ export class PaperChatPane {
         web
       });
       const usage = usageMeter();
-      const result = await runAiCli(prompt, this.plugin.settings, null, this.app.vault.adapter.basePath, {
+      const result = await runAiCli(prompt, settings, null, this.app.vault.adapter.basePath, {
         signal: controller.signal,
         web,
         usage,

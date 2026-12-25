@@ -23,6 +23,7 @@ import { WordServer } from "./word/server.js";
 import { ConnectorServer } from "./connector/server.js";
 import { refreshServerFile } from "./mcp/codex.js";
 import { migrateModelSettings } from "./ai/providers.js";
+import { refreshModelPickers } from "./ui/modelPicker.js";
 import { API_KEY_SERVICES, ApiKeyAccount, ChatGptAccount, fetchVia, fileStore, keychainStore, setAiAccount } from "./ai/chatgpt.js";
 import { certificateDirectory } from "./word/certificate.js";
 import { registerCommands, registerEvents } from "./commands.js";
@@ -334,6 +335,7 @@ export default class RcaPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    refreshModelPickers();
   }
 
   async ensureWorkspace() {

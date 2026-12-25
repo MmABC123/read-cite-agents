@@ -387,6 +387,10 @@ body:not(.is-mobile) .workspace-split.rca-wide-sidebar:not(.is-sidedock-collapse
   margin-top: var(--mms-space-s);
 }
 
+.rca-usage-model {
+  color: var(--text-muted);
+}
+
 .rca-usage-bar {
   background: var(--background-modifier-border);
   border-radius: var(--mms-radius-pill);
@@ -3959,13 +3963,22 @@ button.rca-panel-pill-button:hover {
 }
 .rca-paper-chat-keys {
   color: var(--text-faint);
-  flex: 1 1 auto;
+  flex: 1 1 0;
   font-size: var(--font-ui-smaller);
   min-width: 0;
   overflow: hidden;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* In a narrow panel the web switch and the model take the row. */
+.rca-panel .rca-paper-chat-composer-row {
+  container-type: inline-size;
+}
+@container (max-width: 540px) {
+  .rca-paper-chat-keys {
+    visibility: hidden;
+  }
 }
 .rca-panel .rca-paper-chat-composer button.rca-paper-chat-send {
   align-items: center;
@@ -4099,6 +4112,31 @@ button.rca-web-toggle.is-active {
   height: var(--mms-icon-s);
   width: var(--mms-icon-s);
 }
+/* The model a chat answers with: like the web switch, its name cut short where there is no room. */
+button.rca-web-toggle.rca-model-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-right: var(--mms-space-s);
+}
+.rca-model-picker .rca-web-toggle-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rca-model-picker-effort {
+  opacity: 0.75;
+}
+.rca-model-picker-open {
+  display: inline-flex;
+}
+.rca-model-picker-open svg {
+  height: var(--mms-icon-xs);
+  width: var(--mms-icon-xs);
+}
+button.rca-model-picker.is-loading {
+  cursor: progress;
+  opacity: 0.6;
+}
 /* Knowledge chat: bottom-left of the input box, opposite the send button. */
 .rca-composer-tools {
   bottom: 12px;
@@ -4106,6 +4144,7 @@ button.rca-web-toggle.is-active {
   gap: var(--mms-space-xs);
   left: 10px;
   position: absolute;
+  right: 48px;
 }
 /* Paper Q&A: above the Send button. */
 .rca-paper-chat-composer-side {

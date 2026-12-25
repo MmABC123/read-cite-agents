@@ -272,13 +272,15 @@ test("askLibrary answers a question about the library from its overview and list
     { citekey: "b2021", fulltext: null, note: "", dateAdded: "2026-11-20T08:00:00" }
   ], [{ id: "1", name: "Values" }]);
   const calls = [];
+  const chosen = { aiProvider: "openrouter", openrouterModel: "acme/large" };
   const run = async (prompt, settings, schema, cwd, options) => {
-    calls.push({ schema, prompt, role: options.role });
+    calls.push({ schema, prompt, role: options.role, settings });
     if (schema?.properties?.papers) return { structured_output: { route: "library", standalone: "How many references are in the library?", concepts: [], papers: [] } };
     return { result: "There are 2 references; the latest is [b2021]." };
   };
-  const response = await askLibrary(plugin, "库里有多少文献？", [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello." }], { run });
+  const response = await askLibrary(plugin, "库里有多少文献？", [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello." }], { run, settings: chosen });
   assert.equal(calls.length, 3, "two screens and the answer");
+  assert.ok(calls.every((call) => call.settings === chosen), "every call runs on the model chosen in the chat");
   const answerPrompt = calls.at(-1).prompt;
   assert.match(answerPrompt, /about their reference library/);
   assert.match(answerPrompt, /## The library now\n2 references: 1 with a full text/);

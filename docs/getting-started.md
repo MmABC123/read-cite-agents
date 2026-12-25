@@ -119,6 +119,8 @@ If `pip install docling` itself fails, update pip (the second command in step 2)
 
 Choose under Settings → AI → Connect with, then the service or tool. The status list then shows your ChatGPT account, the key's last four characters, or the tool and its version. With a command-line tool, Detect finds it if Obsidian doesn't. With an API key, the Main model and Fast model fields come right below the key: type a model ID, such as `deepseek/deepseek-v4.1-flash` on OpenRouter, or pick from the list that appears as you type. With OpenRouter, any model that supports structured outputs works; the list shows only those.
 
+**Another model for one chat.** The button next to Web, under the input of the Agent and of Ask this paper, shows the model that answers. Click it to choose another model or effort for that chat, among the models of the AI chosen under Connect with; "Default" goes back to the Main model in the settings. You can change it in the middle of a conversation, and the line under each answer names the model that wrote it. The Agent reads each paper with the Fast model in the settings. It sends your whole library's titles and abstracts at once, so it needs a model with a large context.
+
 **Without it,** the library, the reader, full text, Word citations and the browser extension all work as before.
 
 **Tip:** the AI is only as good as what it can read, so set up full text first.

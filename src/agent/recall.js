@@ -424,14 +424,14 @@ const structured = (response) => response.structured_output || parseStructuredOu
 // A research question → { answer, steps, cited, memorySources, memory, usage }, as the assistant
 // view shows it. The memory holds the pipeline's stages as its plan and each read paper's points as
 // findings, so Stop keeps what was read. onStep(steps, memory) follows the work; `signal` stops it.
+// `settings`: the plugin's, or with the model chosen in the chat (ai/chatModel.js chatSettings).
 // `run` is the AI call (runAiCli; tests pass a fake).
-export async function askLibrary(plugin, question, history = [], { web = false, onStep = null, onUsage = null, signal = null, run = runAiCli } = {}) {
+export async function askLibrary(plugin, question, history = [], { web = false, settings = plugin.settings, onStep = null, onUsage = null, signal = null, run = runAiCli } = {}) {
   const documents = await libraryDocuments(plugin);
   if (documents.length === 0) throw new Error("There are no references yet.");
   await plugin.collectionsReady;
   const overview = libraryOverview(documents, plugin.collections?.collections || []);
   const byId = new Map(documents.map((document) => [document.id, document]));
-  const { settings } = plugin;
   const cwd = plugin.app.vault.adapter.basePath;
   const usage = usageMeter();
   const steps = [];

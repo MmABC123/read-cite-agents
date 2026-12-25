@@ -8,10 +8,12 @@ import { buildPageIndex, findQuote } from "../literature/pdfSearch.js";
 const PLAN_MARKS = { todo: "○", doing: "◐", done: "●", blocked: "✕" };
 import { copyTextToClipboard } from "../util.js";
 import { webSearchToggle } from "./webToggle.js";
+import { modelPicker } from "./modelPicker.js";
 import { HistoryModal } from "./historyModal.js";
 import { renderUsageLine } from "./usageLine.js";
 import { newConversation } from "../history.js";
 import { agentHistory, askLibrary } from "../agent/recall.js";
+import { chatSettings, modelUsed } from "../ai/chatModel.js";
 import { answerNumbers, makeReplyQuote, questionWithReplyQuote } from "../ai/replyQuote.js";
 import { AnswerQuoter, renderReplyQuote, showAnswer } from "./replyQuote.js";
 
@@ -120,6 +122,7 @@ export class AssistantView extends ItemView {
 
     const composerTools = composer.createDiv({ cls: "rca-composer-tools" });
     this.web = webSearchToggle(composerTools, this.plugin, "webSearchKnowledge");
+    this.model = modelPicker(composerTools, this.plugin, "agentChatModel");
     // The send button turns into Stop while an answer is on its way.
     this.sendButton = composer.createEl("button", { cls: "rca-send-button" });
     this.sendButton.onclick = () => {
@@ -244,7 +247,7 @@ export class AssistantView extends ItemView {
       if (message.cited && message.cited.length > 0) this.renderCited(item, message);
       if (message.memory && (message.memory.plan.length || message.memory.findings.length || message.memory.questions.length)) this.renderMemory(item, message);
       if (message.steps && message.steps.length > 0) this.renderSteps(item, message);
-      if (message.usage && message.usage.calls > 0) renderUsageLine(item, message.usage);
+      if (message.usage && message.usage.calls > 0) renderUsageLine(item, message.usage, message.model);
     });
     this.quoter.attach(this.outputEl);
     this.outputEl.scrollTop = this.outputEl.scrollHeight;
@@ -407,12 +410,15 @@ export class AssistantView extends ItemView {
 
     try {
       const web = this.web?.isOn() ?? false;
+      const settings = chatSettings(this.plugin.settings, this.model?.choice());
+      pending.model = modelUsed(settings);
       // The steps show as they happen; the answer comes at the end.
       let timer = null;
       Object.assign(pending, { content: "Looking through the documents…", working: true, steps: [], question: input, replyTo });
       this.renderMessages();
       const response = await askLibrary(this.plugin, question, history, {
         web,
+        settings,
         signal,
         onUsage: (usage) => {
           pending.usage = usage;
