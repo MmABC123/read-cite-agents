@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { DEFAULT_SETTINGS, OBSOLETE_SETTINGS } from "../src/constants.js";
 import { renderAiSettings, renderModelSettings } from "../src/ui/settings/ai.js";
 import { renderCodexSettings } from "../src/ui/settings/codex.js";
@@ -14,6 +17,8 @@ function container(texts = []) {
   const el = {
     texts,
     empty() {},
+    addClass() {},
+    appendText: (text) => void texts.push(text),
     createEl: (tag, options = {}) => {
       if (options.text) texts.push(options.text);
       return container(texts);
@@ -89,8 +94,42 @@ async function withDocling(version, settings = {}, entries = []) {
   return el.texts.join("\n");
 }
 
-test("a Docling newer than the checked one comes with a warning and the way to change it", async () => {
-  globalThis.window ??= globalThis;
+// A home folder of its own, with this Docling in docling-env ("" for none): what this computer has
+// must not matter.
+async function withHome(venvVersion, run) {
+  const home = mkdtempSync(path.join(tmpdir(), "rca-home-"));
+  const windows = process.platform === "win32";
+  const env = path.join(home, "docling-env");
+  if (venvVersion) {
+    mkdirSync(path.join(env, windows ? "Scripts" : "bin"), { recursive: true });
+    writeFileSync(path.join(env, windows ? "Scripts/python.exe" : "bin/python"), "");
+    mkdirSync(path.join(env, windows ? "Lib" : "lib/python3.12", "site-packages", `docling-${venvVersion}.dist-info`), { recursive: true });
+  }
+  const before = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  try {
+    return await run();
+  } finally {
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+test("a newer Docling is changed with a command, or for the checked one already in docling-env", async () => {
+  const command = await withHome("", () => withDocling("2.159.2"));
+  assert.match(command, /Change to Docling 2\.69\.1/);
+  assert.match(command, /docling==2\.69\.1/);
+  assert.match(command, /Waiting for Docling 2\.69\.1/);
+  assert.match(await withHome("2.159.2", () => withDocling("2.159.2")), /Change to Docling 2\.69\.1/, "a newer one there doesn't count");
+  const there = await withHome("2.69.1", () => withDocling("2.159.2"));
+  assert.match(there, /Use Docling 2\.69\.1/);
+  assert.doesNotMatch(there, /docling==/);
+});
+
+test("a Docling newer than the checked one comes with a warning, then the papers to convert again", () => withHome("", async () => {
   const old = { citekey: "rivera2019", pdf: {}, fulltext: {}, fulltextFrom: "pdf", fulltextDocling: "" };
   const newer = await withDocling("2.159.2", { doclingNewer: "2.159.2" }, [old]);
   assert.match(newer, /You have Docling 2\.159\.2/);
@@ -100,7 +139,7 @@ test("a Docling newer than the checked one comes with a warning and the way to c
   assert.match(changed, /1 paper to convert again/);
   assert.doesNotMatch(changed, /You have Docling/);
   assert.doesNotMatch(await withDocling("2.69.1", {}, [old]), /You have Docling|convert again/);
-});
+}));
 
 test("the settings no longer ask for the AI's context window", () => {
   assert.ok(!("aiContextWindow" in DEFAULT_SETTINGS));
