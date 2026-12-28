@@ -16,7 +16,7 @@
 - **AI**（可选）：Agent 回答涉及整个文献库的研究问题（也能回答关于文献库本身的问题，比如某个分组里有什么）；"Ask this paper" 针对单篇论文提问；添加文献和新建引用格式时也可以用 AI。回答以 `[citekey, p. N, "原文"]` 的形式引用论文。AI 搜索档案（AI search profiles）根据全文为每篇论文生成一张检索卡片，帮助 Agent 找全与问题相关的论文（[为什么做、怎么做](getting-started.zh-CN.md#ai-搜索档案ai-search-profiles)）。
 - **外部集成**（可选）：Word 加载项，用于插入引用和生成参考文献（内置 APA 7 和 GB/T 7714，也可以添加任意 CSL 格式）；还可以通过 MCP 让 Claude、Codex、Gemini 等能运行本地 MCP 服务器的应用只读访问文献库。
 
-所有可选功能都可以在 Settings → Read Cite + Agents 的 Features 里关闭。设置页顶部会列出每个已开启的功能还缺什么。
+所有可选功能在 Settings → Read Cite + Agents 里各有一张带开关的卡片。卡片上写明是否就绪，还没设置好的会自动展开。
 
 ## 运行需要什么
 
@@ -24,7 +24,7 @@
 
 | 部分 | 需要 |
 |---|---|
-| 全文与搜索 | 装有 `docling` 的 Python 3（`pip install docling`），并在设置里填写这个 Python 的路径 |
+| 全文与搜索 | [Docling](getting-started.zh-CN.md#3-全文docling) 2.69.1（`pip install docling==2.69.1`），设置里有一条命令可以直接安装。Apple 芯片的 Mac 需要 macOS 14 或更新版本 |
 | AI | 三选一：允许其他应用使用的 **ChatGPT 订阅**（Plus 或 Pro），在设置里点 Continue with ChatGPT（默认方式）；按用量付费的 **API key**，来自 [OpenAI](https://platform.openai.com/api-keys) 或 [OpenRouter](https://openrouter.ai/settings/keys)；或者**命令行工具**：[Claude Code](https://docs.anthropic.com/en/docs/claude-code)，用你自己的 Anthropic 账号或订阅登录；[Codex](https://developers.openai.com/codex/cli)，用你的 ChatGPT 账号登录 |
 | Word 引用 | macOS 或 Windows 上的 Microsoft Word 桌面版 |
 | 浏览器扩展 | 同一台电脑上的 Google Chrome 或 Microsoft Edge |

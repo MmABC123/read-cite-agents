@@ -10,7 +10,7 @@
 
 **设置。**
 
-1. 在设置的 Features 里开启 Browser extension，重新加载插件，然后点 Make a pairing code。
+1. 在设置里打开 Browser extension，重新加载插件，然后点 Make a pairing code。
 2. 从[最新发布版](../../../releases/latest)下载 `rca-browser.zip`，解压到一个会长期保留的文件夹（扩展就从这里运行）。
 3. 打开 `chrome://extensions`（Edge 为 `edge://extensions`），开启"开发者模式"，点"加载已解压的扩展程序"，选择 `rca-browser` 文件夹。
 4. 打开扩展的选项页（从扩展菜单，或弹窗里的 Options），粘贴配对码，点 Save and test。

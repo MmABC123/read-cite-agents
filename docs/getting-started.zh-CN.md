@@ -10,7 +10,7 @@
 
 第 [3](#3-全文docling) 节和第 [4](#4-ai) 节分别说明：为什么需要、装了能得到什么、不装还能用什么、怎么设置。插件自带的 Word、浏览器和其他 AI 应用的附加组件都是可选的，各有[单独的页面](#可选的附加组件)。
 
-Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启的部分占一行，显示是否就绪，或者还缺什么。点一行就会跳到它的设置。用不到的部分可以在 Features 里关掉，它的按钮、命令和设置都会随之消失。
+Settings → Read Cite + Agents 里每个功能一张卡片，上面有开关，还有一行字说明是否就绪。还没设置好的会展开，其余的收起，点一下就能打开。全文和 AI 一开始就是开启的；Word 引用、浏览器扩展和 AI 应用默认关闭，想用时再打开。关掉一个功能，它的按钮、命令和设置都会随之消失。
 
 ## 1. 安装并打开
 
@@ -19,7 +19,7 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 
 第一次运行时，插件会在 vault 里建一个 `ReadCiteAgents` 文件夹。每条文献是 `ReadCiteAgents/References/Items` 里的一篇笔记，PDF 放在 `ReadCiteAgents/References/PDFs`。它们都是普通文件，会和 vault 里的其他内容一起同步、备份。
 
-**可选：填写用于查询的邮箱。** 在 Settings → Reference library 的 Email for metadata lookups 里填写。OpenAlex 和 Crossref 对带联系邮箱的请求提供更快、更稳定的服务。这个邮箱只发给它们。
+**可选：填写用于查询的邮箱。** 在 Settings → Reading and library 的 Email for metadata lookups 里填写。OpenAlex 和 Crossref 对带联系邮箱的请求提供更快、更稳定的服务。这个邮箱只发给它们。
 
 ## 2. 添加第一批文献
 
@@ -52,9 +52,18 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 
 **不装的话，** 其他功能照常可用，但 AI 只能看到标题和摘要。Ask this paper 会显示 "Abstract only"，回答也无法带页码引用原文。
 
-**代价。** Docling 安装体积大，因为它带有机器学习库，预计要占几个 GB。第一次运行时它会下载一次模型。转换一篇论文需要几秒到一分钟左右；有公式的论文另加约 15 秒（可以在 Advanced 里关掉 Recognize formulas）。
+**代价。** Docling 安装体积大，因为它带有机器学习库，预计要占几个 GB。第一次运行时它会下载一次模型。转换一篇论文需要几秒到一分钟左右；有公式的论文另加约 15 秒（可以在 Full text 卡片的 More options 里关掉 Recognize formulas）。
 
-**设置步骤。**
+**怎么安装。** Settings → Read Cite + Agents → Full text 里有两种办法。插件不能替你安装其他软件，所以要由你来启动：
+
+- **一条命令。** 点 **Copy command**，粘贴到终端（Windows 上是 PowerShell），按回车。它会先把 Python 安装工具 [uv](https://docs.astral.sh/uv/) 装到 `~/.local/bin`，再把 Docling 和它需要的 Python 装进单独的文件夹：你的用户文件夹里的 `docling-env`。电脑上不需要事先有 Python。整个过程要几分钟。Apple 芯片的 Mac 需要 macOS 14 或更新版本。
+- **让你的 AI 来装。** 点 **Copy instructions**，粘贴给 Claude Code、Codex 或其他能在你电脑上运行命令的 AI。它会装好 Docling，出了问题也会处理。
+
+设置页保持打开：Docling 装好后它会自动发现，并提示你转换已有的论文。以后不想要了，删掉 `docling-env` 文件夹即可。
+
+**为什么是 2.69.1。** 插件是用这个版本检查过的。在我们的测试里，最新的 2.159.2 会把表格里的一些数字粘在一起，AI 就可能读到错误的数字。如果你装的是更新的版本，Full text 卡片会提醒你，并给出把这个版本装进 `docling-env` 的命令；装在别处的 Docling 不会被改动。换好以后，卡片会提示你重新转换可能受影响的论文。
+
+### 或者手动安装
 
 1. **Python 3。** Docling 需要 Python 3.9 或更新的版本，3.10 到 3.12 最稳妥（详见 [Docling 的安装页面](https://docling-project.github.io/docling/installation/)）。在终端输入 `python3 --version` 可以看到你的版本（Windows 上在命令提示符里输入 `py --version`）。如果没有 Python，或者版本太旧，从 [python.org](https://www.python.org/downloads/) 安装。在 Mac 上，第一次运行 `python3` 时系统可能提示安装 Apple 的命令行开发者工具：点安装即可，也可以改为从 python.org 安装 Python。
 2. **安装 Docling**，装在一个单独的文件夹里（"虚拟环境"），和电脑上其他 Python 软件分开。在终端里依次运行：
@@ -68,11 +77,11 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
    ```
 
    ```bash
-   ~/docling-env/bin/python -m pip install docling
+   ~/docling-env/bin/python -m pip install docling==2.69.1
    ```
 
-   Windows 上，在命令提示符里依次运行：`py -m venv %USERPROFILE%\docling-env`，然后 `%USERPROFILE%\docling-env\Scripts\python -m pip install --upgrade pip`，然后 `%USERPROFILE%\docling-env\Scripts\python -m pip install docling`。这一步要下载几个 GB，可能需要几分钟。在中国大陆，请看下面的 **在中国大陆**。
-3. **连接到插件。** 在 Settings → Full text (Docling) 里，Docling's Python 留空，点 **Test**。插件会在 `~/docling-env`（以及常见的 Python 安装位置）里找，自动填好路径，并显示 "✓ Found Docling … it's ready"。如果你把 Docling 装在了别处，就填那个 Python 的完整路径再点 Test；下面这条命令会打印出路径：
+   Windows 上，在命令提示符里依次运行：`py -m venv %USERPROFILE%\docling-env`，然后 `%USERPROFILE%\docling-env\Scripts\python -m pip install --upgrade pip`，然后 `%USERPROFILE%\docling-env\Scripts\python -m pip install docling==2.69.1`。这一步要下载几个 GB，可能需要几分钟。在中国大陆，请看下面的 **在中国大陆**。
+3. **连接到插件。** 在 Settings → Full text 里，路径留空，点 **Test**。插件会在 `~/docling-env`（以及常见的 Python 安装位置）里找，自动填好路径，并提示已就绪。如果你把 Docling 装在了别处，就填那个 Python 的完整路径再点 Test；下面这条命令会打印出路径：
 
    ```bash
    ~/docling-env/bin/python -c "import sys; print(sys.executable)"
@@ -80,25 +89,28 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 
    （Windows 上：`%USERPROFILE%\docling-env\Scripts\python -c "import sys; print(sys.executable)"`。）
 
-第一次转换会慢一些：Docling 这时下载它的模型（几百 MB，只下载一次）。
+### 装好之后
+
+第一次转换会慢一些：Docling 这时下载它的模型（约 1 GB，只下载一次）。
 
 **在中国大陆。** 有两处下载可能很慢或失败：安装时从 PyPI 下载，以及 Docling 从 Hugging Face（`huggingface.co`）下载模型。
-- 安装时改用 PyPI 镜像，例如清华大学的：`~/docling-env/bin/python -m pip install docling -i https://pypi.tuna.tsinghua.edu.cn/simple`。
-- 模型方面，在第一次转换之前，到 Settings → Advanced → Full text → Model download address 填一个 Hugging Face 镜像，例如 `https://hf-mirror.com`。Docling 就会从那里下载模型；下载完之后，这个地址就用不到了。
+- **用设置里的命令：** 复制之前，在 Download from 里选 Mirrors in mainland China，两处就都换成镜像了。这种方式需要电脑上已有 Python 3.10 到 3.12。
+- **手动安装：** 改用 PyPI 镜像，例如清华大学的：`~/docling-env/bin/python -m pip install docling==2.69.1 -i https://pypi.tuna.tsinghua.edu.cn/simple`。
+- 模型方面，在第一次转换之前，到 Settings → Full text → More options → Model download address 填一个 Hugging Face 镜像，例如 `https://hf-mirror.com`。Docling 就会从那里下载模型；下载完之后，这个地址就用不到了。
 
 **如果用不了。** 点 Test 或者转换失败时，插件会说明出了什么问题、该怎么办：
 
 | 提示里说 | 怎么办 |
 |---|---|
-| There is no Python at … | 路径不对。清空这一栏再点 Test，或者用第 3 步的命令复制路径。 |
+| There is no Python at … | 路径不对。清空这一栏再点 Test，或者用上面的命令复制路径。 |
 | Docling isn't installed in this Python | 填的 Python 不是你装 Docling 的那个。运行提示里给出的命令，或者把路径改成 `~/docling-env/bin/python`。 |
 | Docling's install is incomplete | 之前的安装被中断了。运行提示里给出的命令。 |
 | Docling couldn't download its models | 检查网络，或者设置 Model download address（见上）。 |
-| This Python may be too old for Docling | 安装 Python 3.10 到 3.12，用它重新做第 2 步。 |
+| This Python may be too old for Docling | 用设置里的命令安装（它自带 Python），或者安装 Python 3.10 到 3.12，用它重新做第 2 步。 |
 
-如果 `pip install docling` 本身就失败了，先更新 pip（第 2 步的第二条命令）再试；如果提示 "No matching distribution"，通常是 Python 版本太旧或太新，Docling 不支持。
+如果 `pip install` 本身就失败了，先更新 pip（第 2 步的第二条命令）再试；如果提示 "No matching distribution"，通常是 Python 版本太旧或太新，Docling 不支持。
 
-**之后。** 此后添加的 PDF，无论是拖进来的还是用浏览器扩展保存的，都会自动转换。已有的文献，在文献库里选中它们，右键选 Convert to Markdown。转换完成后，参考面板里这条文献的状态会从 "PDF only" 变成 "full text"。
+**之后。** 此后添加的 PDF，无论是拖进来的还是用浏览器扩展保存的，都会自动转换。已有的文献，Full text 卡片里可以一次全部转换；也可以在文献库里选中几篇，右键选 Convert to Markdown。转换完成后，参考面板里这条文献的状态会从 "PDF only" 变成 "full text"。
 
 ## 4. AI
 
@@ -119,7 +131,7 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 | **API key**：OpenAI 或 OpenRouter | 不需要 | 在设置里粘贴 key：[OpenAI 的 key](https://platform.openai.com/api-keys)，或 [OpenRouter 的 key](https://openrouter.ai/settings/keys)。OpenRouter 一个 key 就能用很多家的模型（OpenAI、Anthropic、Google、DeepSeek、通义等）。按用量从你在那边的账户扣费，和任何订阅都是分开的；每个回答下方那一行会显示它用了多少 token。 |
 | **命令行工具**：Claude Code 或 Codex | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 或 [Codex](https://developers.openai.com/codex/cli) | 在工具里用它自己的账号登录：Claude Code 用 Anthropic 账号，Codex 用 ChatGPT 账号。 |
 
-在 Settings → AI → Connect with 里先选类别，再选具体的服务或工具。之后状态列表会显示你的 ChatGPT 账号、key 的最后四位，或者工具名和版本号。用命令行工具时，如果 Obsidian 找不到它，点 Detect 让它去找。用 API key 时，Main model 和 Fast model 两栏就在 key 的下方：直接输入模型 ID，例如 OpenRouter 上的 `deepseek/deepseek-v4.1-flash`，或者在输入时弹出的列表里选。用 OpenRouter 时，任何支持结构化输出（structured outputs）的模型都可以，列表里只显示这些模型。
+在 Settings → AI → Connect with 里先选类别，再选具体的服务或工具。之后 AI 卡片上会显示你的 ChatGPT 账号、key 的最后四位，或者工具名和版本号。用命令行工具时，如果 Obsidian 找不到它，点 Detect 让它去找。用 API key 时，Main model 和 Fast model 两栏就在 key 的下方：直接输入模型 ID，例如 OpenRouter 上的 `deepseek/deepseek-v4.1-flash`，或者在输入时弹出的列表里选。用 OpenRouter 时，任何支持结构化输出（structured outputs）的模型都可以，列表里只显示这些模型。
 
 **给某个对话换模型。** Agent 和 Ask this paper 的输入框下方，Web 旁边的按钮显示当前回答用的模型。点它可以为这个对话换一个模型或思考强度，可选的是 Connect with 里所选 AI 的模型；选 "Default" 就回到设置里的 Main model。对话中途也可以换，每个回答下方那一行会写明是哪个模型写的。Agent 逐篇读论文时，用的是设置里的 Fast model。它会一次发送整个文献库的标题和摘要，所以需要上下文较大的模型。
 
@@ -154,7 +166,7 @@ Settings → Read Cite + Agents 最上方有一个状态列表：每个已开启
 
 ## 可选的附加组件
 
-这些都随插件附带，不需要注册任何账号。想用哪个，再到 Features 里开启。每个都有单独的页面：
+这些都随插件附带，不需要注册任何账号。默认都是关闭的，想用哪个再到设置里打开。每个都有单独的页面：
 
 | 附加组件 | 能给你什么 | 需要什么 |
 |---|---|---|

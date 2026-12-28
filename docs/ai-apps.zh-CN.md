@@ -10,7 +10,7 @@
 
 **Claude**（Claude Desktop，包括其中的 Cowork 和 Code 标签页）。从[最新发布版](../../../releases/latest)下载 `rca.mcpb`，打开它，在 Claude Desktop 询问时选择你的 vault 文件夹。之后你提到文献库时（"我的文献"、"RCA"），Claude 就会使用它。终端里的 Claude Code 不使用 Claude Desktop 的扩展，要像下面的其他应用那样添加服务器。
 
-**Codex**（桌面应用、命令行和 IDE 扩展）。在设置的 Features 里开启 AI apps (MCP)，点 Codex 旁边的 Copy settings。这会把服务器文件 `mcp-server.cjs` 写到插件文件夹，并复制一段带你实际路径的 `[mcp_servers.rca]` 配置。把它粘贴到 `~/.codex/config.toml` 末尾（三种 Codex 共用这个文件；没有就新建一个），然后重启 Codex。在 Codex 里输入 `/mcp`，确认列表里有 `rca`；配置指向当前 vault 后，设置页会显示 Set up。要移除时，删掉这一段即可。
+**Codex**（桌面应用、命令行和 IDE 扩展）。在设置里打开 AI apps (MCP)，重新加载插件，再点 Codex 旁边的 Copy settings。这会把服务器文件 `mcp-server.cjs` 写到插件文件夹，并复制一段带你实际路径的 `[mcp_servers.rca]` 配置。把它粘贴到 `~/.codex/config.toml` 末尾（三种 Codex 共用这个文件；没有就新建一个），然后重启 Codex。在 Codex 里输入 `/mcp`，确认列表里有 `rca`；配置指向当前 vault 后，设置页会显示 Set up。要移除时，删掉这一段即可。
 
 **Gemini**（Gemini 桌面应用）**和其他应用。** 它们运行同一个 `mcp-server.cjs`。开启 AI apps (MCP)，点 Gemini and other apps 旁边的 Copy command：这会写出服务器文件（之后每次更新插件都会保持它是最新的），并复制带你实际路径的启动命令。然后在应用里添加一个本地 MCP 服务器。在 Gemini 里，添加一个自定义连接应用：
 

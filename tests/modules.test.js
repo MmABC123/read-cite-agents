@@ -1,11 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FEATURES, activeFeatures, cleanSwitches, isFeatureOn, isModuleOn, switchFeature, switchModule } from "../src/modules.js";
+import { FEATURES, NEW_INSTALL_SWITCHES, activeFeatures, cleanSwitches, isFeatureOn, isModuleOn, switchFeature, switchModule } from "../src/modules.js";
 
 test("everything is on by default, and the reader is part of the core", () => {
   assert.deepEqual([...activeFeatures({})], FEATURES);
   assert.equal(isFeatureOn({ reader: false }, "reader"), true, "the reader can't be switched off");
   assert.equal(isFeatureOn({}, "nope"), false, "unknown ids are off");
+});
+
+test("a new install starts without the features that connect other apps", () => {
+  const on = activeFeatures(NEW_INSTALL_SWITCHES);
+  for (const id of ["word", "browser", "codex"]) assert.equal(on.has(id), false, id);
+  for (const id of ["reader", "fulltext", "ai", "agent"]) assert.equal(on.has(id), true, id);
+  assert.deepEqual([...activeFeatures(switchFeature(NEW_INSTALL_SWITCHES, "word", true))].filter((id) => ["word", "browser", "codex"].includes(id)), ["word"]);
 });
 
 test("a feature is on when its module is on and its own switch isn't off", () => {

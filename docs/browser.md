@@ -10,7 +10,7 @@ English | [简体中文](browser.zh-CN.md) · [Back to the README](../README.md)
 
 **Set it up.**
 
-1. In the settings, turn on Browser extension under Features, reload the plugin, and click Make a pairing code.
+1. In the settings, switch on Browser extension, reload the plugin, and click Make a pairing code.
 2. Download `rca-browser.zip` from the [latest release](../../../releases/latest) and unzip it to a folder you'll keep (the extension runs from it).
 3. Open `chrome://extensions` (Edge: `edge://extensions`), turn on Developer mode, click Load unpacked and choose the `rca-browser` folder.
 4. Open the extension's options (its menu, or Options in its popup), paste the pairing code and click Save and test.

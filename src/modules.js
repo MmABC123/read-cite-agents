@@ -14,7 +14,7 @@ export const MODULES = [
   {
     id: "fulltext",
     name: "Full text",
-    description: "Converts PDFs and Word files to Markdown with Docling, for search and for the AI to read.",
+    description: "Turns PDFs and Word files into text, so that search and the AI can read whole papers.",
     base: "fulltext",
     options: []
   },
@@ -40,6 +40,10 @@ export const MODULES = [
     ]
   }
 ];
+
+// A new install starts with the library, Full text and AI: what connects other apps is switched on
+// when it is wanted (each needs setting up there too). Earlier installs keep what they had.
+export const NEW_INSTALL_SWITCHES = { word: false, browser: false, codex: false };
 
 // Features of the core: always on.
 const CORE_FEATURES = ["reader"];

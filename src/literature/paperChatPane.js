@@ -7,6 +7,8 @@ import { parseAnnotations } from "./annotations.js";
 import { ABSTRACT_HEADING, MY_NOTES_HEADING, readSection } from "./itemNote.js";
 import { webSearchToggle } from "../ui/webToggle.js";
 import { modelPicker } from "../ui/modelPicker.js";
+import { fulltextSetupLink } from "../ui/fulltextSetup.js";
+import { needsDocling } from "../pdf/docling.js";
 import { chatSettings, modelUsed } from "../ai/chatModel.js";
 import { HistoryModal } from "../ui/historyModal.js";
 import { buildPaperPrompt, linkPageCitations, quotedQuestion, renderChatNote, splitQuotedQuestion } from "./paperChat.js";
@@ -58,7 +60,8 @@ export class PaperChatPane {
     } else {
       basis.addClass("is-limited");
       chip("circle-alert", "Abstract only", "Only the abstract is available, so answers are limited.", "is-limited");
-      if (entry.fulltextSource && this.plugin.isEnabled("fulltext")) {
+      if (entry.fulltextSource && needsDocling(this.plugin)) fulltextSetupLink(basis, this.plugin, "Set up full text to ask about the whole paper");
+      else if (entry.fulltextSource && this.plugin.isEnabled("fulltext")) {
         const convert = basis.createEl("a", { text: `Convert the ${entry.pdf ? "PDF" : "Word file"} to Markdown` });
         convert.onclick = () => this.plugin.fulltext.enqueue([entry]);
       }

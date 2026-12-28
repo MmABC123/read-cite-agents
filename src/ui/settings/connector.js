@@ -5,7 +5,6 @@ import { newConnectorToken } from "../../connector/server.js";
 // The Browser extension option: the pairing code the extension needs, and how to install it.
 export function renderConnectorSettings(containerEl, { plugin, refresh }) {
   const { settings } = plugin;
-  new Setting(containerEl).setName("Browser extension").setHeading();
   new Setting(containerEl)
     .setName("Install")
     .setDesc("Unzip rca-browser.zip from the latest release to a folder you keep. In chrome://extensions, turn on Developer mode and choose Load unpacked.")

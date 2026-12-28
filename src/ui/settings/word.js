@@ -1,4 +1,4 @@
-import { Notice, Setting, setIcon } from "obsidian";
+import { Notice, Setting, setIcon, setTooltip } from "obsidian";
 import { WORD_GUIDE_URL } from "../../constants.js";
 import { canShowAddinFile } from "../../word/addinFile.js";
 import { RENEW_WITHIN_DAYS } from "../../word/certificate.js";
@@ -11,7 +11,6 @@ import { FindStyleModal } from "../findStyleModal.js";
 // task pane from https://localhost, so it needs this machine's localhost certificate trusted. The
 // OS asks for confirmation; the certificate is only valid for localhost.
 export function renderWordSettings(containerEl, { plugin, refresh, checks }) {
-  new Setting(containerEl).setName("Word citations").setHeading();
   const certificate = plugin.wordServer.certificate;
   const setting = new Setting(containerEl).setName("Certificate");
   if (!certificate) {
@@ -129,6 +128,7 @@ function renderStyleSettings(containerEl, plugin, refresh) {
     create.onclick = () => askAi();
   }
   const fromFile = actions.createEl("button", { text: "Add .csl file…" });
+  setTooltip(fromFile, "A .csl file you have. If it only names a parent style (such as APA), add that too; a style in a language other than English or Chinese also needs its locales-xx-XX.xml.");
   fromFile.onclick = () => void addFromFile();
   const folder = actions.createEl("button", { cls: "clickable-icon rca-style-icon-button", attr: { "aria-label": "Open the Styles folder" } });
   setIcon(folder, "folder-open");
@@ -140,11 +140,6 @@ function renderStyleSettings(containerEl, plugin, refresh) {
       new Notice(`Read Cite + Agents: ${error.message}`, 10000);
     }
   };
-  const help = panel.createDiv({ cls: "rca-style-help" });
-  help.createDiv({ text: "Find a style: search the official CSL style repository (zotero.org/styles) for a general style (Chicago, Harvard, Vancouver…) or your journal's, see it with sample references, and add it. The style it is based on and its language come with it." });
-  if (ai) help.createDiv({ text: "With AI: for a style the repository lacks, or a change to one (\"APA 7, Chinese references first by pinyin\"). With Web on, it looks up the journal's reference rules. The style is checked with sample references before you save it." });
-  help.createDiv({ text: "From a file: a .csl you have. If it only names a parent style (such as APA), add that too; a style in a language other than English or Chinese also needs its locales-xx-XX.xml." });
-
   const removable = (item, path, label) => {
     const remove = item.createEl("button", { cls: "rca-style-remove clickable-icon", attr: { "aria-label": `Remove ${label}` } });
     setIcon(remove, "trash-2");

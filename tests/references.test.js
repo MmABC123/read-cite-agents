@@ -253,7 +253,8 @@ test("a full text records which pages were read with OCR and which to check", ()
   assert.equal(pageList([]), "");
   const note = renderFulltextNote({ citekey: "lin2023", sourcePath: `${PDFS}/lin2023.pdf`, sourceModified: 5, pages: 10, ocr: true, ocrPages: [5, 6, 7], checkPages: [7], formulas: false, converted: "2026-11-14" }, "<!-- page 1 -->");
   assert.match(note, /\nocr: true\nocr-pages: "5-7"\ncheck-pages: "7"\n/);
-  assert.doesNotMatch(renderFulltextNote({ citekey: "a", sourcePath: `${PDFS}/a.pdf`, pages: 1, converted: "2026-11-14" }, ""), /ocr-pages|check-pages/);
+  assert.doesNotMatch(renderFulltextNote({ citekey: "a", sourcePath: `${PDFS}/a.pdf`, pages: 1, converted: "2026-11-14" }, ""), /ocr-pages|check-pages|docling/);
+  assert.match(renderFulltextNote({ citekey: "a", sourcePath: `${PDFS}/a.pdf`, pages: 1, converted: "2026-12-28", docling: "2.69.1" }, ""), /\ndocling: "2\.69\.1"\n/);
 });
 
 test("a reference's full text is Fulltext/<citekey>.md, and makes it full-text evidence", async () => {
@@ -290,6 +291,7 @@ test("a reference's full text is Fulltext/<citekey>.md, and makes it full-text e
   assert.equal(entry.fulltext.path, `ReadCiteAgents/References/Fulltext/${entry.citekey}.md`);
   assert.equal(entry.evidence, "fulltext");
   assert.equal(entry.fulltextOutdated, null);
+  assert.equal(entry.fulltextDocling, "", "a full text from before the version was recorded");
   entry.pdf.stat.mtime = pdfModified + 10;
   assert.equal(library.entries()[0].fulltextOutdated, "changed", "a PDF replaced after conversion marks the full text outdated");
   await library.trashItem(library.entries()[0], { withPdf: true });

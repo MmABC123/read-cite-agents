@@ -659,8 +659,7 @@ export class PdfReaderView extends ItemView {
     const customize = menu.createEl("button", { cls: "rca-pdf-color-customize", text: "Customize colours…" });
     customize.onclick = () => {
       menu.hide();
-      this.app.setting?.open();
-      this.app.setting?.openTabById(this.plugin.manifest.id);
+      this.plugin.openFeatureSettings("library");
     };
     menu.show();
   }

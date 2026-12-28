@@ -126,7 +126,7 @@ export class ReferenceActions {
       // Wait for the metadata cache to see the new attachment before converting.
       window.setTimeout(() => {
         const fresh = this.references.entryByCitekey(entry.citekey);
-        if (fresh && !fresh.pdf && (!fresh.fulltext || fresh.fulltextOutdated)) this.plugin.fulltext.enqueue([fresh]);
+        if (fresh && !fresh.pdf && (!fresh.fulltext || fresh.fulltextOutdated)) this.plugin.fulltext.enqueue([fresh], { auto: true });
       }, 800);
     }
   }

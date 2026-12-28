@@ -7,7 +7,9 @@ import { aiText, candidateText, checkRecord, cluesText, findSamePdf, identifyFro
 import { referenceAi } from "./referenceAiEnv.js";
 import { toSentenceCase } from "./titleCase.js";
 import { renderTitleReview, reviewedKeepWords, reviewedTitle, titleReviewState } from "./titleReview.js";
+import { needsDocling } from "../pdf/docling.js";
 import { busyButton, showBusy } from "../ui/busy.js";
+import { fulltextSetupLink } from "../ui/fulltextSetup.js";
 
 // Add from PDF: each PDF is identified (pdfIdentify.js) and listed with what was found:
 //
@@ -69,7 +71,8 @@ export class AddFromPdfModal extends Modal {
     this.learnedEl = contentEl.createDiv({ cls: "rca-title-learned" });
     const footer = contentEl.createDiv({ cls: "rca-approval-actions" });
     if (this.collection) footer.createSpan({ cls: "rca-lib-muted rca-identifier-target", text: `Adds to “${this.collection}”` });
-    if (this.plugin.isEnabled("fulltext")) {
+    if (needsDocling(this.plugin)) fulltextSetupLink(footer, this.plugin, "Set up full text, so the AI can read these PDFs", () => this.close());
+    else if (this.plugin.isEnabled("fulltext")) {
       const label = footer.createEl("label", { cls: "rca-pdf-add-convert" });
       this.convertBox = label.createEl("input", { type: "checkbox" });
       this.convertBox.checked = loadPreference(this.app, "rca-pdf-add-convert", "on") === "on";
@@ -338,7 +341,7 @@ export class AddFromPdfModal extends Modal {
     if (!this.convertBox?.checked) return;
     window.setTimeout(() => {
       const entries = citekeys.map((citekey) => this.library.entryByCitekey(citekey)).filter((entry) => entry?.pdf);
-      if (entries.length > 0) this.plugin.fulltext.enqueue(entries);
+      if (entries.length > 0) this.plugin.fulltext.enqueue(entries, { auto: true });
     }, 1200);
   }
 }

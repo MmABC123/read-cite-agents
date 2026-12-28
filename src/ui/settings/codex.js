@@ -6,7 +6,6 @@ import { writeServerFile } from "../../mcp/codex.js";
 // the server file in the plugin's folder (src/mcp/codex.js). For Codex and the others the plugin gives
 // what to paste; it never changes their settings itself.
 export function renderCodexSettings(containerEl, { plugin, checks }) {
-  new Setting(containerEl).setName("AI apps (MCP)").setHeading();
   new Setting(containerEl)
     .setName("Claude Desktop")
     .setDesc("Open rca.mcpb from the latest release, and choose this vault's folder when Claude asks.")

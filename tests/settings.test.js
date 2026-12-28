@@ -13,6 +13,7 @@ import { renderWordSettings } from "../src/ui/settings/word.js";
 function container(texts = []) {
   const el = {
     texts,
+    empty() {},
     createEl: (tag, options = {}) => {
       if (options.text) texts.push(options.text);
       return container(texts);
@@ -23,43 +24,82 @@ function container(texts = []) {
   return el;
 }
 
-test("every settings section renders on its own", () => {
-  const plugin = {
-    settings: { ...DEFAULT_SETTINGS },
+const context = (settings = {}, plugin = {}) => ({
+  app: {},
+  refresh: () => {},
+  plugin: {
+    settings: { ...DEFAULT_SETTINGS, doclingPythonPath: "/opt/docling/bin/python", ...settings },
     isEnabled: () => true,
     saveSettings: async () => {},
+    references: { entries: () => [] },
+    fulltext: { statusOf: () => null },
     wordServer: { certificate: null },
     connectorServer: { running: false },
     chatgpt: { status: async () => null, models: async () => [] },
-    apiKeys: { openai: { status: async () => null }, openrouter: { status: async () => null } }
-  };
-  const checks = {
+    apiKeys: { openai: { status: async () => null }, openrouter: { status: async () => null } },
+    ...plugin
+  },
+  checks: {
     chatgpt: async () => null,
     apiKey: async () => null,
     apiModels: async () => [{ id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" }],
     cli: async () => null,
     wordTrust: async () => null,
     codex: async () => ({ configPath: "~/.codex/config.toml", entry: null, current: false, node: null, toml: "", command: "" })
-  };
-  const context = { app: {}, plugin, refresh: () => {}, checks };
-  const headings = [];
-  for (const render of [renderAiSettings, renderFulltextSettings, renderWordSettings, renderConnectorSettings, renderCodexSettings, renderReaderSettings, renderModelSettings, renderFulltextOptions, renderLibrarySettings]) {
-    const el = container();
-    render(el, context);
-    headings.push(el.texts[0]);
   }
-  assert.deepEqual(headings, ["AI", "Full text (Docling)", "Word citations", "Browser extension", "AI apps (MCP)", "Reading", "Models", "Full text", "Reference library"]);
-  // The AI sections with Claude Code and with an OpenAI API key, not the default ChatGPT, too.
-  for (const aiProvider of ["claude", "openai", "openrouter"]) {
-    const other = { ...context, plugin: { ...plugin, settings: { ...plugin.settings, aiProvider } } };
-    const ai = container();
-    renderAiSettings(ai, other);
-    assert.equal(ai.texts[0], "AI");
-    const models = container();
-    renderModelSettings(models, other);
-    // With an API key the models are chosen in the AI section, not under Advanced.
-    assert.equal(models.texts[0], aiProvider === "claude" ? "Models" : undefined);
+});
+const rows = (render, ...args) => {
+  const el = container();
+  render(el, context(...args));
+  return el.texts;
+};
+
+test("every card's setup renders, starting with what matters most", () => {
+  const first = (render, ...args) => rows(render, ...args)[0];
+  assert.equal(first(renderAiSettings), "Connect with");
+  assert.equal(first(renderFulltextSettings), "Docling's Python");
+  assert.equal(first(renderWordSettings), "Certificate");
+  assert.equal(first(renderConnectorSettings), "Install");
+  assert.equal(first(renderCodexSettings), "Claude Desktop");
+  assert.equal(first(renderReaderSettings), "Open PDFs with");
+  assert.equal(first(renderFulltextOptions), "Model download address");
+  assert.equal(first(renderLibrarySettings), "Email for metadata lookups");
+  // With an API key the models are chosen in the setup itself, not in the fold under it.
+  for (const aiProvider of ["chatgpt", "claude", "openai", "openrouter"]) {
+    const key = aiProvider.startsWith("open");
+    assert.equal(rows(renderAiSettings, { aiProvider }).includes("Main model"), key, aiProvider);
+    assert.equal(rows(renderModelSettings, { aiProvider }).includes("Main model"), !key, aiProvider);
   }
+});
+
+test("papers that were added before Docling can be converted in one go", () => {
+  const entries = [{ citekey: "rivera2019", pdf: {} }, { citekey: "okafor2020", pdf: {} }, { citekey: "hart2019", pdf: {}, fulltext: {} }, { citekey: "moreau2020" }];
+  assert.equal(rows(renderFulltextSettings, {}, { references: { entries: () => entries } })[0], "2 papers without full text");
+});
+
+// The card with this Docling already checked, as it is after the page's first look.
+async function withDocling(version, settings = {}, entries = []) {
+  const python = "/opt/docling/bin/python";
+  const el = container();
+  renderFulltextSettings(el, context(settings, {
+    doclingCheck: { python, result: Promise.resolve({ python, version }) },
+    references: { entries: () => entries }
+  }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return el.texts.join("\n");
+}
+
+test("a Docling newer than the checked one comes with a warning and the way to change it", async () => {
+  globalThis.window ??= globalThis;
+  const old = { citekey: "rivera2019", pdf: {}, fulltext: {}, fulltextFrom: "pdf", fulltextDocling: "" };
+  const newer = await withDocling("2.159.2", { doclingNewer: "2.159.2" }, [old]);
+  assert.match(newer, /You have Docling 2\.159\.2/);
+  assert.match(newer, /the 1 paper it may have affected/);
+  assert.doesNotMatch(newer, /paper to convert again/, "only once the version is changed");
+  const changed = await withDocling("2.69.1", { doclingNewer: "2.159.2" }, [old, { ...old, citekey: "hart2019", fulltextDocling: "2.69.1" }]);
+  assert.match(changed, /1 paper to convert again/);
+  assert.doesNotMatch(changed, /You have Docling/);
+  assert.doesNotMatch(await withDocling("2.69.1", {}, [old]), /You have Docling|convert again/);
 });
 
 test("the settings no longer ask for the AI's context window", () => {
@@ -68,11 +108,7 @@ test("the settings no longer ask for the AI's context window", () => {
 });
 
 test("the full-text section has no knowledge libraries or search index", () => {
-  const plugin = { settings: { ...DEFAULT_SETTINGS }, isEnabled: () => true, saveSettings: async () => {} };
-  const el = container();
-  renderFulltextSettings(el, { app: {}, plugin, refresh: () => {} });
-  renderFulltextOptions(el, { app: {}, plugin, refresh: () => {} });
-  assert.doesNotMatch(el.texts.join(" "), /Sources|knowledge librar|index/i);
+  assert.doesNotMatch([...rows(renderFulltextSettings), ...rows(renderFulltextOptions)].join(" "), /Sources|knowledge librar|index/i);
 });
 
 test("cleaning old settings never removes a current one", () => {

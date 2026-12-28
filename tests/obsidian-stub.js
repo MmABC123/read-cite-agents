@@ -7,21 +7,24 @@ const chain = () => new Proxy(function () {}, {
   get: (target, key) => (key === "then" ? undefined : key === "inputEl" ? { setAttribute() {} } : () => chain()),
   apply: () => chain()
 });
-// A heading (setName(…).setHeading()) is recorded in the container's `texts`, when it has one, as
-// the settings tests' containers do.
+// A row's name (setName) is recorded in the container's `texts`, when it has one, as the settings
+// tests' containers do.
 export class Setting {
   constructor(containerEl) {
-    let name = "";
     const setting = new Proxy(this, {
       // descEl: the container itself, so text added to a description is recorded with the rest.
       get: (target, key) => (key === "then" ? undefined : key === "descEl" ? containerEl : (...args) => {
-        if (key === "setName") name = String(args[0] ?? "");
-        if (key === "setHeading" && Array.isArray(containerEl?.texts)) containerEl.texts.push(name);
+        if (key === "setName" && Array.isArray(containerEl?.texts)) containerEl.texts.push(String(args[0] ?? ""));
         for (const arg of args) if (typeof arg === "function") arg(chain());
         return setting;
       })
     });
     return setting;
+  }
+}
+export class ToggleComponent {
+  constructor() {
+    return chain();
   }
 }
 export class MarkdownView {}

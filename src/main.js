@@ -27,7 +27,7 @@ import { refreshModelPickers } from "./ui/modelPicker.js";
 import { API_KEY_SERVICES, ApiKeyAccount, ChatGptAccount, fetchVia, fileStore, keychainStore, setAiAccount } from "./ai/chatgpt.js";
 import { certificateDirectory } from "./word/certificate.js";
 import { registerCommands, registerEvents } from "./commands.js";
-import { activeFeatures, cleanSwitches } from "./modules.js";
+import { NEW_INSTALL_SWITCHES, activeFeatures, cleanSwitches } from "./modules.js";
 import { QuoteChecker } from "./literature/quoteCheck.js";
 import { IssueChecker } from "./literature/issueCheck.js";
 import { updateCitationLinks } from "./literature/citationLinks.js";
@@ -52,7 +52,8 @@ export default class RcaPlugin extends Plugin {
     trackSidebarWidth(this);
     registerCommands(this);
     registerEvents(this);
-    this.addSettingTab(new RcaSettingTab(this.app, this));
+    this.settingTab = new RcaSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
     // The local HTTPS server, for the Word add-in.
     this.wordServer = new WordServer(this);
     if (this.isEnabled("word")) void this.wordServer.start();
@@ -67,6 +68,13 @@ export default class RcaPlugin extends Plugin {
     return this.activeFeatures.has(id);
   }
 
+  // Opens the settings page at a feature's card.
+  openFeatureSettings(feature) {
+    this.app.setting?.open();
+    this.app.setting?.openTabById(this.manifest.id);
+    this.settingTab.showFeature(feature);
+  }
+
   // Reloads the plugin, so switched modules take effect.
   async reloadPlugin() {
     const { plugins } = this.app;
@@ -77,7 +85,8 @@ export default class RcaPlugin extends Plugin {
 
   // Saved settings over the defaults, with the changes of earlier versions carried over.
   async loadSettings() {
-    const savedSettings = await this.loadData() || {};
+    const saved = await this.loadData();
+    const savedSettings = saved || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, savedSettings);
     this.settings.modules = { ...(savedSettings.modules || {}) };
     // The PDF reader was a module of its own; switched off, PDFs opened in Obsidian's viewer. It is
@@ -97,7 +106,10 @@ export default class RcaPlugin extends Plugin {
     const switchesCleaned = Object.keys(savedSettings.modules || {}).length !== Object.keys(this.settings.modules).length;
     const obsolete = OBSOLETE_SETTINGS.filter((key) => key in savedSettings);
     for (const key of obsolete) delete this.settings[key];
-    if (obsolete.length || migratedModels || switchesCleaned) await this.saveSettings();
+    // A new install (no settings, no library in the vault) starts with the core features only.
+    const newInstall = !saved && !await this.app.vault.adapter.exists(RCA_ROOT_FOLDER);
+    if (newInstall) this.settings.modules = { ...NEW_INSTALL_SWITCHES };
+    if (newInstall || obsolete.length || migratedModels || switchesCleaned) await this.saveSettings();
   }
 
   // The objects the plugin's views and commands share, and the vault folders they work in.

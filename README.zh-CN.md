@@ -57,13 +57,13 @@ Claude、Codex 和 Gemini 也能读取你的文献库，核查你稿子里的引
 
 1. **安装插件**：Settings → Community plugins → Browse，搜索 Read Cite + Agents（上架之后），或者[手动安装](docs/getting-started.zh-CN.md#1-安装并打开)。
 2. **添加论文**：用 DOI 添加，从 Zotero、EndNote 或 Mendeley 导入，或者直接拖入 PDF。不需要另装任何东西。
-3. **可选：全文和 AI。** 要用 AI 功能，安装 [Docling](docs/getting-started.zh-CN.md#3-全文docling)，并接入[你自己的 AI](docs/getting-started.zh-CN.md#4-ai)：ChatGPT 订阅、API key、Claude Code 或 Codex。
+3. **可选：全文和 AI。** 要用 AI 功能，安装 [Docling](docs/getting-started.zh-CN.md#3-全文docling)（设置里有一条命令，复制粘贴即可），并接入[你自己的 AI](docs/getting-started.zh-CN.md#4-ai)：ChatGPT 订阅、API key、Claude Code 或 Codex。
 
 完整的逐步说明：[快速上手 →](docs/getting-started.zh-CN.md)
 
 ### 附加组件
 
-可选，随插件附带：在设置的 Features 里开启即可。
+可选，随插件附带：在设置里打开即可。
 
 | 附加组件 | 能给你什么 | 需要什么 |
 |---|---|---|

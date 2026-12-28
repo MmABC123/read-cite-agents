@@ -8,7 +8,7 @@ The reference library, the PDF reader, highlights and Add from PDF work as soon 
 
 Sections [3](#3-full-text-docling) and [4](#4-ai) explain each: why it's needed, what you get, what still works without it, and how to set it up. The plugin's own add-ons for Word, the browser and other AI apps are optional, and each have [a page of their own](#optional-add-ons).
 
-Settings → Read Cite + Agents starts with a status list: one line per part that is on, saying whether it is ready or what it still needs. Click a line to go to its settings. A part you won't use can be switched off under Features, and its buttons, commands and settings go away.
+Settings → Read Cite + Agents has one card per feature, with its switch and a line saying whether it is ready. What still needs setting up is open; the rest is folded, and opens with a click. Full text and AI are on from the start; Word citations, the browser extension and AI apps are off until you want them. Switching a feature off takes its buttons, commands and settings away.
 
 ## 1. Install and open
 
@@ -17,7 +17,7 @@ Settings → Read Cite + Agents starts with a status list: one line per part tha
 
 The first time it runs, the plugin makes a `ReadCiteAgents` folder in your vault. Each reference is a note in `ReadCiteAgents/References/Items`, and its PDF goes in `ReadCiteAgents/References/PDFs`. These are ordinary files, so they sync and back up with the rest of your vault.
 
-**Optional: your email for lookups.** In Settings → Reference library, Email for metadata lookups. OpenAlex and Crossref give requests that carry a contact email a faster, more reliable service. The email goes only to them.
+**Optional: your email for lookups.** In Settings → Reading and library, Email for metadata lookups. OpenAlex and Crossref give requests that carry a contact email a faster, more reliable service. The email goes only to them.
 
 ## 2. Add your first references
 
@@ -50,9 +50,18 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 
 **Without it,** everything else still works, but the AI has only titles and abstracts. Ask this paper then shows "Abstract only", and answers can't quote pages.
 
-**What it costs.** Docling is a large install, because it brings machine-learning libraries: expect a few gigabytes. It downloads its models once, the first time it runs. Converting a paper takes from several seconds to a minute or so, plus about 15 seconds for a paper with formulas (Recognize formulas, under Advanced, can turn that off).
+**What it costs.** Docling is a large install, because it brings machine-learning libraries: expect a few gigabytes. It downloads its models once, the first time it runs. Converting a paper takes from several seconds to a minute or so, plus about 15 seconds for a paper with formulas (Recognize formulas, in the Full text card under More options, can turn that off).
 
-**Set it up.**
+**Set it up.** Settings → Read Cite + Agents → Full text gives you two ways. A plugin may not install other software itself, so you start it:
+
+- **One command.** Click **Copy command**, paste it into Terminal (on Windows, PowerShell) and press Enter. It installs [uv](https://docs.astral.sh/uv/), a Python installer, in `~/.local/bin`, and then Docling, with the Python it needs, in a folder of its own, `docling-env` in your home folder. You don't need Python beforehand. It takes several minutes. A Mac with Apple silicon needs macOS 14 or later.
+- **Your AI.** Click **Copy instructions** and paste them into Claude Code, Codex or another AI that can run commands on your computer. It installs Docling and deals with what goes wrong.
+
+Leave the settings open: they notice when Docling is installed, and then offer to convert the papers you already have. To remove Docling later, delete the `docling-env` folder.
+
+**Why version 2.69.1.** The plugin was checked with this version. In our tests the newest one, 2.159.2, ran some numbers in tables together, so the AI could read the wrong numbers. If you have a newer version, the Full text card says so and gives you the command that puts this one in `docling-env`; a Docling installed elsewhere stays as it is. Afterwards the card offers to convert again the papers the newer version may have affected.
+
+### Or install it by hand
 
 1. **Python 3.** Docling needs Python 3.9 or later; 3.10 to 3.12 are the safest choices ([Docling's installation page](https://docling-project.github.io/docling/installation/) has the details). See what you have in Terminal with `python3 --version` (on Windows, in Command Prompt: `py --version`). If there is none, or it is older, install one from [python.org](https://www.python.org/downloads/). On a Mac, the first `python3` may offer to install Apple's command line developer tools: accept, or install Python from python.org instead.
 2. **Install Docling** in a folder of its own (a "virtual environment"), so it stays apart from other Python software. In Terminal:
@@ -66,11 +75,11 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
    ```
 
    ```bash
-   ~/docling-env/bin/python -m pip install docling
+   ~/docling-env/bin/python -m pip install docling==2.69.1
    ```
 
-   On Windows, in Command Prompt: `py -m venv %USERPROFILE%\docling-env`, then `%USERPROFILE%\docling-env\Scripts\python -m pip install --upgrade pip`, then `%USERPROFILE%\docling-env\Scripts\python -m pip install docling`. This downloads a few gigabytes and can take several minutes. In mainland China, see **In mainland China** below.
-3. **Connect it.** In Settings → Full text (Docling), leave Docling's Python empty and click **Test**. The plugin looks in `~/docling-env` (and the usual Python installs), fills in the path, and shows "✓ Found Docling … it's ready". If you installed Docling somewhere else, enter that Python's full path and click Test; this command prints it:
+   On Windows, in Command Prompt: `py -m venv %USERPROFILE%\docling-env`, then `%USERPROFILE%\docling-env\Scripts\python -m pip install --upgrade pip`, then `%USERPROFILE%\docling-env\Scripts\python -m pip install docling==2.69.1`. This downloads a few gigabytes and can take several minutes. In mainland China, see **In mainland China** below.
+3. **Connect it.** In Settings → Full text, leave the path empty and click **Test**. The plugin looks in `~/docling-env` (and the usual Python installs), fills in the path, and says it's ready. If you installed Docling somewhere else, enter that Python's full path and click Test; this command prints it:
 
    ```bash
    ~/docling-env/bin/python -c "import sys; print(sys.executable)"
@@ -78,25 +87,28 @@ Open a reference's PDF to read it, highlight, underline and comment. Everything 
 
    (On Windows: `%USERPROFILE%\docling-env\Scripts\python -c "import sys; print(sys.executable)"`.)
 
-The first conversion takes longer: Docling downloads its models then (a few hundred megabytes, once).
+### Afterwards
+
+The first conversion takes longer: Docling downloads its models then (about a gigabyte, once).
 
 **In mainland China.** Two downloads can be slow or fail there: the install, from PyPI, and Docling's models, from Hugging Face (`huggingface.co`).
-- Install from a PyPI mirror, such as Tsinghua University's: `~/docling-env/bin/python -m pip install docling -i https://pypi.tuna.tsinghua.edu.cn/simple`.
-- For the models, enter a Hugging Face mirror in Settings → Advanced → Full text → Model download address, such as `https://hf-mirror.com`, before the first conversion. Docling then downloads its models from there; once they are downloaded, the address is no longer needed.
+- **With the command from the settings:** under Download from, choose Mirrors in mainland China before you copy it. That sets both, and needs Python 3.10 to 3.12 on the computer.
+- **By hand:** install from a PyPI mirror, such as Tsinghua University's: `~/docling-env/bin/python -m pip install docling==2.69.1 -i https://pypi.tuna.tsinghua.edu.cn/simple`.
+- For the models, enter a Hugging Face mirror in Settings → Full text → More options → Model download address, such as `https://hf-mirror.com`, before the first conversion. Docling then downloads its models from there; once they are downloaded, the address is no longer needed.
 
 **If it doesn't work.** Test, and a conversion that fails, say what went wrong and what to do:
 
 | The message says | What to do |
 |---|---|
-| There is no Python at … | The path is wrong. Empty the field and click Test, or copy the path with the command in step 3. |
+| There is no Python at … | The path is wrong. Empty the field and click Test, or copy the path with the command above. |
 | Docling isn't installed in this Python | The path is a different Python from the one you installed Docling in. Run the command the message shows, or set the path to `~/docling-env/bin/python`. |
 | Docling's install is incomplete | An install was interrupted. Run the command the message shows. |
 | Docling couldn't download its models | Check the internet connection, or set a Model download address (above). |
-| This Python may be too old for Docling | Install Python 3.10 to 3.12 and do step 2 again with it. |
+| This Python may be too old for Docling | Use the command from the settings, which brings its own Python, or install Python 3.10 to 3.12 and do step 2 again with it. |
 
-If `pip install docling` itself fails, update pip (the second command in step 2) and try again; "No matching distribution" usually means a Python that is too old or too new for Docling.
+If `pip install` itself fails, update pip (the second command in step 2) and try again; "No matching distribution" usually means a Python that is too old or too new for Docling.
 
-**Then.** PDFs you add from now on, by dropping them or with the browser extension, are converted by themselves. For references you already have, select them in the library, right-click and choose Convert to Markdown. A reference's status in the reference panel changes from "PDF only" to "full text".
+**Then.** PDFs you add from now on, by dropping them or with the browser extension, are converted by themselves. For references you already have, the Full text card offers to convert them all at once; or select some in the library, right-click and choose Convert to Markdown. A reference's status in the reference panel changes from "PDF only" to "full text".
 
 ## 4. AI
 
@@ -117,7 +129,7 @@ If `pip install docling` itself fails, update pip (the second command in step 2)
 | **API key**: OpenAI or OpenRouter | Nothing | Paste a key in the settings: an [OpenAI key](https://platform.openai.com/api-keys), or an [OpenRouter key](https://openrouter.ai/settings/keys), which reaches many companies' models (OpenAI, Anthropic, Google, DeepSeek, Qwen and more). Paid per use on your account there, separate from any subscription; the line under each answer shows the tokens it used. |
 | **Command-line tool**: Claude Code or Codex | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://developers.openai.com/codex/cli) | Sign in to the tool with its own account: Anthropic for Claude Code, ChatGPT for Codex. |
 
-Choose under Settings → AI → Connect with, then the service or tool. The status list then shows your ChatGPT account, the key's last four characters, or the tool and its version. With a command-line tool, Detect finds it if Obsidian doesn't. With an API key, the Main model and Fast model fields come right below the key: type a model ID, such as `deepseek/deepseek-v4.1-flash` on OpenRouter, or pick from the list that appears as you type. With OpenRouter, any model that supports structured outputs works; the list shows only those.
+Choose under Settings → AI → Connect with, then the service or tool. The AI card then shows your ChatGPT account, the key's last four characters, or the tool and its version. With a command-line tool, Detect finds it if Obsidian doesn't. With an API key, the Main model and Fast model fields come right below the key: type a model ID, such as `deepseek/deepseek-v4.1-flash` on OpenRouter, or pick from the list that appears as you type. With OpenRouter, any model that supports structured outputs works; the list shows only those.
 
 **Another model for one chat.** The button next to Web, under the input of the Agent and of Ask this paper, shows the model that answers. Click it to choose another model or effort for that chat, among the models of the AI chosen under Connect with; "Default" goes back to the Main model in the settings. You can change it in the middle of a conversation, and the line under each answer names the model that wrote it. The Agent reads each paper with the Fast model in the settings. It sends your whole library's titles and abstracts at once, so it needs a model with a large context.
 
@@ -152,7 +164,7 @@ Papers you add later don't get one by themselves: run the command again now and 
 
 ## Optional add-ons
 
-These come with the plugin, so there is nothing to sign up for. Turn one on under Features only if you want it. Each has its own page:
+These come with the plugin, so there is nothing to sign up for. Each is off until you switch it on in the settings. Each has its own page:
 
 | Add-on | What it gives you | What it needs |
 |---|---|---|

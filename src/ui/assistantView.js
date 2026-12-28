@@ -11,6 +11,8 @@ import { webSearchToggle } from "./webToggle.js";
 import { modelPicker } from "./modelPicker.js";
 import { HistoryModal } from "./historyModal.js";
 import { renderUsageLine } from "./usageLine.js";
+import { fulltextSetupLink } from "./fulltextSetup.js";
+import { needsDocling } from "../pdf/docling.js";
 import { newConversation } from "../history.js";
 import { agentHistory, askLibrary } from "../agent/recall.js";
 import { chatSettings, modelUsed } from "../ai/chatModel.js";
@@ -212,6 +214,11 @@ export class AssistantView extends ItemView {
       const emptyIcon = empty.createSpan({ cls: "rca-empty-icon" });
       setIcon(emptyIcon, "bot-message-square");
       empty.createDiv({ text: "The AI searches and reads your documents to answer" });
+      if (needsDocling(this.plugin) && this.plugin.references.entries().some((entry) => entry.fulltextSource && !entry.fulltext)) {
+        const limited = empty.createDiv({ cls: "rca-empty-setup" });
+        limited.createDiv({ text: "For now it has only titles and abstracts, so it can't quote your papers." });
+        fulltextSetupLink(limited, this.plugin, "Set up full text");
+      }
       return;
     }
     const numbers = answerNumbers(scoped);

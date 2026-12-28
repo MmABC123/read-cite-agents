@@ -3,7 +3,6 @@ import { ANNOTATION_COLORS, defaultAnnotationHex } from "../../literature/annota
 
 // Reading: which viewer opens PDFs, and the four highlight colours in one row.
 export function renderReaderSettings(containerEl, { plugin, refresh }) {
-  new Setting(containerEl).setName("Reading").setHeading();
   new Setting(containerEl)
     .setName("Open PDFs with")
     .setDesc("Only the Read Cite + Agents reader keeps highlights and notes.")

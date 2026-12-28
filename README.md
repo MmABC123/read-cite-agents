@@ -57,13 +57,13 @@ Claude, Codex and Gemini can read your library too, and check the citations in y
 
 1. **Install the plugin**: Settings → Community plugins → Browse, and search for Read Cite + Agents (once it's listed), or [install it by hand](docs/getting-started.md#1-install-and-open).
 2. **Add your papers**: by DOI, from Zotero, EndNote or Mendeley, or by dropping in PDFs. Nothing else to install.
-3. **Optional: full text and AI.** For the AI features, install [Docling](docs/getting-started.md#3-full-text-docling) and connect [an AI of your own](docs/getting-started.md#4-ai): a ChatGPT plan, an API key, Claude Code or Codex.
+3. **Optional: full text and AI.** For the AI features, install [Docling](docs/getting-started.md#3-full-text-docling) (the settings give you one command to paste) and connect [an AI of your own](docs/getting-started.md#4-ai): a ChatGPT plan, an API key, Claude Code or Codex.
 
 The full guide, step by step: [Getting started →](docs/getting-started.md)
 
 ### Add-ons
 
-Optional, and part of the plugin: turn one on under Features in the settings.
+Optional, and part of the plugin: switch one on in the settings.
 
 | Add-on | What it gives you | What it needs |
 |---|---|---|

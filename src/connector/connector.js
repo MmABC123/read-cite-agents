@@ -235,7 +235,7 @@ export class BrowserConnector {
     if (choice !== "on") return;
     window.setTimeout(() => {
       const entry = this.library.entryByCitekey(citekey);
-      if (entry?.pdf) this.plugin.fulltext.enqueue([entry]);
+      if (entry?.pdf) this.plugin.fulltext.enqueue([entry], { auto: true });
     }, 1200);
   }
 

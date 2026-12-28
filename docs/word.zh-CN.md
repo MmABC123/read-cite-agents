@@ -12,7 +12,7 @@
 
 只需安装一次。引用时 Obsidian 必须保持运行。
 
-1. 在设置的 Features 里开启 Word citations。
+1. 在设置里打开 Word citations，重新加载插件。
 2. 点证书旁边的 **Trust**，系统询问时确认。
 3. 点 Add-in in Word 旁边的 **Show the add-in file**。插件会把加载项存为 `read-cite-agents.xml`，并在 Finder（Windows 上是文件资源管理器）里显示它。
 

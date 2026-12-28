@@ -452,7 +452,7 @@ export function describeChatGptError(code, detail = "", label = "ChatGPT") {
     case 429:
       return `${service.label}'s rate limit for your account was reached. Try again in a minute.`;
     case "model_not_found":
-      return `${label}: ${detail || "this model isn't available"}. Choose another model under Advanced → Models.`;
+      return `${label}: ${detail || "this model isn't available"}. Choose another model in Settings → Read Cite + Agents → AI.`;
     case "subscription_sharing_usage_limit_exceeded":
       return `You've reached your ChatGPT plan's limit for Read Cite + Agents. Manage usage: ${MANAGE_USAGE_URL}`;
     case "subscription_sharing_user_not_eligible":

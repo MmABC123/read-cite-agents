@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import re
 import sys
@@ -57,6 +58,42 @@ def emit(event_type: str, **values) -> None:
     print(json.dumps({"type": event_type, **values}, ensure_ascii=False), flush=True)
 
 
+step = ""
+
+
+def progress(message: str) -> None:
+    """Says which step this is; report_model_downloads says it again after a download."""
+    global step
+    step = message
+    emit("progress", message=message)
+
+
+def report_model_downloads() -> None:
+    """Says when Docling downloads a model. The first conversion does, for a minute or more, which
+    would otherwise look like reading the PDF taking forever."""
+    try:
+        import huggingface_hub
+    except ImportError:
+        return
+    download = huggingface_hub.snapshot_download
+
+    def snapshot_download(*args, **kwargs):
+        try:
+            download(*args, **{**kwargs, "local_files_only": True, "force_download": False})
+            there = True
+        except Exception:
+            there = False
+        if there:
+            return download(*args, **kwargs)
+        emit("progress", message="Downloading Docling's models, about 1 GB, only the first time")
+        path = download(*args, **kwargs)
+        if step:
+            emit("progress", message=step)
+        return path
+
+    huggingface_hub.snapshot_download = snapshot_download
+
+
 def limit_formula_model() -> None:
     """Caps Docling's formula model at FORMULA_MAX_TOKENS a formula: one it didn't finish within
     that comes out empty, which Docling writes as a formula not decoded. Also reports progress
@@ -100,7 +137,7 @@ def limit_formula_model() -> None:
         if self.enabled and batch:
             first = count["read"] + 1
             count["read"] += len(batch)
-            emit("progress", message=f"Reading formulas {first}-{count['read']}")
+            progress(f"Reading formulas {first}-{count['read']}")
         yield from original_call(self, doc, batch)
 
     CodeFormulaModel.__init__ = __init__
@@ -119,7 +156,7 @@ def convert_pdf(converter: DocumentConverter, input_path: Path, page_range: tupl
             raise
     import pypdfium2
 
-    emit("progress", message="Repairing the PDF's page sizes")
+    progress("Repairing the PDF's page sizes")
     pdf = pypdfium2.PdfDocument(str(input_path))
     with tempfile.TemporaryDirectory(prefix="rca-") as directory:
         repaired = Path(directory) / input_path.name
@@ -364,17 +401,17 @@ def paged_markdown(input_path: Path, ocr: str = "auto", formulas: bool = False) 
     reread = []
     still = []
     if ocr_pages is None:
-        emit("progress", message="Reading the pages with OCR")
+        progress("Reading the pages with OCR")
         texts = convert_pages(input_path, None, True, formulas)
         ocr_pages = sorted(texts)
     else:
         text_pages = None if all_pages is None else [page for page in all_pages if page not in ocr_pages]
         if text_pages is None or text_pages:
-            emit("progress", message="Reading the PDF's text")
+            progress("Reading the PDF's text")
             texts = convert_pages(input_path, text_pages, False, formulas)
         reread = [page for page in sorted(texts) if page not in ocr_pages and page_problem(texts[page], by_page.get(page))]
         if reread and survey is not None:
-            emit("progress", message=f"Reading pages {describe_pages(reread)} again with another text reader")
+            progress(f"Reading pages {describe_pages(reread)} again with another text reader")
             again = convert_pages(input_path, [page for page in reread if not by_page[page]["garbled"]], False, formulas, pdfium=True)
             texts.update(again)
         still = [page for page in reread if page_problem(texts.get(page, ""), by_page.get(page))]
@@ -382,7 +419,7 @@ def paged_markdown(input_path: Path, ocr: str = "auto", formulas: bool = False) 
         if ocr == "auto":
             ocr_pages = sorted(set(ocr_pages) | set(still))
         if ocr_pages:
-            emit("progress", message=f"Reading pages {describe_pages(ocr_pages)} with OCR")
+            progress(f"Reading pages {describe_pages(ocr_pages)} with OCR")
             texts.update(convert_pages(input_path, ocr_pages, True, formulas))
     check = sorted(
         {page for page in ocr_pages if ocr_failed(texts.get(page, ""), by_page.get(page))}
@@ -400,6 +437,13 @@ def word_markdown(input_path: Path) -> str:
     return normalize_text(document.export_to_markdown().strip()) + "\n"
 
 
+def docling_version() -> str:
+    try:
+        return importlib.metadata.version("docling")
+    except importlib.metadata.PackageNotFoundError:
+        return ""
+
+
 def convert_fulltext(input_path: Path, output_path: Path, ocr: str = "auto", formulas: bool = False) -> dict:
     """ocr: "auto" (only the pages that need it), "always" (every page) or "never".
     formulas: convert formulas to LaTeX (otherwise they are marked "[formula not converted]").
@@ -409,10 +453,10 @@ def convert_fulltext(input_path: Path, output_path: Path, ocr: str = "auto", for
         raise ValueError("The input is not a PDF or Word (.docx) file.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if suffix == ".docx":
-        emit("progress", message="Reading the Word document")
+        progress("Reading the Word document")
         output_path.write_text(word_markdown(input_path), encoding="utf-8")
         return {"output": str(output_path.resolve()), "pages": 0, "ocr": False, "formulas": False, "ocr_pages": [], "reread_pages": [], "check_pages": []}
-    emit("progress", message="Checking the pages")
+    progress("Checking the pages")
     markdown, pages, report = paged_markdown(input_path, ocr, formulas)
     output_path.write_text(markdown, encoding="utf-8")
     return {"output": str(output_path.resolve()), "pages": pages, "ocr": bool(report["ocr_pages"]), "formulas": formulas, **report}
@@ -426,9 +470,10 @@ def main() -> int:
     parser.add_argument("--recognize-formulas", action="store_true")
     arguments = parser.parse_args()
     limit_formula_model()
+    report_model_downloads()
 
     try:
-        emit("success", **convert_fulltext(arguments.input, arguments.fulltext, arguments.ocr, arguments.recognize_formulas))
+        emit("success", docling=docling_version(), **convert_fulltext(arguments.input, arguments.fulltext, arguments.ocr, arguments.recognize_formulas))
         return 0
     except Exception as error:
         emit("error", message=str(error))

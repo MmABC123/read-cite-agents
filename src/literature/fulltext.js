@@ -4,12 +4,14 @@ import * as os from "os";
 import * as path from "path";
 import { REFERENCE_FULLTEXT_FOLDER } from "../constants.js";
 import { runFulltextConversion } from "../pdf/conversion.js";
-import { doclingEnvironment, ensureConverterScript, resolveDoclingPython } from "../pdf/docling.js";
+import { DoclingMissingError, doclingEnvironment, ensureConverterScript, rememberNewerDocling, resolveDoclingPython } from "../pdf/docling.js";
+import { isNewerDocling } from "../pdf/doclingHelp.js";
 import { attachmentKind, pdfLink } from "./attachments.js";
 import { yamlFrontmatter } from "./itemNote.js";
 import { updateCitationLinks } from "./citationLinks.js";
 import { retidy, tidiedDate } from "./tidyFulltext.js";
 import { elapsed, workNotice } from "../ui/busy.js";
+import { offerFulltextSetup } from "../ui/fulltextSetup.js";
 import { localDate } from "../format.js";
 
 // A reference's full text: its PDF (or, without one, its Word attachment) converted to Markdown
@@ -29,6 +31,7 @@ import { localDate } from "../format.js";
 //   formulas: true             formulas were converted to LaTeX (else marked "[formula not converted]")
 //   source-modified: 1758790000   the source's mtime when converted, to spot a replaced file
 //   converted: "2026-09-25"
+//   docling: "2.69.1"          the Docling that made it (not recorded before 2026-12-28)
 //   tidied: "2026-11-14"       hyphens, page numbers and heading levels tidied with its AI search profile
 //                              (tidyFulltext.js); tidied the same way when converted again
 //   supplement: true           only for an indexed attachment
@@ -51,6 +54,14 @@ export function fulltextSourceOf(entry) {
   return entry.pdf || (entry.attachmentFiles || []).find((file) => attachmentKind(file.name) === "word") || null;
 }
 
+// Whether numbers in this full text's tables may be run together: it was made from a PDF by a
+// Docling newer than the checked version, or doesn't say by which and such a Docling was here
+// (settings.doclingNewer).
+export function mayHaveMergedNumbers(entry, settings) {
+  if (!entry.fulltext || !entry.pdf || entry.fulltextFrom === "word") return false;
+  return entry.fulltextDocling ? isNewerDocling(entry.fulltextDocling) : Boolean(settings.doclingNewer);
+}
+
 // [1, 2, 3, 7] → "1-3, 7" ("" for none).
 export function pageList(pages) {
   const runs = [];
@@ -62,7 +73,7 @@ export function pageList(pages) {
   return runs.map(([from, to]) => (from === to ? String(from) : `${from}-${to}`)).join(", ");
 }
 
-export function renderFulltextNote({ citekey, sourcePath, sourceModified, pages, ocr, ocrPages = [], checkPages = [], formulas, converted, tidied = "", supplement = false }, body) {
+export function renderFulltextNote({ citekey, sourcePath, sourceModified, pages, ocr, ocrPages = [], checkPages = [], formulas, converted, docling = "", tidied = "", supplement = false }, body) {
   const frontmatter = yamlFrontmatter({
     citekey,
     source: pdfLink(sourcePath),
@@ -73,6 +84,7 @@ export function renderFulltextNote({ citekey, sourcePath, sourceModified, pages,
     formulas: Boolean(formulas),
     "source-modified": sourceModified,
     converted,
+    ...(docling ? { docling } : {}),
     ...(tidied ? { tidied } : {}),
     ...(supplement ? { supplement: true } : {})
   });
@@ -101,6 +113,8 @@ export class FulltextConverter {
     this.status = new Map();
     this.running = false;
     this.controller = null;
+    // Whether someone asked for what is queued, rather than it following from adding a PDF.
+    this.asked = false;
   }
 
   // Stops the conversion that is running and drops the queue (the Stop button; unloading the plugin).
@@ -126,8 +140,9 @@ export class FulltextConverter {
     return true;
   }
 
-  start(added) {
+  start(added, { auto = false } = {}) {
     if (added === 0) return;
+    if (!auto) this.asked = true;
     this.changed();
     if (!this.running) this.runPromise = this.run();
   }
@@ -139,13 +154,14 @@ export class FulltextConverter {
 
   // The full texts of these references, from their PDF or Word attachment. ocr: "auto" (each page
   // read the best way it allows, OCR only where needed; converter.py) or "always" (every page).
-  enqueue(entries, { ocr = "auto" } = {}) {
+  // auto: nobody asked for it, it follows from adding a file.
+  enqueue(entries, { ocr = "auto", auto = false } = {}) {
     if (!this.plugin.isEnabled("fulltext")) return;
     let added = 0;
     for (const entry of entries) {
       if (fulltextSourceOf(entry) && this.add({ key: entry.citekey, citekey: entry.citekey, ocr })) added += 1;
     }
-    this.start(added);
+    this.start(added, { auto });
   }
 
   // A Word attachment of a reference that has a PDF, indexed for search.
@@ -154,12 +170,37 @@ export class FulltextConverter {
     this.start(this.add({ key: file.path, citekey: entry.citekey, supplement: file.path }) ? 1 : 0);
   }
 
+  // Whether Docling is there. If not, the queue is dropped and setting it up is offered once,
+  // instead of every file failing.
+  async ready() {
+    try {
+      await resolveDoclingPython(this.plugin, { onlyVenv: !this.asked });
+      return true;
+    } catch (error) {
+      if (!(error instanceof DoclingMissingError)) throw error;
+      for (const job of this.queue) this.status.delete(job.key);
+      this.queue = [];
+      this.changed();
+      offerFulltextSetup(this.plugin, { asked: this.asked });
+      return false;
+    }
+  }
+
   async run() {
     this.running = true;
+    let ready = false;
+    try {
+      ready = await this.ready();
+    } finally {
+      this.asked = false;
+      if (!ready) this.running = false;
+    }
+    if (!ready) return;
     const notice = workNotice(() => this.stop());
     let done = 0;
     let failed = 0;
     let ocrPages = 0;
+    let newer = false;
     // The notice shows the file, the step and the time it has taken, with a Stop button.
     let line = "";
     let started = Date.now();
@@ -194,6 +235,7 @@ export class FulltextConverter {
           this.status.delete(job.key);
           done += 1;
           ocrPages += result.ocr_pages?.length || 0;
+          newer ||= source.extension === "pdf" && isNewerDocling(result.docling);
           if (result.check_pages?.length) {
             const list = pageList(result.check_pages);
             new Notice(`Read Cite + Agents: in ${job.citekey}'s full text, page${result.check_pages.length > 1 ? "s" : ""} ${list} may not have been read well, even with OCR. Check ${result.check_pages.length > 1 ? "them" : "it"} against the PDF.`, 15000);
@@ -226,8 +268,15 @@ export class FulltextConverter {
       // New full texts may cite, or be cited by, other references.
       await updateCitationLinks(this.plugin).catch((error) => console.error("Read Cite + Agents: updating citation links failed", error));
       const ocr = ocrPages ? ` (${ocrPages} page${ocrPages > 1 ? "s" : ""} read with OCR)` : "";
-      new Notice(`Read Cite + Agents: ${done} file${done > 1 ? "s" : ""} converted to Markdown${ocr}${failed ? `, ${failed} failed` : ""}.`);
+      new Notice(`Read Cite + Agents: ${done} file${done > 1 ? "s" : ""} converted to Markdown${ocr}${failed ? `, ${failed} failed` : ""}.${this.newerNote(newer)}`, newer ? 15000 : undefined);
     }
+  }
+
+  // Said once per session after a conversion by a Docling newer than the checked version.
+  newerNote(newer) {
+    if (!newer || this.newerSaid) return "";
+    this.newerSaid = true;
+    return " Your version of Docling may run numbers in tables together: see Full text in the Read Cite + Agents settings.";
   }
 
   async convert(entry, source, job, onProgress, signal) {
@@ -263,6 +312,7 @@ export class FulltextConverter {
         checkPages: result.check_pages,
         formulas: result.formulas,
         converted: localDate(),
+        docling: result.docling,
         tidied,
         supplement: Boolean(job.supplement)
       }, body);
@@ -272,6 +322,7 @@ export class FulltextConverter {
         await this.plugin.references.ensureFolder(REFERENCE_FULLTEXT_FOLDER);
         await app.vault.create(target, text);
       }
+      await rememberNewerDocling(this.plugin, result.docling);
       return result;
     } finally {
       await fs.rm(outputPath, { force: true });

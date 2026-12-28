@@ -4177,103 +4177,86 @@ button.rca-model-picker.is-loading {
   padding: var(--size-4-3, 12px);
 }
 
-/* The status overview at the top: one row per feature that is on, with a dot for its state (green:
-   ready, orange: needs setting up, grey: nothing to do). A row scrolls to the feature's section. */
-.rca-settings-status {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--mms-radius-l);
-  margin-bottom: var(--size-4-4, 16px);
-  padding: var(--size-4-1, 4px) 0;
-}
-.rca-settings-status-row {
-  align-items: baseline;
-  border-radius: var(--radius-s);
-  cursor: pointer;
+/* One card per feature: its state, its switch and, when open, its setup. */
+.rca-settings-cards {
   display: flex;
+  flex-direction: column;
   gap: var(--size-4-2, 8px);
-  padding: var(--size-4-1, 4px) var(--size-4-3, 12px);
 }
-.rca-settings-status-row:hover,
-.rca-settings-status-row:focus-visible {
-  background: var(--background-modifier-hover);
-}
-.rca-settings-status-mark {
-  align-self: center;
-  display: inline-flex;
-  flex: 0 0 0.6em;
-  justify-content: center;
-}
-.rca-settings-status-mark .rca-spinner {
-  margin-right: 0;
-}
-.rca-settings-status-row:is(.is-ok, .is-warn, .is-idle) .rca-settings-status-mark::before {
-  background: var(--text-faint);
-  border-radius: 50%;
-  content: "";
-  height: 0.6em;
-  width: 0.6em;
-}
-.rca-settings-status-row.is-ok .rca-settings-status-mark::before {
-  background: var(--color-green);
-}
-.rca-settings-status-row.is-warn .rca-settings-status-mark::before {
-  background: var(--color-orange);
-}
-.rca-settings-status-name {
-  flex: 0 0 9.5em;
-  font-weight: var(--font-medium, 500);
-}
-.rca-settings-status-text {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rca-settings-status-row.is-warn .rca-settings-status-text {
-  color: var(--text-normal);
-}
-
-/* Sections: a heading and a few rows. The one a status row points to is marked for a moment. */
-.rca-settings-section {
+.rca-settings-card {
+  border: 1px solid var(--background-modifier-border);
   border-radius: var(--mms-radius-l);
   scroll-margin-top: var(--size-4-4, 16px);
 }
-.rca-settings-section.is-flash {
+.rca-settings-card.is-flash {
   animation: rca-settings-flash 1.4s ease-out;
 }
 @keyframes rca-settings-flash {
   0%, 30% { background: var(--background-modifier-hover); }
   100% { background: transparent; }
 }
-.rca-settings-section + .rca-settings-section > .setting-item-heading:first-child {
-  margin-top: var(--size-4-4, 16px);
-}
-/* The four highlight colours side by side. */
-.rca-settings-colours .setting-item-control {
-  gap: var(--size-4-2, 8px);
-}
-
-/* Advanced: a folding group, its title row a Setting after a chevron that turns when it opens. */
-.rca-settings-group {
-  border-top: 1px solid var(--background-modifier-border);
-  margin-top: var(--size-4-4, 16px);
-}
 .rca-settings-head {
   align-items: center;
-  cursor: pointer;
   display: flex;
-  gap: var(--size-4-2, 8px);
+  gap: var(--size-4-3, 12px);
+  padding: 0 var(--size-4-4, 16px);
 }
-.rca-settings-head .setting-item {
-  border: none;
+.rca-settings-head-main {
+  align-items: center;
+  border-radius: var(--radius-s);
+  display: flex;
   flex: 1 1 auto;
+  gap: var(--size-4-3, 12px);
   min-width: 0;
   padding: var(--size-4-3, 12px) 0;
 }
-.rca-settings-head .setting-item-name {
+.rca-settings-head-main.is-fold {
+  cursor: pointer;
+}
+.rca-settings-head-main:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.rca-settings-head-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rca-settings-name {
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
   font-weight: var(--font-medium, 500);
+}
+.rca-settings-text {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.rca-settings-text:empty {
+  display: none;
+}
+/* The state: green is ready, orange needs setting up, grey has nothing to do or is off. */
+.rca-settings-mark {
+  display: inline-flex;
+  flex: 0 0 0.6em;
+  justify-content: center;
+}
+.rca-settings-mark .rca-spinner {
+  margin-right: 0;
+}
+.rca-settings-mark:empty::before {
+  background: var(--background-modifier-border-hover);
+  border-radius: 50%;
+  content: "";
+  height: 0.6em;
+  width: 0.6em;
+}
+.rca-settings-card.is-ok > .rca-settings-head .rca-settings-mark::before {
+  background: var(--color-green);
+}
+.rca-settings-card.is-warn > .rca-settings-head .rca-settings-mark::before {
+  background: var(--color-orange);
+}
+/* Always there, so it has no state to show; the space keeps the names in line. */
+.rca-settings-card.is-plain > .rca-settings-head .rca-settings-mark {
+  visibility: hidden;
 }
 .rca-settings-chevron {
   color: var(--text-faint);
@@ -4285,22 +4268,92 @@ button.rca-model-picker.is-loading {
   height: var(--mms-icon-s);
   width: var(--mms-icon-s);
 }
-.rca-settings-group.is-open .rca-settings-chevron {
+.is-open > .rca-settings-head .rca-settings-chevron {
   transform: rotate(90deg);
 }
-.rca-settings-head:hover .rca-settings-chevron {
+.rca-settings-head-main:hover .rca-settings-chevron {
   color: var(--text-muted);
 }
 .rca-settings-body {
+  border-top: 1px solid var(--background-modifier-border);
   display: none;
-  padding: 0 0 var(--size-4-4, 16px) calc(var(--mms-icon-s) + var(--size-4-2, 8px));
+  padding: var(--size-4-1, 4px) var(--size-4-4, 16px) var(--size-4-2, 8px);
 }
-.rca-settings-group.is-open .rca-settings-body {
+.is-open > .rca-settings-body {
   display: block;
 }
-.rca-settings-body .setting-item-heading .setting-item-name {
+
+/* What is rarely changed, folded at the end of a card: a quieter line without a mark. */
+.rca-settings-more {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.rca-settings-more > .rca-settings-head {
+  padding: 0;
+}
+.rca-settings-more .rca-settings-mark {
+  display: none;
+}
+.rca-settings-more .rca-settings-name {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+}
+.rca-settings-more > .rca-settings-body {
+  border-top: none;
+  padding: 0;
+}
+
+/* Setting up Docling (ui/settings/fulltext.js). */
+.rca-docling > p,
+.rca-docling > ul {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  margin: var(--size-4-3, 12px) 0;
+}
+.rca-docling > ul {
+  padding-inline-start: 1.4em;
+}
+.rca-docling li + li {
+  margin-top: var(--size-4-1, 4px);
+}
+.rca-docling li strong {
+  color: var(--text-normal);
+  font-weight: var(--font-medium, 500);
+}
+.rca-docling-command {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  display: block;
+  font-size: var(--font-ui-smaller);
+  margin-bottom: var(--size-4-3, 12px);
+  overflow-wrap: anywhere;
+  padding: var(--size-4-2, 8px) var(--size-4-3, 12px);
+  user-select: text;
+  white-space: pre-wrap;
+}
+.rca-docling-waiting {
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-ui-small);
+  gap: var(--size-4-1, 4px) var(--size-4-3, 12px);
+  justify-content: space-between;
+  padding: var(--size-4-3, 12px) 0;
+}
+/* Where a full text is missed: a link to setting it up (ui/fulltextSetup.js). */
+.rca-fulltext-setup-link {
+  font-size: var(--font-ui-smaller);
+}
+.rca-empty-setup {
+  font-size: var(--font-ui-smaller);
+  max-width: 30em;
+}
+/* The four highlight colours side by side. */
+.rca-settings-colours .setting-item-control {
+  gap: var(--size-4-2, 8px);
 }
 
 /* A citation whose quote isn't in the text it cites (quoteCheck.js): a dashed, muted chip with a
@@ -4463,15 +4516,6 @@ button.rca-model-picker.is-loading {
 .rca-style-button-icon svg {
   height: 14px;
   width: 14px;
-}
-
-.rca-style-help {
-  color: var(--text-faint);
-  display: flex;
-  flex-direction: column;
-  font-size: var(--font-ui-smaller);
-  gap: var(--size-2-2);
-  margin-top: var(--size-4-2);
 }
 
 /* "New citation style with AI" (ui/styleAiModal.js). */
@@ -4740,7 +4784,7 @@ button.rca-style-ai-found {
   .rca-message.is-flash,
   .rca-paper-chat-dots::after,
   .rca-message-content.is-streaming > :last-child::after,
-  .rca-settings-section.is-flash {
+  .rca-settings-card.is-flash {
     animation: none;
   }
 

@@ -1,8 +1,7 @@
 import { Setting } from "obsidian";
 
-// The reference library's options (under Advanced).
+// The reference library's options (in the Reading and library card).
 export function renderLibrarySettings(containerEl, { plugin }) {
-  new Setting(containerEl).setName("Reference library").setHeading();
   new Setting(containerEl)
     .setName("Email for metadata lookups")
     .setDesc("Optional. Sent to OpenAlex with DOI lookups, which makes them faster and more reliable.")

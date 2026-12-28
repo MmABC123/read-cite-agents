@@ -42,6 +42,7 @@ export class ReferenceLibrary {
       const convertedPath = linkTarget(converted.source);
       const convertedModified = Number(converted["source-modified"] ?? converted["pdf-modified"]) || 0;
       entry.fulltextFrom = attachmentKind(convertedPath) || "pdf";
+      entry.fulltextDocling = String(converted.docling || "");
       entry.fulltextOutdated = !entry.fulltext || !entry.fulltextSource ? null
         : convertedPath && !entry.fulltextSource.path.endsWith(convertedPath) && !convertedPath.endsWith(entry.fulltextSource.path) ? "replaced"
           : convertedModified && entry.fulltextSource.stat.mtime > convertedModified ? "changed" : null;

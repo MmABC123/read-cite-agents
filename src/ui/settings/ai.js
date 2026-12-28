@@ -4,12 +4,11 @@ import { detectCli, testAiCli } from "../../ai/cli.js";
 import { AI_KINDS, AI_PROVIDERS, aiKind, aiProvider, providerConfig } from "../../ai/providers.js";
 import { busyButton, showBusy } from "../busy.js";
 
-// The AI section: which AI answers, its account or command, and Test. The models are under Advanced
+// The AI card: which AI answers, its account or command, and Test. The models are folded under it
 // (renderModelSettings).
 export function renderAiSettings(containerEl, { plugin, refresh, checks }) {
   const { settings } = plugin;
   const provider = aiProvider(settings);
-  new Setting(containerEl).setName("AI").setHeading();
 
   // Two steps: the kind (a ChatGPT plan, an API key, a command-line tool), then, where a kind has
   // more than one, which service or tool.
@@ -37,7 +36,7 @@ export function renderAiSettings(containerEl, { plugin, refresh, checks }) {
   if (provider.apiKey) {
     renderApiKey(containerEl, plugin, provider, refresh, checks);
     // With an API key the model is part of the choice (OpenRouter has hundreds), so its fields are
-    // here rather than under Advanced.
+    // here rather than folded.
     renderModelTiers(containerEl, { plugin, checks });
   }
   else if (provider.account) renderChatGptAccount(containerEl, plugin, refresh, checks);
@@ -60,11 +59,10 @@ export function renderAiSettings(containerEl, { plugin, refresh, checks }) {
     }));
 }
 
-// The main and fast models, each with an effort, kept per provider (under Advanced; with an API key,
-// in the AI section instead).
+// The main and fast models, each with an effort, kept per provider (folded in the AI card; with an API
+// key, part of its setup instead).
 export function renderModelSettings(containerEl, context) {
   if (aiProvider(context.plugin.settings).apiKey) return;
-  new Setting(containerEl).setName("Models").setHeading();
   renderModelTiers(containerEl, context);
 }
 

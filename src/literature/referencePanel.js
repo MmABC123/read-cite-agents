@@ -9,6 +9,7 @@ import { ABSTRACT_HEADING, readSection } from "./itemNote.js";
 import { ITEM_FIELDS, fieldLabel, itemTypeById } from "./itemTypes.js";
 import { PaperChatPane } from "./paperChatPane.js";
 import { PROFILE_HEADING, hasCurrentProfile } from "./searchProfile.js";
+import { needsDocling } from "../pdf/docling.js";
 import { showBusy } from "../ui/busy.js";
 
 const TABS = [
@@ -429,6 +430,9 @@ export class ReferencePanelView extends ItemView {
         md.createSpan({ cls: "rca-lib-muted", text: "from Word" });
       }
       reveal(md, entry.fulltext);
+    } else if (needsDocling(this.plugin)) {
+      md.createSpan({ cls: "rca-panel-file-name rca-lib-muted", text: "No full text yet" });
+      small(md, "Set up full text", () => this.plugin.openFeatureSettings("fulltext"));
     } else {
       md.createSpan({ cls: `rca-panel-file-name ${status === "failed" ? "rca-lib-warning" : "rca-lib-muted"}`, text: status === "failed" ? "Conversion failed" : "Not converted yet" });
       small(md, status === "failed" ? "Try again" : "Convert to Markdown", () => converter.enqueue([entry]));

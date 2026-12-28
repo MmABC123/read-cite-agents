@@ -12,7 +12,7 @@ English | [简体中文](word.zh-CN.md) · [Back to the README](../README.md)
 
 You do this once. Obsidian must be running while you cite.
 
-1. In the settings, turn on Word citations under Features.
+1. In the settings, switch on Word citations and reload the plugin.
 2. Click **Trust** next to the certificate, and confirm when your system asks.
 3. Click **Show the add-in file** next to Add-in in Word. The plugin saves the add-in as `read-cite-agents.xml` and shows it in Finder (on Windows, File Explorer).
 

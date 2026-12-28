@@ -58,6 +58,9 @@ export const DEFAULT_SETTINGS = {
   doclingPythonPath: "",
   // Where Docling downloads its models from (HF_ENDPOINT), such as a mirror; empty: Hugging Face.
   doclingModelEndpoint: "",
+  // The last Docling seen here that is newer than the checked version (pdf/doclingHelp.js); empty:
+  // none. Full texts that don't say which Docling made them may then have numbers run together.
+  doclingNewer: "",
   pdfExtractImages: false,
   // Formulas become LaTeX in converted full texts. Papers
   // without formulas convert as fast as before; without it Docling drops formulas entirely.
