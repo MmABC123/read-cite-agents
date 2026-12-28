@@ -109,7 +109,7 @@ export class WordServer {
   }
 
   // The Word task pane's API: GET only. No response has CORS headers, so other web pages can't read
-  // anything from it. The task pane's own files come from main.js (esbuild.word.mjs), not the plugin
+  // anything from it. The task pane's own files come from main.js (esbuild.addins.mjs), not the plugin
   // folder: a plugin installed from the community list has only main.js, manifest.json and styles.css.
   async handleRequest(request, response, files = addinFiles) {
     // A page whose domain resolves to 127.0.0.1 (DNS rebinding) would send its own name here.

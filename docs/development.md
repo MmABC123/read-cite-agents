@@ -46,7 +46,7 @@ npm run build   # lint, main.js and integrations/claude/rca.mcpb
 
 ### Releases, and the privacy check for developing in the vault you use
 
-Edit `src/` and `integrations/`, never `main.js`. The Word add-in's files and the MCP server are bundled into `main.js`, so a release needs only `main.js`, `manifest.json` and `styles.css`.
+Edit `src/` and `integrations/`, never `main.js`. The files of the Word add-in and the browser extension, and the MCP server, are bundled into `main.js`, so a release needs only `main.js`, `manifest.json` and `styles.css`.
 
 Releases are built from version tags (`npm run release -- x.y.z`), so whatever is committed goes into the next release. In a vault where you develop the plugin, build with `npm run build` rather than using Obsidian's Update, which would replace your `main.js` with the last release.
 

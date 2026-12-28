@@ -96,10 +96,12 @@ export const VIEW_TYPE_REFERENCE_PANEL = "rca-reference-panel";
 export const CITATION_SERVER_PORT = 23121;
 // The browser extension's server (connector/server.js), on 127.0.0.1 only.
 export const CONNECTOR_PORT = 23122;
-// Where the browser extension (rca-browser.zip) and the Claude Desktop extension (rca.mcpb) are.
+// Where the Claude Desktop extension (rca.mcpb) is, and the browser extension as a zip.
 export const RELEASES_URL = "https://github.com/MmABC123/read-cite-agents/releases/latest";
 // The Word guide's steps for installing the add-in.
 export const WORD_GUIDE_URL = "https://github.com/MmABC123/read-cite-agents/blob/main/docs/word.md#install-the-add-in";
+// The browser extension's guide.
+export const BROWSER_GUIDE_URL = "https://github.com/MmABC123/read-cite-agents/blob/main/docs/browser.md#set-it-up";
 
 // Read Cite + Agents keeps everything it manages under one vault folder:
 //   References/ the reference library: Items/ (one note per reference, the hub for its PDF,

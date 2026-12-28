@@ -46,7 +46,7 @@ npm run build   # lint、main.js 和 integrations/claude/rca.mcpb
 
 ### 发布，以及在日常使用的 vault 里开发时的隐私检查
 
-请修改 `src/` 和 `integrations/`，不要直接改 `main.js`。Word 加载项的文件和 MCP 服务器都打包进了 `main.js`，所以发布版只需要 `main.js`、`manifest.json` 和 `styles.css`。
+请修改 `src/` 和 `integrations/`，不要直接改 `main.js`。Word 加载项和浏览器扩展的文件，以及 MCP 服务器，都打包进了 `main.js`，所以发布版只需要 `main.js`、`manifest.json` 和 `styles.css`。
 
 发布版由版本标签构建（`npm run release -- x.y.z`），所以已提交的内容都会进入下一个发布版。在你开发插件的 vault 里，请用 `npm run build` 构建，不要用 Obsidian 的更新功能，否则你的 `main.js` 会被替换成上一个发布版。
 

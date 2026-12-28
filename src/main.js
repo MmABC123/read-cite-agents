@@ -20,6 +20,7 @@ import { AssistantView } from "./ui/assistantView.js";
 import { RcaSettingTab } from "./ui/settingsTab.js";
 import { trackSidebarWidth } from "./ui/sidebarWidth.js";
 import { WordServer } from "./word/server.js";
+import { refreshExtension } from "./connector/extensionFolder.js";
 import { ConnectorServer } from "./connector/server.js";
 import { refreshServerFile } from "./mcp/codex.js";
 import { migrateModelSettings } from "./ai/providers.js";
@@ -58,7 +59,11 @@ export default class RcaPlugin extends Plugin {
     this.wordServer = new WordServer(this);
     if (this.isEnabled("word")) void this.wordServer.start();
     this.connectorServer = new ConnectorServer(this);
-    if (this.isEnabled("browser")) this.connectorServer.start();
+    if (this.isEnabled("browser")) {
+      this.connectorServer.start();
+      // The browser runs the extension from a folder: keep it current after an update.
+      void refreshExtension(this.manifest.version).catch((error) => console.error("Read Cite + Agents: could not update the browser extension's folder.", error));
+    }
     // Codex and other AI apps run the MCP server from the plugin folder: keep it current after an update.
     if (this.isEnabled("codex")) void refreshServerFile(this).catch((error) => console.error("Read Cite + Agents: could not update the MCP server for AI apps.", error));
   }

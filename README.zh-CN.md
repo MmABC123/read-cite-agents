@@ -81,7 +81,7 @@ Read Cite + Agents 做的事比一般插件多，下面列出它在 vault 之外
 - **本地服务器。** 开启 Word citations 时，插件在 `https://localhost:23121` 上提供 Word 加载项和一个只读的文献库接口。开启 Browser extension 并生成配对码后，插件在 `http://127.0.0.1:23122` 上等待浏览器扩展连接，扩展必须带上这个配对码，网页的请求一律拒绝。两者都只能从本机访问。
 - **浏览器扩展。** 只有你点它的按钮时，它才读取当前页面：页面地址、标题、元数据标签和正文开头，只发送给本机上的插件。弹窗打开期间它会找论文的 PDF：在那个标签页里用你对该网站的访问权限下载页面上的 PDF 链接；插件也可能尝试这个链接，以及 OpenAlex 列出的开放获取版本。只有 PDF 的文字表明它就是这篇论文，才会提供给你保存。扩展没有其他权限，也不向别处发送任何东西。
 - **证书。** Word 只通过 HTTPS 加载加载项，所以插件会生成一个只对 `localhost` 有效的证书，保存在 `~/Library/Application Support/ReadCiteAgents`（macOS）、`%APPDATA%\ReadCiteAgents`（Windows）或 `~/.config/rca`（Linux）。你可以在设置里信任它，系统会请你确认；之后也可以在设置里取消信任。
-- **vault 之外的文件。** 开启 AI apps (MCP) 时，设置页会读取 `~/.codex/config.toml`，用来显示 Codex 是否已设置好；插件从不修改这个文件。当你复制 Codex 的设置或其他应用的启动命令时，插件会把 MCP 服务器 `mcp-server.cjs` 写到它自己的文件夹。
+- **vault 之外的文件。** 点 Show the extension folder 时，插件会把自带的浏览器扩展存到"证书"一条所说文件夹里的 `browser-extension`，因为浏览器要从那里运行它；插件更新后会把这份扩展也更新到同一版本，不下载任何东西。Show the add-in file 会把 Word 加载项的清单存到同一文件夹里的 `word-addin`。开启 AI apps (MCP) 时，设置页会读取 `~/.codex/config.toml`，用来显示 Codex 是否已设置好；插件从不修改这个文件。当你复制 Codex 的设置或其他应用的启动命令时，插件会把 MCP 服务器 `mcp-server.cjs` 写到它自己的文件夹。
 - **你的数据。** 文献、PDF、全文和笔记都留在你的 vault 里。AI 对话保存在插件文件夹的 `history/` 里。
 
 ## 支持这个项目

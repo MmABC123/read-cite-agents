@@ -64,7 +64,7 @@ test("every card's setup renders, starting with what matters most", () => {
   assert.equal(first(renderAiSettings), "Connect with");
   assert.equal(first(renderFulltextSettings), "Docling's Python");
   assert.equal(first(renderWordSettings), "Certificate");
-  assert.equal(first(renderConnectorSettings), "Install");
+  assert.equal(first(renderConnectorSettings), "Extension in Chrome or Edge");
   assert.equal(first(renderCodexSettings), "Claude Desktop");
   assert.equal(first(renderReaderSettings), "Open PDFs with");
   assert.equal(first(renderFulltextOptions), "Model download address");

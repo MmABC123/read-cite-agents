@@ -56,8 +56,23 @@ function people({ names = [], more = 0 } = {}) {
   return more ? `${list.join("; ")} et al.` : list.join(names.length === 2 ? " & " : "; ");
 }
 
+// The plugin replaces the extension's files after its own update, but the browser keeps the old
+// manifest until the extension is reloaded → whether it is being reloaded, which closes the popup.
+async function reloadAfterUpdate() {
+  try {
+    const { version } = await (await fetch("manifest.json", { cache: "no-store" })).json();
+    if (version === chrome.runtime.getManifest().version) return false;
+    status(`Updated to version ${version}. Click the button again.`);
+    setTimeout(() => chrome.runtime.reload(), 1500);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function start() {
   $("options").onclick = () => chrome.runtime.openOptionsPage();
+  if (await reloadAfterUpdate()) return;
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url || !/^https?:/.test(tab.url)) {
     status("Open a paper's page first, then click the button again.");

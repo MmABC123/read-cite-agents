@@ -1,14 +1,24 @@
 import { Notice, Setting } from "obsidian";
-import { CONNECTOR_PORT, RELEASES_URL } from "../../constants.js";
+import { BROWSER_GUIDE_URL, CONNECTOR_PORT } from "../../constants.js";
+import { saveExtension } from "../../connector/extensionFolder.js";
 import { newConnectorToken } from "../../connector/server.js";
 
 // The Browser extension option: the pairing code the extension needs, and how to install it.
 export function renderConnectorSettings(containerEl, { plugin, refresh }) {
   const { settings } = plugin;
   new Setting(containerEl)
-    .setName("Install")
-    .setDesc("Unzip rca-browser.zip from the latest release to a folder you keep. In chrome://extensions, turn on Developer mode and choose Load unpacked.")
-    .addButton((button) => button.setButtonText("Open releases").onClick(() => window.open(RELEASES_URL)));
+    .setName("Extension in Chrome or Edge")
+    .setDesc("Install it once: show its folder, open chrome://extensions (Edge: edge://extensions), turn on Developer mode (and leave it on), and drag the folder onto that page. It stays up to date with the plugin.")
+    .addButton((button) => button.setButtonText("Setup guide").onClick(() => window.open(BROWSER_GUIDE_URL)))
+    .addButton((button) => button.setButtonText("Show the extension folder").setCta().onClick(async () => {
+      try {
+        const folder = await saveExtension(plugin.manifest.version);
+        window.require?.("electron")?.shell?.showItemInFolder(folder);
+        new Notice("Drag the rca-browser folder onto chrome://extensions, with Developer mode on. Then paste the pairing code into the extension's options.", 30000);
+      } catch (error) {
+        new Notice(`Read Cite + Agents: the extension's folder could not be saved: ${error.message}`, 10000);
+      }
+    }));
 
   const pairing = new Setting(containerEl).setName("Pairing code");
   if (!settings.connectorToken) {
