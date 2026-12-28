@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import { fillFromPage, identifyPage, pageClues, parsePage } from "../src/connector/pageReference.js";
 import { ConnectorServer, newConnectorToken, tokenMatches } from "../src/connector/server.js";
 import { BrowserConnector, isPdf } from "../src/connector/connector.js";
@@ -223,4 +224,10 @@ test("a reference saved or opened from the browser gets its title as text, in se
   connector.pdfBytes = async () => ({ bytes: null, note: "" });
   await connector.save({ page: { url: "https://example.org/paper" } });
   assert.equal(created[0].title, "How daily routines shape value priorities over time");
+});
+
+// The popup hides its parts with the hidden attribute, which any class that sets display would undo.
+test("hidden parts of the browser popup stay hidden, such as Save the PDF too before a PDF is found", () => {
+  const css = readFileSync("integrations/browser/extension/popup.css", "utf8");
+  assert.match(css, /^\[hidden\] \{ display: none !important; \}$/m);
 });
