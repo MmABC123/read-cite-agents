@@ -46,7 +46,7 @@ Styles go in `ReadCiteAgents/Styles` in your vault; the settings list what any s
 
 Each document can also decide for itself, under Style → Change… → References in Chinese: as the style's language (the default), always in Chinese (a paper in Chinese that uses APA), or always in English.
 
-![The document's citation style is switched to GB/T 7714 with a preview, and every citation and the reference list follow](../assets/demo/howto-word-style.webp)
+![The document's citation style is switched to GB/T 7714 and then to Chicago, each with a preview, and every citation and the reference list follow](../assets/demo/howto-word-style.webp)
 
 ---
 

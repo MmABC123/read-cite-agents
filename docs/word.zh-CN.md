@@ -46,7 +46,7 @@
 
 每个文档也可以自己决定，在 Style → Change… → References in Chinese 里选：跟随格式的语言（默认）、一律用中文（比如用 APA 写中文论文），或一律用英文。
 
-![把文档的引用格式切换成 GB/T 7714，带预览，所有引用和参考文献列表随之更新](../assets/demo/howto-word-style.webp)
+![把文档的引用格式切换成 GB/T 7714，再换成 Chicago，切换前都能预览，所有引用和参考文献列表随之更新](../assets/demo/howto-word-style.webp)
 
 ---
 

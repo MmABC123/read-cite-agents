@@ -2,7 +2,7 @@
 
 [English](browser.md) | 简体中文 · [返回 README](../README.zh-CN.md)
 
-![浏览器扩展向登记机构确认一篇 PLoS ONE 论文，检查 PDF 后保存，该文献随即在 Obsidian 中打开](../assets/demo/howto-save-from-browser.webp)
+![浏览器扩展向登记机构确认一篇 PLoS ONE 论文，检查 PDF 后保存，该文献随即出现在文献库里，并转换全文](../assets/demo/howto-save-from-browser.webp)
 
 **需要：** 同一台电脑上的 Google Chrome 或 Microsoft Edge。
 

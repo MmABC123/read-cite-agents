@@ -2,7 +2,7 @@
 
 English | [简体中文](browser.zh-CN.md) · [Back to the README](../README.md)
 
-![The browser extension confirms a PLoS ONE paper with the registry, checks its PDF and saves it, and the reference opens in Obsidian](../assets/demo/howto-save-from-browser.webp)
+![The browser extension confirms a PLoS ONE paper with the registry, checks its PDF and saves it, and the reference appears in the library, where its full text is converted](../assets/demo/howto-save-from-browser.webp)
 
 **Needs:** Google Chrome or Microsoft Edge on the same computer.
 

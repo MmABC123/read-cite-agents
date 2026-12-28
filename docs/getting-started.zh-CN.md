@@ -59,6 +59,8 @@ Settings → Read Cite + Agents 里每个功能一张卡片，上面有开关，
 - **一条命令。** 点 **Copy command**，粘贴到终端（Windows 上是 PowerShell），按回车。它会先把 Python 安装工具 [uv](https://docs.astral.sh/uv/) 装到 `~/.local/bin`，再把 Docling 和它需要的 Python 装进单独的文件夹：你的用户文件夹里的 `docling-env`。电脑上不需要事先有 Python。整个过程要几分钟。Apple 芯片的 Mac 需要 macOS 14 或更新版本。
 - **让你的 AI 来装。** 点 **Copy instructions**，粘贴给 Claude Code、Codex 或其他能在你电脑上运行命令的 AI。它会装好 Docling，出了问题也会处理。
 
+![从 Full text 设置里复制安装命令，装好后设置页找到 Docling，然后转换一篇论文并搜索它的正文](../assets/demo/howto-docling.webp)
+
 设置页保持打开：Docling 装好后它会自动发现，并提示你转换已有的论文。以后不想要了，删掉 `docling-env` 文件夹即可。
 
 **为什么是 2.69.1。** 插件是用这个版本检查过的。在我们的测试里，最新的 2.159.2 会把表格里的一些数字粘在一起，AI 就可能读到错误的数字。如果你装的是更新的版本，Full text 卡片会提醒你，并给出把这个版本装进 `docling-env` 的命令；装在别处的 Docling 不会被改动。换好以后，卡片会提示你重新转换可能受影响的论文。
@@ -134,6 +136,8 @@ Settings → Read Cite + Agents 里每个功能一张卡片，上面有开关，
 在 Settings → AI → Connect with 里先选类别，再选具体的服务或工具。之后 AI 卡片上会显示你的 ChatGPT 账号、key 的最后四位，或者工具名和版本号。用命令行工具时，如果 Obsidian 找不到它，点 Detect 让它去找。用 API key 时，Main model 和 Fast model 两栏就在 key 的下方：直接输入模型 ID，例如 OpenRouter 上的 `deepseek/deepseek-v4.1-flash`，或者在输入时弹出的列表里选。用 OpenRouter 时，任何支持结构化输出（structured outputs）的模型都可以，列表里只显示这些模型。
 
 **给某个对话换模型。** Agent 和 Ask this paper 的输入框下方，Web 旁边的按钮显示当前回答用的模型。点它可以为这个对话换一个模型或思考强度，可选的是 Connect with 里所选 AI 的模型；选 "Default" 就回到设置里的 Main model。对话中途也可以换，每个回答下方那一行会写明是哪个模型写的。Agent 逐篇读论文时，用的是设置里的 Fast model。它会一次发送整个文献库的标题和摘要，所以需要上下文较大的模型。
+
+![用输入框下方的按钮为一个对话换模型，再换思考强度，选 Default 回到设置里的模型](../assets/demo/howto-choose-model.webp)
 
 **不装的话，** 文献库、阅读器、全文、Word 引用和浏览器扩展都照常可用。
 
