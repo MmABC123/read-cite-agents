@@ -229,5 +229,5 @@ test("a reference saved or opened from the browser gets its title as text, in se
 // The popup hides its parts with the hidden attribute, which any class that sets display would undo.
 test("hidden parts of the browser popup stay hidden, such as Save the PDF too before a PDF is found", () => {
   const css = readFileSync("integrations/browser/extension/popup.css", "utf8");
-  assert.match(css, /^\[hidden\] \{ display: none !important; \}$/m);
+  assert.match(css, /^:root \[hidden\] \{ display: none; \}$/m);
 });
