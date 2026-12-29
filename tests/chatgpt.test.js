@@ -176,6 +176,18 @@ test("when the browser's fetch fails, the request is asked again through the acc
   await assert.rejects(chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: aborting, signal: stopped.signal }), { name: "AbortError" });
 });
 
+test("Stop ends the wait at once when the request was asked again without streaming", async () => {
+  const controller = new AbortController();
+  let asked = false;
+  const account = { accessToken: async () => "t", fetch: () => { asked = true; return new Promise(() => {}); } };
+  const failing = async () => { throw new TypeError("Failed to fetch"); };
+  const answer = chatGptRespond(account, { prompt: "Hi", model: "m", fetchImpl: failing, signal: controller.signal });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.ok(asked);
+  controller.abort();
+  await assert.rejects(answer, { name: "AbortError" });
+});
+
 test("strict structured output only for schemas written for it; others go as a guide", async () => {
   const { isStrictSchema } = await import("../src/ai/chatgpt.js");
   const { agentSchema } = await import("../src/literature/aiReference.js");

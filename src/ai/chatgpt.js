@@ -550,6 +550,17 @@ export function isStrictSchema(schema) {
   return Object.entries(schema).every(([key, value]) => key === "enum" || key === "required" || isStrictSchema(value));
 }
 
+// requestUrl can't be cancelled: when stopped, the wait ends at once and its late answer is dropped.
+function untilAborted(promise, signal) {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new DOMException("Cancelled", "AbortError"));
+    if (signal.aborted) onAbort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
 // One request on the user's ChatGPT plan, or with their API key (ApiKeyAccount) → { result,
 // structured_output, usage } like the CLIs give. fetchImpl is the browser's fetch: only it streams
 // the answer as it is written (Obsidian's requestUrl returns it whole); when it fails, the account's
@@ -579,11 +590,11 @@ export async function chatGptRespond(account, { prompt, model, effort = "", sche
     console.warn(`Read Cite + Agents: the streamed ${label} request failed; asking again without streaming.`, error);
     let whole;
     try {
-      whole = await account.fetch(url, request);
+      whole = await untilAborted(account.fetch(url, request), signal);
     } catch (again) {
+      if (again?.name === "AbortError") throw again;
       throw chatGptError(`Could not reach ${label} (${again?.message || again}; streamed: ${error?.message || error}). Check your internet connection or proxy.`, "network");
     }
-    if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
     if (!whole.ok) throw await responseError(whole, null, label);
     reader.push(`${await whole.text()}\n\n`);
   }
