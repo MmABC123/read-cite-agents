@@ -29,7 +29,7 @@
 
 ## 看看它怎么用
 
-▶ **75 秒介绍视频：**[B 站](https://www.bilibili.com/video/BV1vrCXzTEC9/) · [YouTube](https://youtu.be/wbcoir139xQ)
+▶ **38 秒介绍视频：**[B 站](https://www.bilibili.com/video/BV1to2NzaENJ/) · [YouTube](https://youtu.be/7UP0EroaR4k)
 
 ### Read：选中一段，直接问 AI
 
