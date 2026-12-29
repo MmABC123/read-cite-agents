@@ -1,6 +1,11 @@
 // In-text citations in a pasted passage ("(Rivera & Okafor, 2019)", "Lindqvist et al. (2016)",
 // "（林晓雨，2020）"): found sentence by sentence and matched to the reference library by first
-// author, year and the number of authors, for check_citations (library.js). Pure.
+// author, year and the number of authors, for check_citations (library.js) and the Agent's citation
+// check (agent/citationCheck.js), which also share what the verdicts mean. Pure.
+
+// The verdicts on a sentence whose claim is in the paper, and all of them.
+export const VERDICTS_FOUND = "Accurate (the paper says this, as strongly and as widely); Overclaimed (the paper says less: causal wording for correlational or cross-sectional data, a general claim from one sample or study, a stronger verb than the paper uses (shows vs suggests), a conditional or partial finding stated without its condition); Out of context (the words are there but the context changes them: a hypothesis or prediction that was not supported, someone else's view the paper disputes, a speculation or future direction, another construct or population; or the paper only cites another work for it, a second-hand citation: name the original it cites); ";
+export const VERDICTS = `${VERDICTS_FOUND}Not found (nothing in the paper says it, in any wording); Contradicted.`;
 
 const YEAR = String.raw`(\d{4}[a-z]?|n\.\s?d\.|in press)`;
 const NAME = String.raw`[\p{Lu}][\p{L}'’\-]+(?:\s+[\p{Lu}][\p{L}'’\-]+)?`;

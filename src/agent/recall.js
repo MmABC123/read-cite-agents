@@ -8,7 +8,8 @@ import { MIN_QUOTE_CHARS, quoteWords } from "../literature/pdfSearch.js";
 import { checkQuote, quoteIndex } from "../literature/quoteCheck.js";
 import { hasProfile, profileForAgent, profileScreeningText } from "../literature/searchProfile.js";
 import { throwIfAborted } from "../util.js";
-import { citedIds, emptyMemory, renderCollectionTree, splitCitation } from "./researchAgent.js";
+import { CHECK_SCHEMA, TASK_SCHEMA, buildCheckAnswerPrompt, buildCheckPrompt, buildTaskPrompt, citationTargets } from "./citationCheck.js";
+import { citedIds, documentHeading as heading, emptyMemory, paperText, renderCollectionTree, splitCitation } from "./researchAgent.js";
 import { searchDocuments } from "./textSearch.js";
 
 // The Agent: a research question answered from the whole library by a fixed pipeline built to miss
@@ -33,6 +34,9 @@ import { searchDocuments } from "./textSearch.js";
 // 2 and 3: the answer is written from an overview of the library and a list of every reference's
 // metadata. A question that needs neither papers nor the list (a greeting) goes straight to 4.
 // Every answer is given the overview, so it can say how much of the library a topic takes up.
+//
+// Checking the citations in a passage skips all of this: the papers to read are the ones it cites
+// (checkPassage, citationCheck.js).
 //
 // In a prototype on two questions (2026-11-24) this found all the core papers and about half the
 // related ones, where the earlier step-by-step agent, which searched once and read four papers,
@@ -116,7 +120,6 @@ export async function libraryDocuments(plugin) {
 }
 
 const oneLine = (text) => String(text || "").replace(/\s+/g, " ").trim();
-const heading = (document) => [document.id, document.byline, document.title].filter(Boolean).join(" · ");
 
 // A reference in the screening list: what it is, its abstract and what its profile says it answers.
 export function catalogEntry(document) {
@@ -259,14 +262,13 @@ export function safetyNet(documents, concepts, picked, { limit = NET_LIMIT, minH
 }
 
 export function buildReadPrompt({ document, question }) {
-  const body = document.body.length > READ_CHARS ? `${document.body.slice(0, READ_CHARS)}\n\n[… the rest of the paper was cut for length …]` : document.body;
   return [
     "You read one paper from a researcher's library for their question, and pull out every passage that bears on it.",
     "Count a passage when it addresses the question's ideas in ANY wording: other terms, related constructs, measures, findings, tests, theory or discussion. Read the whole paper: introduction, method, results, discussion, notes, appendix.",
     "relevance: core = the paper studies or argues the question's topic directly, with its own data, analysis or main argument; related = it bears on the question in a section, a test, a substantial discussion or cited evidence that an answer should mention; none = nothing, or only a passing word that adds nothing to an answer.",
     "passages: for each, page = the number in the nearest \"<!-- page N -->\" marker above it (null if none); quote = 5 to 12 consecutive words copied exactly from it, in its own language, with no ellipsis and no brackets, semicolons or double quotes inside; point = one sentence on what it says about the question, specific (who, what, which direction). The most informative first: at most 10 for a core paper, 5 for a related one, none when relevance is none.",
     `## Question\n${question}`,
-    `## Paper: ${heading(document)}\n\n${body}`
+    `## Paper: ${heading(document)}\n\n${paperText(document, READ_CHARS)}`
   ].join("\n\n");
 }
 
@@ -421,6 +423,65 @@ async function pool(items, size, work) {
 
 const structured = (response) => response.structured_output || parseStructuredOutput(response.result);
 
+const repairNote = ({ corrected, dropped }) => [corrected ? `${corrected} reworded quote${corrected === 1 ? "" : "s"} replaced by the paper's words` : "", dropped ? `${dropped} not in the paper, left out` : ""].filter(Boolean).join("; ");
+
+// The citations of a passage checked against the papers it cites, and no others (citationCheck.js)
+// → the answer. The main model reads each paper, since the reading is the judgement. `memory`, `plan`,
+// `stage` and `step` are askLibrary's progress.
+async function checkPassage({ question, history, targets, web, settings, cwd, signal, usage, run, memory, plan, stage, step }) {
+  const missing = targets.citations.filter((citation) => !citation.papers.length).length;
+  const withText = targets.papers.filter((paper) => paper.document.body);
+  const toRead = withText.slice(0, READ_LIMIT);
+  const abstracts = targets.papers.map((paper) => paper.document).filter((document) => !document.body && document.abstract);
+  const unread = [
+    ...withText.slice(READ_LIMIT).map(({ document }) => ({ document, reason: "not read (the reading limit)" })),
+    ...targets.papers.filter(({ document }) => !document.body && !document.abstract).map(({ document }) => ({ document, reason: "no full text and no abstract in the library; converting its PDF to Markdown would let it be checked" }))
+  ];
+  plan(["Find the cited papers", "Read them", "Answer"]);
+  stage(0, "done");
+  step("Found the cited papers", [targets.papers.map((paper) => paper.document.id).join(", "), missing ? `${missing} not in the library` : ""].filter(Boolean).join("; "));
+
+  const checks = [];
+  if (toRead.length) {
+    stage(1, "doing");
+    step(`Reading ${plural(toRead.length, "cited paper")}`);
+    await pool(toRead, READ_CONCURRENCY, async ({ document, sentences: numbers }) => {
+      throwIfAborted(signal);
+      const sentences = targets.sentences.filter((sentence) => numbers.includes(sentence.number));
+      let found = [];
+      try {
+        const response = await run(buildCheckPrompt({ document, sentences, question, maxChars: READ_CHARS }), settings, CHECK_SCHEMA, cwd, { signal, usage, maxTurns: 3 });
+        found = (structured(response)?.sentences || []).filter((item) => numbers.includes(item?.sentence));
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        step(`Could not read ${document.id}`, error.message);
+        unread.push({ document, reason: `could not be read (${error.message})` });
+        return;
+      }
+      if (!found.length) {
+        step(`Read ${document.id}`, "no verdict");
+        unread.push({ document, reason: "the reading gave no verdict" });
+        return;
+      }
+      const results = found.map((item) => ({ ...item, passages: checkedPassages(document, item.passages) }));
+      checks.push({ document, results });
+      const left = numbers.filter((number) => !results.some((item) => item.sentence === number));
+      if (left.length) unread.push({ document, reason: `the reading gave no verdict on sentence ${left.join(", ")}` });
+      for (const passage of results.flatMap((item) => item.passages)) memory.findings.push({ id: `F${memory.next.finding++}`, text: `${citation(document.id, passage)} ${passage.point}` });
+      step(`Read ${document.id}`, results.map((item) => item.verdict).join(", "));
+    });
+  }
+  stage(1, "done");
+
+  stage(2, "doing");
+  step("Writing the answer");
+  const response = await run(buildCheckAnswerPrompt({ question, conversation: conversation(history), targets, checks, abstracts, unread, cite: citation, webRule: web ? KNOWLEDGE_WEB_RULE : "" }), settings, null, cwd, { signal, usage, web });
+  const repaired = repairQuotes(String(response.result || "").trim(), checks.map(({ document, results }) => ({ document, passages: results.flatMap((item) => item.passages) })));
+  if (repaired.corrected || repaired.dropped) step("Checked the quotes", repairNote(repaired));
+  stage(2, "done");
+  return repaired.answer || "The AI stopped without an answer.";
+}
+
 // A research question → { answer, steps, cited, memorySources, memory, usage }, as the assistant
 // view shows it. The memory holds the pipeline's stages as its plan and each read paper's points as
 // findings, so Stop keeps what was read. onStep(steps, memory) follows the work; `signal` stops it.
@@ -436,7 +497,9 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   const usage = usageMeter();
   const steps = [];
   const memory = emptyMemory();
-  memory.plan = ["Screen the library", "Search the full texts", "Read the candidates", "Answer"].map((task) => ({ task, status: "todo" }));
+  const plan = (tasks) => {
+    memory.plan = tasks.map((task) => ({ task, status: "todo" }));
+  };
   const stage = (index, status) => {
     memory.plan[index].status = status;
   };
@@ -446,7 +509,35 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
     onStep?.(steps, memory);
   };
 
+  const ids = documents.map((document) => document.id);
+  const source = (id) => {
+    const document = byId.get(id);
+    return { id, kind: document.kind, title: document.title, byline: document.byline, path: document.path };
+  };
+  const finish = (answer) => {
+    onUsage?.(usage.total());
+    const cited = citedIds(answer, ids);
+    const memorySources = citedIds(memory.findings.map((finding) => finding.text).join("\n"), ids).filter((id) => !cited.includes(id));
+    return { answer, steps, cited: cited.map(source), memorySources: memorySources.map(source), memory, usage: usage.total() };
+  };
+
+  // A passage whose citations are to be checked: straight to the papers it cites.
+  const targets = citationTargets(question, documents);
+  if (targets.citations.length) {
+    step("Reading the question", plural(targets.citations.length, "citation"));
+    let task = "other";
+    try {
+      const response = await run(buildTaskPrompt({ question, conversation: conversation(history) }), settings, TASK_SCHEMA, cwd, { signal, usage, role: "fast", maxTurns: 3 });
+      task = structured(response)?.task;
+    } catch (error) {
+      // Not told what it is: the full pipeline answers any question.
+      if (error?.name === "AbortError") throw error;
+    }
+    if (task === "check") return finish(await checkPassage({ question, history, targets, web, settings, cwd, signal, usage, run, memory, plan, stage, step }));
+  }
+
   // 1. Screen.
+  plan(["Screen the library", "Search the full texts", "Read the candidates", "Answer"]);
   stage(0, "doing");
   step(`Screening ${documents.length} references`);
   const screenPrompt = buildScreenPrompt({ documents, question, history });
@@ -463,12 +554,7 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
     const response = await run(buildAnswerPrompt({ question, history, read: [], abstracts: [], web, overview, catalog: screen.route === "library" ? libraryCatalog(documents) : "", route: screen.route }), settings, null, cwd, { signal, usage, web });
     const answer = String(response.result || "").trim() || "The AI stopped without an answer.";
     stage(3, "done");
-    onUsage?.(usage.total());
-    const cited = citedIds(answer, documents.map((document) => document.id)).map((id) => {
-      const document = byId.get(id);
-      return { id, kind: document.kind, title: document.title, byline: document.byline, path: document.path };
-    });
-    return { answer, steps, cited, memorySources: [], memory, usage: usage.total() };
+    return finish(answer);
   }
   step(`Screened ${documents.length} references`, `${screen.picked.length} picked`);
 
@@ -520,16 +606,7 @@ export async function askLibrary(plugin, question, history = [], { web = false, 
   const response = await run(answerPrompt, settings, null, cwd, { signal, usage, web });
   const repaired = repairQuotes(String(response.result || "").trim(), read);
   const answer = repaired.answer || "The AI stopped without an answer.";
-  if (repaired.corrected || repaired.dropped) step("Checked the quotes", [repaired.corrected ? `${repaired.corrected} reworded quote${repaired.corrected === 1 ? "" : "s"} replaced by the paper's words` : "", repaired.dropped ? `${repaired.dropped} not in the paper, left out` : ""].filter(Boolean).join("; "));
+  if (repaired.corrected || repaired.dropped) step("Checked the quotes", repairNote(repaired));
   stage(3, "done");
-  onUsage?.(usage.total());
-
-  const ids = documents.map((document) => document.id);
-  const source = (id) => {
-    const document = byId.get(id);
-    return { id, kind: document.kind, title: document.title, byline: document.byline, path: document.path };
-  };
-  const cited = citedIds(answer, ids).map(source);
-  const memorySources = citedIds(memory.findings.map((finding) => finding.text).join("\n"), ids).filter((id) => !cited.some((entry) => entry.id === id)).map(source);
-  return { answer, steps, cited, memorySources, memory, usage: usage.total() };
+  return finish(answer);
 }

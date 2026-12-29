@@ -14,6 +14,14 @@ import { replyQuoteNote } from "../ai/replyQuote.js";
 
 export { estimateTokens };
 
+// "sagiv2022 · Sagiv & Schwartz 2022 · Personal values across cultures"
+export const documentHeading = (document) => [document.id, document.byline, document.title].filter(Boolean).join(" · ");
+
+// The full text as a prompt holds it, cut past `maxChars`.
+export function paperText(document, maxChars) {
+  return document.body.length > maxChars ? `${document.body.slice(0, maxChars)}\n\n[… the rest of the paper was cut for length …]` : document.body;
+}
+
 // --- text --------------------------------------------------------------------------------------
 
 const PAGE_MARKER = /<!-- page (\d+) -->/g;

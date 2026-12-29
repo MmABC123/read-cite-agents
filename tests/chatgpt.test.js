@@ -180,9 +180,12 @@ test("strict structured output only for schemas written for it; others go as a g
   const { isStrictSchema } = await import("../src/ai/chatgpt.js");
   const { agentSchema } = await import("../src/literature/aiReference.js");
   const { READ_SCHEMA, SCREEN_SCHEMA } = await import("../src/agent/recall.js");
+  const { CHECK_SCHEMA, TASK_SCHEMA } = await import("../src/agent/citationCheck.js");
   const { PROFILE_SCHEMA } = await import("../src/literature/searchProfile.js");
   assert.ok(isStrictSchema(READ_SCHEMA));
   assert.ok(isStrictSchema(SCREEN_SCHEMA));
+  assert.ok(isStrictSchema(CHECK_SCHEMA));
+  assert.ok(isStrictSchema(TASK_SCHEMA));
   assert.ok(isStrictSchema(PROFILE_SCHEMA));
   assert.ok(!isStrictSchema(agentSchema()), "the reference AI's form fields are optional");
   assert.ok(!isStrictSchema({ type: "object", properties: { a: { type: "string" } }, required: ["a"] }), "extra properties must be ruled out");

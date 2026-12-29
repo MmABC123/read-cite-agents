@@ -115,7 +115,7 @@ If `pip install` itself fails, update pip (the second command in step 2) and try
 ## 4. AI
 
 **What it's for.**
-- **The Agent:** questions about your whole library ("What do these studies say about sleep before learning?"), answered from the papers with page citations. It also answers questions about the library itself, such as what a collection holds.
+- **The Agent:** questions about your whole library ("What do these studies say about sleep before learning?"), answered from the papers with page citations. It also answers questions about the library itself, such as what a collection holds. Paste a passage with its citations and ask whether they are accurate, and it goes straight to the papers cited, reads those and nothing else, and gives each sentence a verdict with the page.
 - **Ask this paper:** questions about the paper you're reading, or about a passage you select.
 - **Add a reference with AI:** give it a loose citation, a title or a link, and it finds the work and fills in the form. A message that is only a DOI or ISBN is looked up without the AI.
 - **New citation styles:** for a style the official style repository lacks, or a change to one, tell it your journal or the style you want, and it writes a citation style for Word, checked on sample references before you save it. See [Word citations](word.md).

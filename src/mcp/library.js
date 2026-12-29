@@ -7,7 +7,7 @@ import { authorDisplayName } from "../literature/entries.js";
 import { ABSTRACT_HEADING, MY_NOTES_HEADING, readSection, splitFrontmatter } from "../literature/itemNote.js";
 import { fulltextBody } from "../literature/paperChat.js";
 import { profileForAgent } from "../literature/searchProfile.js";
-import { citedSentences, matchCitation } from "./inTextCitations.js";
+import { VERDICTS_FOUND, citedSentences, matchCitation } from "./inTextCitations.js";
 import {
   capTokens, estimateTokens, filterReferences, inCollection, outline, pageStarts, parseRange, readPages,
   readSection as readPaperSection, renderCollectionTree, searchDocuments
@@ -156,7 +156,7 @@ export const CHECK_RULES = [
   "How to judge each cited sentence against each paper it cites:",
   "- Judge from the researcher's copies of the papers in this library: the passages above and what you read with these tools. Don't search the web or go by memory unless the researcher asked you to; if they did, keep what came from the web apart and say where it came from. A cited paper that is not in the library is Cannot check: tell the researcher it isn't in their library rather than looking it up elsewhere.",
   "- Read the passages above. When they don't settle it, read around them (read_fulltext with the pages) and search the paper with other words (search_fulltext with citekeys) before concluding. A sentence with no citation of its own may rest on the citation in the next sentence: judge it with that source when it does.",
-  "- Give one verdict per sentence and source: Accurate (the paper says this, as strongly and as widely); Overclaimed (the paper says less: causal wording for correlational or cross-sectional data, a general claim from one sample or study, a stronger verb than the paper uses (shows vs suggests), a conditional or partial finding stated without its condition); Out of context (the words are there but the context changes them: a hypothesis or prediction that was not supported, someone else's view the paper disputes, a speculation or future direction, another construct or population; or the paper only cites another work for it, a second-hand citation: name the original it cites); Not found (searched with other words and read the likely sections); Contradicted; Cannot check (not in the library, or no full text).",
+  `- Give one verdict per sentence and source: ${VERDICTS_FOUND}Not found (searched with other words and read the likely sections); Contradicted; Cannot check (not in the library, or no full text).`,
   "- For each verdict quote the paper as [citekey, p. N, \"quote\"] (5 to 12 words copied exactly) and, unless it is Accurate, suggest a corrected sentence that says what the paper supports.",
   "- List the citations that could not be checked and what would let them be checked: add the reference to Read Cite + Agents, pick the right one among several, or convert its PDF to Markdown there.",
   "Reply in the language the researcher used."
